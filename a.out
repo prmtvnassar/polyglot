@@ -1,0 +1,25 @@
+#! /home/prmtv/oss-cad-suite/bin/vvp
+:ivl_version "14.0 (devel)" "(s20260301-478-g3c8a8a9a1-dirty)";
+:ivl_delay_selection "TYPICAL";
+:vpi_time_precision + 0;
+:vpi_module "/home/prmtv/oss-cad-suite/lib/ivl/system.vpi";
+:vpi_module "/home/prmtv/oss-cad-suite/lib/ivl/vhdl_sys.vpi";
+:vpi_module "/home/prmtv/oss-cad-suite/lib/ivl/vhdl_textio.vpi";
+:vpi_module "/home/prmtv/oss-cad-suite/lib/ivl/v2005_math.vpi";
+:vpi_module "/home/prmtv/oss-cad-suite/lib/ivl/va_math.vpi";
+S_0x55557a996e90 .scope module, "and_gate" "and_gate" 2 4;
+ .timescale 0 0;
+    .port_info 0 /INPUT 1 "input1";
+    .port_info 1 /INPUT 1 "input2";
+    .port_info 2 /OUTPUT 1 "and_result";
+o0x7de162b64048 .functor BUFZ 1, c4<z>; HiZ drive
+o0x7de162b64078 .functor BUFZ 1, c4<z>; HiZ drive
+L_0x55557a9b7db0 .functor AND 1, o0x7de162b64048, o0x7de162b64078, C4<1>, C4<1>;
+v0x55557a997090_0 .net "and_result", 0 0, L_0x55557a9b7db0;  1 drivers
+v0x55557a9b7bd0_0 .net "input1", 0 0, o0x7de162b64048;  0 drivers
+v0x55557a9b7c90_0 .net "input2", 0 0, o0x7de162b64078;  0 drivers
+# The file index is used to find the file name in the following table.
+:file_names 3;
+    "N/A";
+    "<interactive>";
+    "and_gate.v";

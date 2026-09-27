@@ -86,12 +86,12 @@ Carry this translation table in your head:
 
 **Day 1 — Get the tools running (1.5 h)**
 
-- [ ] Open PowerShell as admin, run `wsl --install -d Ubuntu-22.04`, restart
-- [ ] In Ubuntu: `sudo apt update && sudo apt install -y build-essential git gtkwave python3-pip`
-- [ ] Download the [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases) Linux x64 tarball, extract to `~/oss-cad-suite`
-- [ ] Add to `~/.bashrc`: `source ~/oss-cad-suite/environment`, then `source ~/.bashrc`
-- [ ] Verify all four: `iverilog -V`, `yosys -V`, `verilator --version`, `gtkwave --version`
-- [ ] Install VS Code on Windows, add the **WSL** extension, and the **Verilog-HDL** extension
+- [x] Open PowerShell as admin, run `wsl --install -d Ubuntu-22.04`, restart
+- [x] In Ubuntu: `sudo apt update && sudo apt install -y build-essential git gtkwave python3-pip`
+- [x] Download the [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases) Linux x64 tarball, extract to `~/oss-cad-suite`
+- [x] Add to `~/.bashrc`: `source ~/oss-cad-suite/environment`, then `source ~/.bashrc`
+- [x] Verify all four: `iverilog -V`, `yosys -V`, `verilator --version`, `gtkwave --version`
+- [x] Install VS Code on Windows, add the **WSL** extension, and the **Verilog-HDL** extension
 
 *Stuck?* If `wsl --install` fails, enable Virtualization in BIOS. If OSS CAD Suite binaries will not run, you extracted to a Windows path — keep everything under `~/` inside Linux, never `/mnt/c/`.
 
@@ -99,8 +99,8 @@ Carry this translation table in your head:
 
 Everything here you have already built in Logisim. You are only learning how to write it.
 
-- [ ] Read [Nandland: What is Verilog](https://nandland.com/introduction-to-verilog/) — 20 minutes, no more
-- [ ] Write `and_gate.v`: two inputs, one output, using `assign`
+- [x] Read [Nandland: What is Verilog](https://nandland.com/introduction-to-verilog/) — 20 minutes, no more
+- [x] Write `and_gate.v`: two inputs, one output, using `assign`
 - [ ] Write `mux2.v`: a 2-to-1 multiplexer using `assign y = sel ? a : b;`
 - [ ] Write `adder4.v`: a 4-bit adder with carry out. Note that `assign {cout, sum} = a + b;` builds the same ripple-carry you drew by hand
 - [ ] Write `decoder3to8.v` using a `case` inside `always @(*)`
