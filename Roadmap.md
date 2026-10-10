@@ -1,10 +1,45 @@
 # Jane Street ASIC Competition: 13-Week Winning Roadmap
 
-**Deadline:** January 18, 2027 · **Budget:** 3 hrs/week × 17 weeks ≈ 51 hours · **Revised:** September 21, 2026
+**Deadline:** January 18, 2027 · **Budget:** 3 hrs/week × 17 weeks ≈ 51 hours · **Revised:** October 9, 2026 (organiser FAQ folded in; schedule re-dated, see *Status*)
 
 This plan was revised after reading the [Tiny Tapeout docs](https://tinytapeout.com/specs/). The first version had the wrong clock ceiling, the wrong memory budget, and the wrong toolchain. Corrected numbers are in *Hard constraints* below.
 
 ---
+
+## Status — Oct 9, 2026
+
+**Done:** WSL + OSS CAD Suite installed, `and_gate.v` written. **Behind plan by ~2.5 weeks** (the plan had week 3 starting Oct 5). Weeks are re-dated below: weeks 0+1 merged, 8+9 merged, 14+15 merged, 16+17 merged. Hard stop is **Jan 18, 2027**; the personal target is **Jan 11**. Jan 4 and Jan 11 are overloaded, so if you slip again cut the fixed-function RTL in weeks 5–6 (firmware on your own core replaces it anyway) before cutting verification.
+
+## Organiser update and FAQ (email, Oct 9, 2026)
+
+**Changes to the plan**
+
+- **8x4 template** (CMOS5L): Tiny Tapeout expects it ~mid-October. Design to **6x4** and treat 8x4 as an upgrade. Organisers will email when it is out.
+- **SRAM walkthrough** by Ken Pettit: [IHP SRAM macro on a CMOS5L tile](https://kdp1965.github.io/ihp-um-janestreet-prism/ihp_sram_macro.html) (RTL, LibreLane config, Metal4 power, sign-off). Multiple macros allowed if they fit and pass precheck.
+- **Prize:** winners get the latest Tiny Tapeout ETR demo board with their chip mounted ([board spec](https://tinytapeout.com/specs/pcb-etr/)).
+- **GDS action:** the CMOS5L install bug is fixed. Rerun with the latest action if you hit it.
+- **I/O:** no silicon back yet, so no characterised pad numbers. Tiny Tapeout is checking SG13G2 numbers. Do not rely on 66 MHz I/O being validated.
+- **Submission form** will be added closer to Jan 18. The blog gets updated in the coming weeks.
+
+**Rules and judging**
+
+- **Teams:** solo or team, any size, one entry per team. Students and professionals welcome. The sign-up form is only for updates; no confirmation email is normal.
+- **No design review** before the deadline; specific questions by email are fine.
+- **Pins:** 24 digital (8 in, 8 out, 8 bidir) plus clock and reset. No analog pads, but internal analog/mixed-signal (e.g. PLL) is allowed if it passes precheck. Demo board I/O is **3.3 V**; pull-ups, transceivers and level shifters go on a [Pmod](https://tinytapeout.com/specs/pinouts/). Document any external parts.
+- **Clock:** no target. Pick one that closes timing after P&R and meets your protocols.
+- **Architecture:** a CPU is not required (eFPGA, multi-engine pipeline, etc. all fine), but the chip must be **reprogrammable after fabrication**, and you must ship the software side: assembler/toolchain (or bitstream flow) plus example programs.
+- **Protocols:** UART, SPI, I2C first. Stretch: low-speed USB, 10 Mbit Ethernet (more line coding / CRC / clock recovery in hardware scores better). Targets: common baud rates, SPI modes 0–3, I2C 100 and 400 kHz. Concurrency and controller+target roles are a plus.
+- **Program loading** is your design. The demo-board microcontroller is the natural host.
+- **Reset and power:** flops start random, so use `rst_n`. A deselected design is powered down and **loses state, so the program must be reloaded after reselect**. See [FPGA vs ASIC](https://tinytapeout.com/hdl/fpga_vs_asic/).
+- **Judging:** no fixed weighting. Flexibility first (can it run protocols it was not designed for?), then protocols demonstrated, unique architecture, design and verification. Fewer protocols with strong architecture and verification can win.
+- **AI tools allowed:** describe how you used them in the write-up.
+- **Other shuttles:** allowed, provided the entry is its own open-source CMOS5L submission by Jan 18.
+- **Flow:** use the Tiny Tapeout flow. GitHub Actions has a 6-hour limit that a nearly full design can hit; then run the [local hardening flow](https://tinytapeout.com/guides/local-hardening/).
+- **Repo** can stay private until submission.
+
+**Submission checklist:** public repo link with RTL, tests, and a **passing GDS/precheck**; architecture + ISA docs; assembler/toolchain with example programs; verification write-up; AI-use description. Video optional.
+
+**Timeline:** submissions close **Jan 18, 2027**. Selection announced early Feb, ahead of the **March 2027** CMOS5L shuttle. About 4 designs taped out (may change). After the deadline only small non-functional fixes (e.g. re-hardening on a newer flow) are allowed. Teammates: Tiny Tapeout Discord, competitions channel.
 
 ## Overview: Your Path to Victory
 
@@ -20,11 +55,11 @@ Every number below comes from the Tiny Tapeout docs, not estimation. Design agai
 | --- | --- | --- |
 | Max clock | \~66 MHz ([clock spec](https://tinytapeout.com/specs/clock/)) | Set by the IO pad's 66 MHz input limit. The RP2040 on the demo board generates it, 1 Hz–66.5 MHz. One cycle = 15 ns, so a 115200-baud bit is \~1000 cycles. |
 | Clock insertion delay | up to 10 ns | Arrives via `mprj_io[6]`. Budget for it in timing. |
-| Area | 6×4 = 24 tiles, \~160×100 µm each | Jane Street's own guidance: budget \~1K logic cells per tile, so \~24K cells total. |
+| Area | 6×4 = 24 tiles (8×4 planned max; template ~mid-Oct), \~160×100 µm each | Jane Street's own guidance: budget \~1K logic cells per tile, so \~24K cells total. |
 | Flip-flops | \~320 DFFs per tile ([memory spec](https://tinytapeout.com/specs/memory/)) | State is the area killer. 24 tiles of pure flops is only \~7,680 bits. |
 | Latch memory | \~512 bits per tile | Denser than DFFs if you can live with latches. |
-| IHP SRAM macro | \~5,390 bits/tile at best (1024×8) | Available on IHP shuttles. A 256-instruction × 16-bit ROM is 4,096 bits — about one tile. |
-| IO | 8 in, 8 out, 8 bidirectional | Fixed. `ui_in`, `uo_out`, `uio_in`/`uio_out`/`uio_oe`. The 8 bidirectional pins with per-pin output-enable are what make open-drain protocols possible. |
+| IHP SRAM macro | \~5,390 bits/tile at best (1024×8) | Allowed; more than one macro is OK if it passes precheck (see [Ken Pettit's walkthrough](https://kdp1965.github.io/ihp-um-janestreet-prism/ihp_sram_macro.html)). A 256-instruction × 16-bit ROM is 4,096 bits — about one tile. |
+| IO | 8 in, 8 out, 8 bidirectional | Fixed, plus clock and reset. 3.3 V on the demo board; CMOS5L pad numbers uncharacterised. `ui_in`, `uo_out`, `uio_in`/`uio_out`/`uio_oe`. The 8 bidirectional pins with per-pin output-enable are what make open-drain protocols possible. |
 | Module name | `tt_um_<github-user>_<project>` | Deviating from the exact port signature fails the build. |
 
 Two corrections worth stating plainly, because the first version of this plan got them wrong. **There is no gigahertz clock** — 130 nm through these IO pads tops out near 66 MHz. And **a 4K × 16-bit instruction memory is impossible**: that is 65,536 bits, roughly 12 tiles of the densest available SRAM, half your whole budget. Plan for 32–256 instructions, which is the range the RP2040's PIO lives in (32 per state machine).
@@ -53,7 +88,7 @@ The trick worth stealing: **every instruction carries a 5-bit delay field and a 
 
 Pick **one** of angles 1–4 by week 4 and add angle 5 to it. Judges are comparing designs that all do UART, SPI and I2C; the differentiator is the sentence that starts "unlike PIO, this design can…". Write that sentence before you write the ISA. If you cannot finish it, you do not have an angle yet.
 
-One structural note: Jane Street **strongly recommends teams**, and 51 solo hours is genuinely tight for RTL plus hardening plus verification plus documentation. Recruiting one or two people from your EE program roughly doubles throughput and is explicitly encouraged by the rules. Worth doing in week 1, not week 10.
+One structural note: Jane Street **recommends teams** (any size, one entry per team), and 51 solo hours is genuinely tight for RTL plus hardening plus verification plus documentation. Recruiting one or two people from your EE program roughly doubles throughput and is explicitly encouraged by the rules. Worth doing in week 1, not week 10.
 
 ---
 
@@ -138,14 +173,6 @@ FSMs are the bridge from Logisim to protocols. Every protocol in this project is
 - [ ] Draw the state diagram on paper first, then write the `case`. Always this order
 - [ ] Test it with a testbench that shifts in `0010110`
 
-**Day 6 — Git and GitHub (1 h)**
-
-- [ ] `git config --global user.name` and `user.email`
-- [ ] Create a GitHub account if you do not have one; set up an SSH key (`ssh-keygen -t ed25519`, add the `.pub` to GitHub settings)
-- [ ] Make a scratch repo, push your week-0 circuits to it
-- [ ] Practise the loop until it is automatic: `git add -A`, `git commit -m "..."`, `git push`
-- [ ] Learn `git log --oneline` and `git diff`
-
 **Day 7 — Python and cocotb (1 h)**
 
 Tiny Tapeout tests in Python, not Verilog. You only need enough Python to write test scripts.
@@ -170,7 +197,7 @@ The biggest change from the first draft: **hardening moves to the front**. Routi
 
 ### Weeks 1–3 — Toolchain and a round trip to GDS
 
-#### Week 1 — Simple circuits, and the template untouched (Sep 21)
+#### Week 1 — Finish week 0, simple circuits, and the template untouched (Oct 12; merged with week 0, you are behind)
 
 Deliberately easy. The goal is confidence and a working repo, not progress on the chip.
 
@@ -196,7 +223,7 @@ Deliberately easy. The goal is confidence and a working repo, not progress on th
 
 **Done when:** the unmodified template builds green in CI and you have four working circuits in git.
 
-#### Week 2 — Your own RTL to GDS (Sep 28)
+#### Week 2 — Your own RTL to GDS (Oct 19)
 
 The most important week in the plan. You are proving the whole pipeline works before you have anything to lose.
 
@@ -209,7 +236,7 @@ The most important week in the plan. You are proving the whole pipeline works be
 
 **Done when:** a GDS built from your own RTL exists, and you know its three numbers.
 
-#### Week 3 — cocotb and local hardening (Oct 5)
+#### Week 3 — cocotb and local hardening (Oct 26)
 
 - [ ] Port your UART testbench from Verilog to cocotb in `test/test.py`
 - [ ] Learn the four calls you will use constantly: `cocotb.start_soon(Clock(dut.clk, 15, units="ns").start())`, `await RisingEdge(dut.clk)`, `await ClockCycles(dut.clk, 573)`, and `assert dut.uo_out.value == expected`
@@ -218,6 +245,7 @@ The most important week in the plan. You are proving the whole pipeline works be
 - [ ] Install LibreLane locally so you can harden without waiting on CI — follow the [Tiny Tapeout local hardening guide](https://tinytapeout.com/hdl/)
 - [ ] Time one local harden run. Knowing whether it takes 5 or 40 minutes shapes how you work for the next three months
 - [ ] Write `docs/info.md` — a paragraph on what the chip will do
+- [ ] If CI later hits the 6-hour limit, the fallback is the [local hardening guide](https://tinytapeout.com/guides/local-hardening/)
 
 **Done when:** GL simulation passes and you can harden locally.
 
@@ -227,7 +255,7 @@ By the end of week 3 you have proven you can complete the entire flow. Everythin
 
 Write these as fixed-function RTL first. You are not building the final chip yet; you are learning exactly what operations each protocol needs so your ISA is informed rather than guessed.
 
-#### Week 4 — UART both directions, and your angle (Oct 12)
+#### Week 4 — UART both directions, and your angle (Nov 2)
 
 - [ ] Make the transmitter configurable: load a byte from `ui_in`, send it on a trigger, raise a `busy` flag
 - [ ] Write the receiver. The technique is **16× oversampling**: run a counter at 16 times the baud rate, detect the START falling edge, wait 8 ticks to land mid-bit, then sample every 16 ticks
@@ -239,7 +267,7 @@ Write these as fixed-function RTL first. You are not building the final chip yet
 
 **Done when:** loopback passes at two baud rates, and your angle is written down in the repo.
 
-#### Week 5 — SPI (Oct 19)
+#### Week 5 — SPI (Nov 9)
 
 SPI is the easiest of the three because the clock is explicit. Use it to find the operations shared with UART.
 
@@ -251,7 +279,7 @@ SPI is the easiest of the three because the clock is explicit. Use it to find th
 
 **Done when:** 8-byte transfer verified, and `operations.md` has UART and SPI entries.
 
-#### Week 6 — I2C, the hard one (Oct 26)
+#### Week 6 — I2C, the hard one (Nov 16)
 
 I2C is where open-drain becomes real, and where most competing entries will be incomplete.
 
@@ -268,7 +296,7 @@ I2C is where open-drain becomes real, and where most competing entries will be i
 
 ### Weeks 7–9 — ISA and microarchitecture
 
-#### Week 7 — Instruction encoding (Nov 2)
+#### Week 7 — Instruction encoding (Nov 23)
 
 This is the week that decides whether you win. Everything you built in weeks 4–6 was research for this.
 
@@ -290,7 +318,7 @@ This is the week that decides whether you win. Everything you built in weeks 4�
 
 **Done when:** a two-page ISA spec exists and UART TX is written in it.
 
-#### Week 8 — Stress the ISA (Nov 9)
+#### Week 8 — Stress the ISA (Nov 30, merged with week 9: do both in two sittings)
 
 - [ ] Hand-assemble SPI in your ISA. Note every place it feels awkward
 - [ ] Hand-assemble I2C, including the ACK read and the clock-stretch wait. This is the hardest and will expose the most gaps
@@ -312,12 +340,12 @@ This is the week that decides whether you win. Everything you built in weeks 4�
 
 **Done when:** all three protocols plus your novelty feature are expressible, and the area budget is written down.
 
-#### Week 9 — Microarchitecture (Nov 16)
+#### Week 9 — Microarchitecture (Nov 30, merged with week 8)
 
 - [ ] Draw the block diagram: program counter, instruction memory, decoder, register file, delay counter, pin mux, tristate control, plus whatever your angle needs
 - [ ] Decide the execution model. Simplest that works: one instruction per cycle, with the delay field freezing the PC for N extra cycles. Avoid pipelining — it costs flip-flops and buys speed you do not need at 66 MHz
 - [ ] Choose instruction memory storage. Flip-flops are simplest and cost \~320 bits per tile; latches roughly 512; an [IHP SRAM macro](https://tinytapeout.com/specs/memory/) is far denser but adds integration work. **Pick flip-flops unless your budget says otherwise** — simplicity wins at this scale
-- [ ] Decide how firmware gets loaded. A shift-register chain clocked in through two pins is the cheapest mechanism and costs almost no logic
+- [ ] Decide how firmware gets loaded. A shift-register chain clocked in through two pins is the cheapest mechanism and costs almost no logic. **The program is lost whenever the design is deselected or reset, so the loader must be fast and re-runnable from the demo-board RP2040**
 - [ ] Identify the critical path on paper: instruction memory read → decode → pin mux → output. At 66 MHz you have 15 ns minus 10 ns of clock insertion delay, so keep it short
 - [ ] Write `docs/architecture.md` with the diagram and a paragraph per block
 
@@ -327,7 +355,7 @@ This is the week that decides whether you win. Everything you built in weeks 4�
 
 Harden every single week from here. A design that routed last week and does not this week has one week of changes to bisect, not five.
 
-#### Week 10 — Core datapath (Nov 23, Thanksgiving — plan light)
+#### Week 10 — Core datapath (Dec 7)
 
 - [ ] `pc.v` — program counter with reset, increment, load-on-branch, and a freeze input for the delay field
 - [ ] `imem.v` — instruction memory with the shift-in load path
@@ -340,7 +368,7 @@ Harden every single week from here. A design that routed last week and does not 
 
 **Done when:** the core routes at 6x4 and you know its real cell count.
 
-#### Week 11 — Pin I/O and the first real protocol (Nov 30)
+#### Week 11 — Pin I/O and the first real protocol (Dec 14)
 
 - [ ] `pinctl.v` — maps instruction operands onto `uo_out`, `uio_out`, `uio_oe`, and samples `ui_in`/`uio_in` through synchronisers
 - [ ] Implement branches: unconditional jump, and branch-on-pin-state. The second is what lets firmware react to a bus
@@ -351,7 +379,7 @@ Harden every single week from here. A design that routed last week and does not 
 
 **Done when:** a UART frame comes out of firmware running on your core, and the waveform proves it.
 
-#### Week 12 — SPI and I2C firmware (Dec 7)
+#### Week 12 — SPI and I2C firmware (Dec 21, holidays — plan light)
 
 - [ ] Write SPI firmware. It should be shorter than UART — if it is not, your ISA is missing something
 - [ ] Write I2C firmware, including ACK reading and the clock-stretch wait loop
@@ -362,7 +390,7 @@ Harden every single week from here. A design that routed last week and does not 
 
 **Done when:** all three protocols run from firmware and pass the tests the fixed-function versions passed.
 
-#### Week 13 — The novelty feature (Dec 14)
+#### Week 13 — The novelty feature (Dec 28)
 
 This is what you are actually being judged on. Everything before was table stakes.
 
@@ -377,22 +405,22 @@ This is what you are actually being judged on. Everything before was table stake
 
 **Done when:** the feature works in simulation and you have a waveform that demonstrates it.
 
-#### Week 14 — Timing closure and area (Dec 21, holidays — buffer)
+#### Week 14 — Timing closure and area (Jan 4, merged with week 15)
 
 - [ ] Full design hardened at 6x4. Read the timing report and confirm positive slack at your target clock
 - [ ] If slack is negative: find the critical path in the report, add a pipeline register there, or lower the target clock. 40 MHz that works beats 66 MHz that does not
 - [ ] If routing fails: reduce instruction memory first, it is the biggest block. Then drop a register. Then cut the least valuable opcode
-- [ ] Check `tiles: "8x4"` availability — Jane Street said they may enable \~30% more area and would email signups. If it is open and you need it, take it
+- [ ] Check `tiles: "8x4"` — the template is expected ~mid-October and organisers will email. If it is out and you need it, take it (it needs its own re-harden)
 - [ ] Tag this as `v0.9-feature-complete` in git. This is your fallback if later changes break something
 
 **Done when:** the complete design hardens cleanly and is tagged.
 
 ### Weeks 15–17 — Verification and submission
 
-#### Week 15 — Verification push (Dec 28)
+#### Week 15 — Verification push (Jan 4, merged with week 14)
 
 - [ ] Edge cases per protocol: back-to-back frames with no gap, the slowest and fastest baud rates you support, a NACK mid-transfer, clock stretching at the worst moment, switching protocol firmware at runtime
-- [ ] Reset behaviour: assert reset mid-transfer and confirm the design recovers to a clean idle
+- [ ] Reset behaviour: assert reset mid-transfer and confirm the design recovers to a clean idle. Flops power up random, so also test from random initial state and test program reload after reset
 - [ ] Illegal input: feed the decoder an undefined opcode and confirm it does something defined rather than latching up
 - [ ] Run everything at gate level, not just RTL
 - [ ] Turn on coverage if you can, and write down what fraction of your RTL the tests actually exercise
@@ -400,7 +428,7 @@ This is what you are actually being judged on. Everything before was table stake
 
 **Done when:** the full suite passes at gate level and the coverage story is written.
 
-#### Week 16 — Formal proofs and documentation (Jan 4)
+#### Week 16 — Formal proofs and documentation (Jan 11, merged with week 17)
 
 Jane Street named verification methodology as a judging axis. This week is disproportionately valuable.
 
@@ -412,21 +440,24 @@ Jane Street named verification methodology as a judging axis. This week is dispr
 - [ ] Write the README properly. Open with the "unlike PIO…" sentence, then the waveform screenshot, then the specs table, then how to build it
 - [ ] Finish `docs/isa.md` as a reference a stranger could program against
 - [ ] Write `docs/design-rationale.md` — the tradeoffs you made and why. **This is the document that wins the novelty argument.** Cover the instruction count choice, the memory type choice, what you cut and why
-- [ ] Update `docs/info.md` — this is what Tiny Tapeout publishes as your datasheet
+- [ ] Update `docs/info.md` — this is what Tiny Tapeout publishes as your datasheet. Document any external Pmod/parts (3.3 V I/O)
+- [ ] Write a short "How I used AI tools" section in the README (organisers ask for it)
+- [ ] Document the assembler/toolchain and ship example programs for each protocol
 
 **Done when:** properties are proven and the documentation would let a stranger use the chip.
 
-#### Week 17 — Submit (Jan 11, a week early)
+#### Week 17 — Submit (Jan 11 target, hard deadline Jan 18)
 
 - [ ] Final harden from a clean clone. If it only builds on your machine, it does not build
-- [ ] Verify `info.yaml` is complete and correct: tiles 6x4, module name, author, description, pin labels
+- [ ] Make the repo public and confirm the GDS action and Tiny Tapeout precheck pass
+- [ ] Verify `info.yaml` is complete and correct: tiles 6x4 (or 8x4), module name, author, description, pin labels
 - [ ] Check the licence file is present — open source is required
 - [ ] Record a short screen capture of the waveforms showing all three protocols plus your novelty feature
 - [ ] Tag `v1.0`, write release notes
-- [ ] Submit via the form on the Jane Street post
+- [ ] Submit via the form (organisers add it closer to Jan 18; watch email and the blog)
 - [ ] Email asic-competition@janestreet.com if anything is ambiguous
 
-**Done when:** submitted, with a week of slack before the January 18 deadline.
+**Done when:** submitted, with a week of slack before the January 18 deadline. After the deadline only small non-functional fixes (re-hardening on a newer flow) are allowed.
 
 ## Repository structure
 
@@ -503,16 +534,17 @@ protocol-emulator-asic/
 
 | By end of | Milestone |
 | --- | --- |
-| Week 0 | Can write, simulate and waveform-debug a small module unaided |
-| Week 2 (Sep 28) | A GDS generated from your own RTL |
-| Week 4 (Oct 12) | UART verified in cocotb; novelty angle chosen and written down |
-| Week 6 (Oct 26) | UART, SPI, I2C all working as fixed-function RTL |
-| Week 8 (Nov 9) | ISA expresses all three protocols; area budget allocated |
-| Week 11 (Nov 30) | A UART frame emitted by firmware running on your own core |
-| Week 12 (Dec 7) | All three protocols running from firmware |
-| Week 13 (Dec 14) | Novelty feature demonstrated, with a waveform |
-| Week 14 (Dec 21) | Full design closes timing and routes at 6x4 |
-| Week 17 (Jan 11) | Submitted, one week before deadline |
+| Week 0+1 (Oct 18) | Can write, simulate and waveform-debug a small module unaided; unmodified template green in CI |
+| Week 2 (Oct 25) | A GDS generated from your own RTL |
+| Week 3 (Nov 1) | UART testbench in cocotb, gate-level sim passes, local hardening works |
+| Week 4 (Nov 8) | UART verified in cocotb; novelty angle chosen and written down |
+| Week 6 (Nov 22) | UART, SPI, I2C all working as fixed-function RTL |
+| Week 8+9 (Dec 6) | ISA expresses all three protocols; area budget allocated; block diagram written |
+| Week 11 (Dec 20) | A UART frame emitted by firmware running on your own core |
+| Week 12 (Dec 27) | All three protocols running from firmware |
+| Week 13 (Jan 3) | Novelty feature demonstrated, with a waveform |
+| Week 14+15 (Jan 10) | Full design closes timing and routes at 6x4; verification suite passes at gate level |
+| Week 16+17 (Jan 11–17) | Submitted (target Jan 11, hard deadline Jan 18) |
 
 ---
 
@@ -582,4 +614,4 @@ If you miss a week, do not try to make it up by doubling the next one. Cut scope
 
 ---
 
-**Next action:** fork the cmos5l template, set tiles to 6x4, and get the unmodified build passing in CI. Then start recruiting a teammate.
+**Next action (Oct 9):** finish week 0 (Verilog basics through the FSM day), then fork the cmos5l template, set tiles to 6x4, and get the unmodified build passing in CI. Then start recruiting a teammate.
