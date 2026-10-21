@@ -1,6 +1,6 @@
 # Jane Street ASIC Competition: 13-Week Winning Roadmap
 
-**Deadline:** January 18, 2027 · **Budget:** 3 hrs/week × 17 weeks ≈ 51 hours · **Revised:** October 9, 2026 (organiser FAQ folded in; schedule re-dated, see *Status*)
+**Deadline:** January 18, 2027 · **Budget:** 3 hrs/week × 17 weeks ≈ 51 hours · **Revised:** October 18, 2026 (re-dated from today, see *Status*)
 
 This plan was revised after reading the [Tiny Tapeout docs](https://tinytapeout.com/specs/). The first version had the wrong clock ceiling, the wrong memory budget, and the wrong toolchain. Corrected numbers are in *Hard constraints* below.
 
@@ -8,7 +8,7 @@ This plan was revised after reading the [Tiny Tapeout docs](https://tinytapeout.
 
 ## Status — Oct 9, 2026
 
-**Done:** WSL + OSS CAD Suite installed, `and_gate.v` written. **Behind plan by ~2.5 weeks** (the plan had week 3 starting Oct 5). Weeks are re-dated below: weeks 0+1 merged, 8+9 merged, 14+15 merged, 16+17 merged. Hard stop is **Jan 18, 2027**; the personal target is **Jan 11**. Jan 4 and Jan 11 are overloaded, so if you slip again cut the fixed-function RTL in weeks 5–6 (firmware on your own core replaces it anyway) before cutting verification.
+**Done:** WSL + OSS CAD Suite installed, `and_gate.v` written; week 0 still open as of Oct 18. The schedule is re-dated from **Oct 19**: 13 weekly sessions remain through Jan 11, so weeks 0+1, 5+6, 8+9, 14+15 and 16+17 are merged. Hard stop is **Jan 18, 2027**; the personal target is **Jan 11**. There is no slack left: if you slip again, cut the fixed-function SPI and I2C RTL in weeks 5–6 (firmware on your own core replaces it) before cutting verification.
 
 ## Organiser update and FAQ (email, Oct 9, 2026)
 
@@ -92,104 +92,10 @@ One structural note: Jane Street **recommends teams** (any size, one entry per t
 
 ---
 
-## Week 0 — The prep week
+## Week 0 — Verilog prep (lead only)
 
-You know combinational and sequential logic from Logisim. That is more than it feels like: you already understand gates, flip-flops, registers, and state machines. What you are missing is **notation, not concepts**. This week converts what you know into Verilog. Budget 8–10 hours across seven days, more than your usual 3 — front-loading here buys back weeks later.
+Personal Logisim-to-Verilog training; kept in the lead's local `sandbox/`, not part of the team plan. Teammates: skip to the 17-week plan. Task-level work lives in [TASKS.md](TASKS.md).
 
-### The one idea that makes Verilog click
-
-**Verilog is not a programming language. It is a way of writing down a circuit you could have drawn in Logisim.** The synthesiser reads your text and builds gates and flip-flops from it. It does not "run" line by line.
-
-Carry this translation table in your head:
-
-| In Logisim you drew | In Verilog you write | What the synthesiser builds |
-| --- | --- | --- |
-| A labelled sub-circuit with input and output pins | `module foo(input a, output b);` | A block you can instantiate |
-| A wire between two components | `wire x;` / `assign x = a & b;` | Actual wire and gates |
-| A gate | `&` `\|` `^` `~` | That gate |
-| A multiplexer | `assign y = sel ? a : b;` | A mux |
-| A D flip-flop with a clock | `always @(posedge clk) q <= d;` | A D flip-flop |
-| A register built from flip-flops | `reg [7:0] count;` inside an `always @(posedge clk)` | 8 flip-flops |
-| A counter | `always @(posedge clk) count <= count + 1;` | Adder + 8 flip-flops |
-| An FSM's state register + next-state logic | one `always @(posedge clk)` + a `case` | Flip-flops + combinational logic |
-
-**The rule that trips up every beginner:** inside `always @(posedge clk)`, use `<=` (non-blocking). Everywhere else, in `assign` and in combinational `always @(*)`, use `=`. Mixing them produces circuits that simulate one way and synthesise another. Learn this on day 3 and never break it.
-
-**The sanity check you will use all semester:** if you cannot sketch the circuit your Verilog describes, the synthesiser probably cannot build it either. Loops, division, and floating point do not become hardware.
-
-### Day by day
-
-**Day 1 — Get the tools running (1.5 h)**
-
-- [x] Open PowerShell as admin, run `wsl --install -d Ubuntu-22.04`, restart
-- [x] In Ubuntu: `sudo apt update && sudo apt install -y build-essential git gtkwave python3-pip`
-- [x] Download the [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases) Linux x64 tarball, extract to `~/oss-cad-suite`
-- [x] Add to `~/.bashrc`: `source ~/oss-cad-suite/environment`, then `source ~/.bashrc`
-- [x] Verify all four: `iverilog -V`, `yosys -V`, `verilator --version`, `gtkwave --version`
-- [x] Install VS Code on Windows, add the **WSL** extension, and the **Verilog-HDL** extension
-
-*Stuck?* If `wsl --install` fails, enable Virtualization in BIOS. If OSS CAD Suite binaries will not run, you extracted to a Windows path — keep everything under `~/` inside Linux, never `/mnt/c/`.
-
-**Day 2 — Combinational Verilog (1.5 h)**
-
-Everything here you have already built in Logisim. You are only learning how to write it.
-
-- [x] Read [Nandland: What is Verilog](https://nandland.com/introduction-to-verilog/) — 20 minutes, no more
-- [x] Write `and_gate.v`: two inputs, one output, using `assign`
-- [ ] Write `mux2.v`: a 2-to-1 multiplexer using `assign y = sel ? a : b;`
-- [ ] Write `adder4.v`: a 4-bit adder with carry out. Note that `assign {cout, sum} = a + b;` builds the same ripple-carry you drew by hand
-- [ ] Write `decoder3to8.v` using a `case` inside `always @(*)`
-- [ ] For each one, sketch on paper what gates you expect, then run `yosys -p "read_verilog mux2.v; synth; stat"` and compare the cell count to your sketch
-
-**Day 3 — Sequential Verilog (1.5 h)**
-
-- [ ] Read [Nandland: Blocking vs Non-Blocking](https://nandland.com/blocking-vs-nonblocking-in-verilog/) — this is the single most important page this week
-- [ ] Write `dff.v`: one D flip-flop, `always @(posedge clk) q <= d;`
-- [ ] Write `reg8.v`: an 8-bit register with synchronous reset and a load enable
-- [ ] Write `counter8.v`: an 8-bit up counter with reset and enable
-- [ ] Write `clkdiv.v`: divide a clock by N using a counter. **You will use this in week 4 for baud rates** — it is the same circuit
-- [ ] Deliberately break one: change `<=` to `=` in the counter, simulate, and see what differs
-
-**Day 4 — Testbenches and waveforms (1.5 h)**
-
-A testbench is not a circuit. It is a simulation script that pokes your circuit and records what happens.
-
-- [ ] Read [Nandland: Testbenches](https://nandland.com/how-to-write-a-testbench/)
-- [ ] Write `counter8_tb.v`: generate a clock with `always #5 clk = ~clk;`, assert reset, release it, enable, run 200 ns, `$finish`
-- [ ] Add `$dumpfile("out.vcd"); $dumpvars(0, counter8_tb);` so you get a waveform
-- [ ] Run it: `iverilog -o sim counter8.v counter8_tb.v && ./sim && gtkwave out.vcd`
-- [ ] In GTKWave: drag signals in, zoom to fit, confirm the counter increments once per rising edge
-- [ ] Add a self-check: `if (count !== 8'd5) $display("FAIL at time %0t", $time);`
-
-*By the end of today you can write a circuit, test it, and see it work.* That is the whole loop you will repeat for seventeen weeks.
-
-**Day 5 — State machines (1.5 h)**
-
-FSMs are the bridge from Logisim to protocols. Every protocol in this project is an FSM.
-
-- [ ] Read [Nandland: State Machines](https://nandland.com/state-machine/)
-- [ ] Write a sequence detector that pulses `found` when it sees `1011` on a serial input
-- [ ] Structure it the standard way: `localparam` for state names, one `always @(posedge clk)` for the state register, one `always @(*)` for next-state logic
-- [ ] Draw the state diagram on paper first, then write the `case`. Always this order
-- [ ] Test it with a testbench that shifts in `0010110`
-
-**Day 7 — Python and cocotb (1 h)**
-
-Tiny Tapeout tests in Python, not Verilog. You only need enough Python to write test scripts.
-
-- [ ] `pip3 install cocotb pytest cocotb-bus`
-- [ ] Read the [cocotb quickstart](https://docs.cocotb.org/en/stable/quickstart.html)
-- [ ] Rewrite your day-4 counter testbench as a cocotb test: `async def test_counter(dut):` with `await RisingEdge(dut.clk)` and `assert dut.count.value == 5`
-- [ ] Get it passing with `make`
-
-### You are ready for week 1 when
-
-- [ ] You can write a small module, write a testbench, simulate it, and read the waveform — without looking anything up
-- [ ] You can explain why `<=` goes inside clocked blocks and `=` does not
-- [ ] You have pushed code to GitHub from WSL
-- [ ] One cocotb test passes on your machine
-
-If you are not there after a week, spend one more week here. **Do not start week 1 shaky on simulation** — everything downstream depends on being able to test quickly.
 
 ## The 17-week plan
 
@@ -197,7 +103,7 @@ The biggest change from the first draft: **hardening moves to the front**. Routi
 
 ### Weeks 1–3 — Toolchain and a round trip to GDS
 
-#### Week 1 — Finish week 0, simple circuits, and the template untouched (Oct 12; merged with week 0, you are behind)
+#### Week 1 — Finish week 0, simple circuits, and the template untouched (Oct 19; merged with week 0, you are behind)
 
 Deliberately easy. The goal is confidence and a working repo, not progress on the chip.
 
@@ -223,7 +129,7 @@ Deliberately easy. The goal is confidence and a working repo, not progress on th
 
 **Done when:** the unmodified template builds green in CI and you have four working circuits in git.
 
-#### Week 2 — Your own RTL to GDS (Oct 19)
+#### Week 2 — Your own RTL to GDS (Oct 26)
 
 The most important week in the plan. You are proving the whole pipeline works before you have anything to lose.
 
@@ -236,7 +142,7 @@ The most important week in the plan. You are proving the whole pipeline works be
 
 **Done when:** a GDS built from your own RTL exists, and you know its three numbers.
 
-#### Week 3 — cocotb and local hardening (Oct 26)
+#### Week 3 — cocotb and local hardening (Nov 2)
 
 - [ ] Port your UART testbench from Verilog to cocotb in `test/test.py`
 - [ ] Learn the four calls you will use constantly: `cocotb.start_soon(Clock(dut.clk, 15, units="ns").start())`, `await RisingEdge(dut.clk)`, `await ClockCycles(dut.clk, 573)`, and `assert dut.uo_out.value == expected`
@@ -255,7 +161,7 @@ By the end of week 3 you have proven you can complete the entire flow. Everythin
 
 Write these as fixed-function RTL first. You are not building the final chip yet; you are learning exactly what operations each protocol needs so your ISA is informed rather than guessed.
 
-#### Week 4 — UART both directions, and your angle (Nov 2)
+#### Week 4 — UART both directions, and your angle (Nov 9)
 
 - [ ] Make the transmitter configurable: load a byte from `ui_in`, send it on a trigger, raise a `busy` flag
 - [ ] Write the receiver. The technique is **16× oversampling**: run a counter at 16 times the baud rate, detect the START falling edge, wait 8 ticks to land mid-bit, then sample every 16 ticks
@@ -267,7 +173,7 @@ Write these as fixed-function RTL first. You are not building the final chip yet
 
 **Done when:** loopback passes at two baud rates, and your angle is written down in the repo.
 
-#### Week 5 — SPI (Nov 9)
+#### Week 5 — SPI (Nov 16, merged with week 6)
 
 SPI is the easiest of the three because the clock is explicit. Use it to find the operations shared with UART.
 
@@ -279,7 +185,7 @@ SPI is the easiest of the three because the clock is explicit. Use it to find th
 
 **Done when:** 8-byte transfer verified, and `operations.md` has UART and SPI entries.
 
-#### Week 6 — I2C, the hard one (Nov 16)
+#### Week 6 — I2C, the hard one (Nov 16, merged with week 5: minimal fixed-function versions only)
 
 I2C is where open-drain becomes real, and where most competing entries will be incomplete.
 
@@ -296,7 +202,7 @@ I2C is where open-drain becomes real, and where most competing entries will be i
 
 ### Weeks 7–9 — ISA and microarchitecture
 
-#### Week 7 — Instruction encoding (Nov 23)
+#### Week 7 — Instruction encoding (Nov 23, Thanksgiving — plan light)
 
 This is the week that decides whether you win. Everything you built in weeks 4–6 was research for this.
 
@@ -534,11 +440,11 @@ protocol-emulator-asic/
 
 | By end of | Milestone |
 | --- | --- |
-| Week 0+1 (Oct 18) | Can write, simulate and waveform-debug a small module unaided; unmodified template green in CI |
-| Week 2 (Oct 25) | A GDS generated from your own RTL |
-| Week 3 (Nov 1) | UART testbench in cocotb, gate-level sim passes, local hardening works |
-| Week 4 (Nov 8) | UART verified in cocotb; novelty angle chosen and written down |
-| Week 6 (Nov 22) | UART, SPI, I2C all working as fixed-function RTL |
+| Week 0+1 (Oct 25) | Can write, simulate and waveform-debug a small module unaided; unmodified template green in CI |
+| Week 2 (Nov 1) | A GDS generated from your own RTL |
+| Week 3 (Nov 8) | UART testbench in cocotb, gate-level sim passes, local hardening works |
+| Week 4 (Nov 15) | UART verified in cocotb; novelty angle chosen and written down |
+| Week 5+6 (Nov 22) | UART, SPI, I2C all working as fixed-function RTL |
 | Week 8+9 (Dec 6) | ISA expresses all three protocols; area budget allocated; block diagram written |
 | Week 11 (Dec 20) | A UART frame emitted by firmware running on your own core |
 | Week 12 (Dec 27) | All three protocols running from firmware |
@@ -614,4 +520,4 @@ If you miss a week, do not try to make it up by doubling the next one. Cut scope
 
 ---
 
-**Next action (Oct 9):** finish week 0 (Verilog basics through the FSM day), then fork the cmos5l template, set tiles to 6x4, and get the unmodified build passing in CI. Then start recruiting a teammate.
+**Next action (Oct 18):** finish week 0 by Oct 25 (Verilog basics through the FSM day), then fork the cmos5l template, set tiles to 6x4, and get the unmodified build passing in CI. Teaming up is optional; reply to Sameera only after seeing their repo.
