@@ -15,3 +15,13 @@ __pycache__/
 .venv/
 runs/
 gds/
+
+# from Tiny Tapeout template
+.DS_Store
+.idea
+*.fst.hier
+tt_submission
+src/user_config.json
+src/config_merged.json
+test/sim_build
+test/gate_level_netlist.v
