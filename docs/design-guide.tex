@@ -1,0 +1,849 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\todo}[1]{\textcolor{red!60!black}{\textbf{[#1]}}}
+\newcommand{\est}{\textcolor{orange!70!black}{\textbf{(estimate)}}}
+
+\lstdefinestyle{asm}{
+  basicstyle=\ttfamily\small,
+  commentstyle=\color{gray},
+  keywordstyle=\bfseries,
+  frame=single,
+  framerule=0.3pt,
+  breaklines=true,
+  columns=fullflexible,
+  showstringspaces=false
+}
+\lstdefinestyle{verilog}{
+  language=Verilog,
+  basicstyle=\ttfamily\small,
+  commentstyle=\color{gray},
+  keywordstyle=\bfseries,
+  frame=single,
+  framerule=0.3pt,
+  breaklines=true,
+  columns=fullflexible,
+  showstringspaces=false
+}
+\lstset{style=asm}
+
+\title{\textbf{Protocol Emulator ASIC}\\[4pt]
+\large From Logic Gates to a Reprogrammable Protocol Engine\\
+A complete design guide for the Jane Street / Tiny Tapeout competition}
+\author{Project team working document\\ \small{Revision 0.1, October 2026}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent This document explains the whole project from first principles and ends with a concrete, buildable architecture. Part~I covers the competition and the hardware background you need (digital logic, Verilog, the RTL-to-GDS flow, Tiny Tapeout and the IHP SG13CMOS5L process). Part~II explains the protocols the chip must speak (UART, SPI, I\textsuperscript{2}C, and the stretch protocols). Part~III studies the reference designs (RP2040 PIO, TI PRU) and derives our novelty. Part~IV specifies the design: instruction set, microarchitecture, the timestamped capture subsystem, program loading, firmware examples, area and timing budget. Part~V covers verification, physical design, the demo, and a requirement-by-requirement traceability table against what the organisers asked for.
+
+\medskip
+\noindent\textbf{Status of the numbers.} Facts that come from Tiny Tapeout or the organisers are stated plainly. Everything marked \est{} or labelled ``proposal'' is our own design choice or a rough estimate and must be replaced by measurements as the project progresses. The task list (\code{TASKS.md}) gives IDs such as ISA-03 that are referenced here.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\part{Background}
+%=====================================================================
+
+\section{The competition in one page}
+
+Jane Street and Tiny Tapeout invite teams to design a small digital chip that is fabricated on the IHP SG13CMOS5L process. The shuttle is planned for March 2027, and about four designs are expected to be taped out.
+
+\subsection{The brief}
+
+The chip is a \emph{protocol emulator}: a device that can be reprogrammed after fabrication to speak serial protocols it was not specifically designed for. Starting points are UART, SPI and I\textsuperscript{2}C. Stretch goals are low-speed USB and 10~Mbit Ethernet. The organisers named two reference architectures: the RP2040's PIO and TI's PRU cores. A CPU-style design is the most common approach, but an eFPGA, multiple engines sharing a pipeline, or something else is fine as long as the chip is reprogrammable.
+
+\subsection{Hard rules}
+
+\begin{center}
+\begin{tabular}{@{}p{4.1cm}p{10.2cm}@{}}
+\toprule
+\textbf{Item} & \textbf{Rule}\\
+\midrule
+Area & Planned maximum 8$\times$4 tiles; design to 6$\times$4 until the 8$\times$4 template appears (expected around mid-October).\\
+Pins & 8 inputs, 8 outputs, 8 bidirectional, plus clock and reset. No analog pads.\\
+Voltage & 3.3~V I/O on the Tiny Tapeout demo board. Pull-ups, level shifters and transceivers go on a Pmod.\\
+Memories & IHP SRAM macros are allowed (more than one) if everything fits and passes the Tiny Tapeout precheck.\\
+Flow & Tiny Tapeout flow only. GitHub Actions has a 6-hour limit; a nearly full design can hit it, in which case run the same flow locally.\\
+Reset and power & Flip-flops do not start at zero; use \code{rst\_n}. A deselected design is powered down and loses its state, so the program must be reloaded after it is selected again.\\
+Clock & No target frequency. Pick one that closes timing and serves the protocols.\\
+Software side & You must ship an assembler/toolchain (or bitstream flow) and example programs.\\
+Entry & One entry per team, any team size, students and professionals welcome. AI tools are allowed but must be described.\\
+Deadline & Submissions close January 18, 2027.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{What you submit}
+
+A link to a public repository containing the RTL, the tests, and a \emph{passing GDS/precheck} from the Tiny Tapeout flow; documentation of the architecture and instruction set; your assembler or toolchain with example programs; a write-up of your verification approach; and a description of how you used AI tools. A video is optional.
+
+\subsection{How judging works}
+
+There is no fixed weighting. The organisers said \textbf{flexibility is the main thing}: can the chip be reprogrammed to support protocols it was not designed for? After that: which protocols you demonstrate, anything unique your architecture makes possible, and how you designed and verified it. They also said a design with fewer protocols but a strong architecture and verification approach can be competitive. Running protocols concurrently, supporting controller and target roles, and doing more of the protocol work in hardware (line coding, CRC, clock recovery for USB/Ethernet) are listed as pluses.
+
+\textbf{Implication for us.} Three things decide the entry: (1) it must harden cleanly (otherwise it is not a submission), (2) it must show flexibility with a protocol that was \emph{not} in the original three, and (3) it should have a sharp idea and strong verification. The design in Part~IV is built around exactly these.
+
+\section{Digital hardware from zero}
+
+If you know Logisim, you know all the concepts here. What changes is notation and the physical consequences.
+
+\subsection{Gates, flip-flops, clocks}
+
+A \emph{combinational} circuit's outputs depend only on its present inputs (AND, OR, NOT, multiplexers, adders). A \emph{flip-flop} stores one bit and updates it only on a clock edge. A \emph{synchronous} design is a set of flip-flops all driven by one clock, with combinational logic between them. At each rising edge every flip-flop takes the value that its combinational input cone produced during the previous cycle.
+
+The two numbers that matter are the clock period $T$ and the \emph{critical path}: the slowest chain of gates between two flip-flops. Timing closes when
+\[
+t_{clk\to q} + t_{logic} + t_{setup} \le T - t_{skew}.
+\]
+If a path is too slow you either shorten it (pipeline registers, simpler logic) or slow the clock.
+
+\subsection{Finite state machines}
+
+Every protocol in this project is a finite state machine (FSM): a state register, a function that computes the next state from the current state and inputs, and outputs. A UART transmitter has states IDLE, START, DATA0\ldots DATA7, STOP. Draw the diagram on paper first, then write the Verilog.
+
+\subsection{The one idea that makes Verilog click}
+
+Verilog is not a programming language. It is a way of writing down a circuit you could have drawn. The synthesiser reads the text and builds gates and flip-flops. Nothing ``executes'' line by line.
+
+\begin{lstlisting}[style=verilog,caption={A synchronous counter with synchronous active-low reset.}]
+module counter (
+    input  wire       clk,
+    input  wire       rst_n,
+    input  wire       en,
+    output reg  [3:0] q
+);
+    always @(posedge clk) begin
+        if (!rst_n)      q <= 4'd0;     // flip-flops start random: reset them
+        else if (en)     q <= q + 4'd1; // non-blocking assignment in clocked blocks
+    end
+endmodule
+\end{lstlisting}
+
+Rules of thumb: use \code{<=} inside clocked \code{always} blocks and \code{=} inside combinational ones; give every combinational \code{case} a default so you never infer a latch; reset every register that matters; never use delays (\code{\#10}) in synthesisable code.
+
+\subsection{Reset, power-up and metastability}
+
+\begin{itemize}
+\item \textbf{Reset.} On an FPGA flip-flops usually start at zero; on an ASIC they power up random. Every state element that affects behaviour needs a defined value after \code{rst\_n}.
+\item \textbf{Power loss.} A deselected Tiny Tapeout design is powered down. All state, including program memory, is lost. The program loader (Section~\ref{sec:loader}) must be fast and repeatable.
+\item \textbf{Metastability.} An input that is not synchronous to our clock (any external pin) can violate a flip-flop's setup time. Feed such inputs through a two-flip-flop synchroniser before using them. All our pin inputs do this.
+\end{itemize}
+
+\subsection{Open-drain and tri-state}
+
+A push-pull pin drives both 0 and 1. An \emph{open-drain} pin can only pull low or let go; a pull-up resistor makes the line high when nobody pulls. I\textsuperscript{2}C requires this so that several devices can share the wires without shorting. On this chip the 8 bidirectional pins have a per-pin output-enable. Open-drain is then simply: output value fixed at 0, and the output-enable toggled.
+
+\begin{lstlisting}[style=verilog]
+// drive low or release to high-Z; this is the I2C primitive
+assign pin = oe ? 1'b0 : 1'bz;
+\end{lstlisting}
+
+(In the Tiny Tapeout top module the three ports \code{uio\_in}, \code{uio\_out}, \code{uio\_oe} express the same thing.)
+
+\section{From RTL to silicon}
+\label{sec:flow}
+
+\subsection{The flow}
+
+\begin{enumerate}
+\item \textbf{RTL.} Verilog describes registers and logic.
+\item \textbf{Synthesis} (Yosys). Maps RTL to standard cells from the process library (NAND, flip-flops, \ldots). Logic whose output never reaches a pin is silently deleted. A design that collapses to ``8 cells'' means unconnected I/O, not a small design.
+\item \textbf{Floorplan.} Fixes the die area and where macros (e.g.\ SRAM) and I/O sit; builds the power grid (VPWR/VGND).
+\item \textbf{Placement.} Assigns every cell a location and tries to keep connected cells close.
+\item \textbf{Clock-tree synthesis (CTS).} Builds a buffered tree so the clock arrives at every flip-flop at nearly the same time. On Tiny Tapeout the clock arrives with up to about 10~ns of insertion delay; budget for it.
+\item \textbf{Timing repair.} Inserts buffers and resizes cells to fix setup and hold violations. Too many repair buffers is a sign that timing or congestion is a problem.
+\item \textbf{Routing.} Connects pins with metal wires on several layers. \emph{Global routing} plans channels; \emph{detailed routing} draws the wires. Overflow in the global router means more wires are needed through a region than the metal can carry.
+\item \textbf{Sign-off.} Design-rule checks (DRC), layout-versus-schematic (LVS), final timing, antenna checks.
+\item \textbf{GDS.} The final layout that the foundry manufactures. Tiny Tapeout's \emph{precheck} must also pass.
+\end{enumerate}
+
+Tiny Tapeout wraps these steps in LibreLane (formerly OpenLane). You do not run Yosys and OpenROAD directly; you edit RTL and \code{info.yaml}, push, and a GitHub Action produces the GDS and a set of reports. Hand-editing the tool configuration is discouraged.
+
+\subsection{What a tile is, and what we can afford}
+
+A Tiny Tapeout tile is a fixed rectangle of silicon of roughly $160\times100\,\mu$m. A design chooses a number of tiles in \code{info.yaml} (\code{tiles: "6x4"}). The numbers we use for budgeting (from Tiny Tapeout and the organisers):
+
+\begin{center}
+\begin{tabular}{@{}p{5.2cm}p{9.2cm}@{}}
+\toprule
+\textbf{Quantity} & \textbf{Value}\\
+\midrule
+Tiles & 6$\times$4 = 24 (8$\times$4 = 32 planned later)\\
+Logic cells per tile & about 1\,000 (organiser guidance), so about 24\,000 in total\\
+Flip-flops per tile & about 320, so 24 tiles of pure flip-flops hold only about 7\,700 bits\\
+Latch memory & about 512 bits per tile\\
+IHP SRAM macro & up to about 5\,400 bits per tile at best (1024$\times$8), allowed in the competition, but integration is non-trivial\\
+Maximum clock & about 66~MHz (limited by the I/O pad's input specification); 1~Hz to 66.5~MHz from the demo board\\
+Pins & 8 in (\code{ui\_in}), 8 out (\code{uo\_out}), 8 bidirectional (\code{uio\_*}), clock, \code{rst\_n}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Two corrections worth remembering, because they changed the plan once already: there is no gigahertz clock on this process through these pads, and a 4K$\times$16 instruction memory would be 65\,536 bits, about 12 tiles even of dense SRAM, so far too large. Plan for 32 to 256 instructions.
+
+\subsection{The IHP SG13CMOS5L process}
+
+SG13CMOS5L is a 130~nm CMOS process with five metal layers; ``CMOS5L'' is new, and no silicon from it is back yet, so pad timing is not characterised. Tiny Tapeout is checking whether the numbers from the similar SG13G2 process apply. We therefore (a) use conservative margins on every I/O path and (b) document the assumption. An SRAM macro, if used, brings its own pin geometry and power requirements; the community walkthrough by Ken Pettit (linked from the organiser email) explains adding one to a CMOS5L tile, including RTL, LibreLane configuration, Metal4 power and sign-off.
+
+\subsection{What actually kills designs}
+
+\begin{itemize}
+\item \textbf{Routing, not cell count.} A design that fits after synthesis can still fail detailed routing, sometimes only after hours of CI. Another team reported thousands of routing-overflow counts around an SRAM macro with a custom power grid. Our response: harden every week from the first core commit, keep a table of cells, utilisation and slack (\code{docs/area.md}), and avoid custom power grids.
+\item \textbf{Synthesis deleting undriven logic.} Every output you declare must be driven by something real.
+\item \textbf{Hold and setup on I/O.} Inputs arrive asynchronously; synchronise them.
+\item \textbf{Clock insertion delay.} Up to about 10~ns: at a 66~MHz clock ($T=15$~ns) that leaves little, so a target of 40 to 60~MHz that closes beats 66~MHz that does not.
+\item \textbf{State is the area killer.} Flip-flops, not gates, run you out of room.
+\item \textbf{CI time limit.} Six hours on GitHub Actions; the local flow is the fallback.
+\end{itemize}
+
+%=====================================================================
+\part{The protocols}
+%=====================================================================
+
+\section{UART}
+
+\textbf{What it is.} An asynchronous serial link: no shared clock, two wires (TX, RX). Both ends agree on a baud rate in advance.
+
+\textbf{Frame (8N1).} The line idles high. A frame is: one start bit (low), eight data bits least-significant-bit first, one stop bit (high). Receivers detect the falling edge of the start bit, wait half a bit period to land in the middle of the bit, and then sample every bit period.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=0.78cm,y=0.9cm,>=Stealth]
+  % byte 0x55 transmitted LSB first: 1 0 1 0 1 0 1 0
+  \draw[very thick] (0,0.7)
+    \foreach \l [count=\i from 1] in {1,0,1,0,1,0,1,0,1,0,1,1} {
+      -- ({(\i-1)*1}, {0.7*\l}) -- ({\i*1}, {0.7*\l})
+    };
+  \foreach \t [count=\i from 0] in {idle,start,D0,D1,D2,D3,D4,D5,D6,D7,stop,idle} {
+    \node[font=\scriptsize] at ({\i+0.5},-0.4) {\t};
+  }
+  \foreach \i in {1,2,...,11} { \draw[dotted,gray] (\i,-0.1) -- (\i,1.0); }
+\end{tikzpicture}
+\caption{UART frame for the byte \code{0x55} (data bits LSB first).}
+\end{figure}
+
+\textbf{Numbers.} At a 60~MHz system clock one bit at 115\,200~baud is $60\times10^6/115200 \approx 520.8$ cycles (at 66~MHz it is 572.9). The divisor does not divide evenly; a $\pm$2\% baud-rate mismatch between the two ends is tolerable over a 10-bit frame.
+
+\textbf{What the engine must do.} Transmit (shift a byte onto the pin at the right instants), receive (find the start edge, sample mid-bit, check the stop bit for a framing error), at configurable baud rates from 9\,600 to about 921\,600.
+
+\section{SPI}
+
+\textbf{What it is.} A synchronous serial bus with a shared clock: SCK (clock), MOSI (controller out), MISO (controller in), CS (chip select). The controller generates SCK; data moves one bit per clock in each direction at the same time.
+
+\textbf{Modes.} Two parameters: CPOL (idle level of SCK) and CPHA (which edge samples). Four combinations give modes 0 to 3.
+
+\begin{center}
+\begin{tabular}{@{}cccp{7.5cm}@{}}
+\toprule
+\textbf{Mode} & \textbf{CPOL} & \textbf{CPHA} & \textbf{Behaviour}\\
+\midrule
+0 & 0 & 0 & SCK idles low; data sampled on rising edge, changed on falling edge.\\
+1 & 0 & 1 & SCK idles low; data sampled on falling edge, changed on rising edge.\\
+2 & 1 & 0 & SCK idles high; data sampled on falling edge, changed on rising edge.\\
+3 & 1 & 1 & SCK idles high; data sampled on rising edge, changed on falling edge.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=0.9cm,y=0.8cm]
+  \node[left,font=\scriptsize] at (-0.1,2.3) {CS};
+  \node[left,font=\scriptsize] at (-0.1,1.1) {SCK};
+  \node[left,font=\scriptsize] at (-0.1,0) {MOSI};
+  \draw[thick] (0,2.7) -- (0.5,2.7) -- (0.5,2.0) -- (8.5,2.0) -- (8.5,2.7) -- (9.2,2.7);
+  \draw[thick] (0,0.9) -- (1,0.9)
+    \foreach \i in {0,1,2,3} { -- ({1+\i*2},1.5) -- ({2+\i*2},1.5) -- ({2+\i*2},0.9) -- ({3+\i*2},0.9) } ;
+  \draw[thick] (0,0.5) -- (0.5,0.5) -- (0.5,0) -- (2.5,0) -- (2.5,0.5) -- (4.5,0.5) -- (4.5,0) -- (6.5,0) -- (6.5,0.5) -- (8.5,0.5);
+  \node[font=\scriptsize] at (4.5,-0.7) {mode 0: data valid before each rising edge; sampled on the rising edge};
+\end{tikzpicture}
+\caption{SPI mode 0, schematically (first bits shown).}
+\end{figure}
+
+\textbf{What the engine must do.} As controller: generate SCK in any of the four modes with a programmable rate, shift data out MSB- or LSB-first, sample MISO, drive CS. As target (stretch): sample MOSI on the incoming SCK and present MISO, which requires the engine to \emph{wait on} a pin edge rather than generate timing.
+
+\section{I\textsuperscript{2}C}
+
+\textbf{What it is.} A two-wire bus (SDA data, SCL clock) shared by many devices. Both wires are open-drain with pull-up resistors. It is the only protocol in the base set with real subtlety, so read the NXP specification UM10204.
+
+\textbf{Key conditions.}
+\begin{itemize}
+\item \textbf{START:} SDA falls while SCL is high. \textbf{STOP:} SDA rises while SCL is high. A \emph{repeated START} is a START without a preceding STOP.
+\item \textbf{Data:} SDA may change only while SCL is low; it is sampled while SCL is high.
+\item \textbf{Address byte:} 7-bit address plus a read/write bit, then an acknowledge slot: the receiver pulls SDA low (ACK) or leaves it high (NACK).
+\item \textbf{Clock stretching:} a slow target holds SCL low. A controller must release SCL and then \emph{wait until it actually reads high} before continuing. Most entries will omit this, which makes it a real differentiator.
+\item \textbf{Arbitration:} if two controllers drive SDA at once, the one that sees a 0 where it sent a 1 loses and must back off. Because the pins are open-drain, the loser can detect this by reading the pin back.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[x=0.9cm,y=0.8cm]
+  \node[left,font=\scriptsize] at (-0.1,1.7) {SCL};
+  \node[left,font=\scriptsize] at (-0.1,0.4) {SDA};
+  % SCL: high, falls after start, one clock pulse, high again, stop
+  \draw[thick] (0,2) -- (2.5,2) -- (2.5,1.3) -- (4,1.3) -- (4,2) -- (5.5,2) -- (5.5,1.3) -- (7,1.3) -- (7,2) -- (9,2);
+  % SDA: high, falls (START), data 1, release for stop
+  \draw[thick] (0,0.9) -- (1.5,0.9) -- (1.5,0.2) -- (3,0.2) -- (3,0.9) -- (5.0,0.9) -- (5.0,0.2) -- (7.5,0.2) -- (7.5,0.9) -- (9,0.9);
+  \node[font=\scriptsize] at (1.5,-0.5) {START};
+  \node[font=\scriptsize] at (3.4,-0.5) {data 1};
+  \node[font=\scriptsize] at (7.5,-0.5) {STOP};
+\end{tikzpicture}
+\caption{I\textsuperscript{2}C START, one data bit and STOP (schematic).}
+\end{figure}
+
+\textbf{Speeds.} Standard mode 100~kHz and fast mode 400~kHz. At a 60~MHz clock these are 600 and 150 cycles per SCL period; the engine must also tolerate stretching that makes any phase longer.
+
+\section{Stretch protocols}
+
+The organisers listed low-speed USB and 10~Mbit Ethernet as stretch goals and said the more of the protocol work the chip does itself (line coding, CRC, clock recovery), the better. We treat them as a decision gate (DEC-06) and ask what hardware assists would make them reachable.
+
+\subsection{Low-speed USB (1.5 Mbit/s)}
+
+Differential signalling on D+ and D-, NRZI line coding (a 0 is a transition, a 1 is no transition), bit stuffing (after six consecutive 1s a 0 is inserted), packets with sync pattern, PID, payload and CRC5/CRC16, end-of-packet marked by SE0 (both lines low). The receiver has no clock: it must recover bit timing from the transitions. At 48~MHz that is 32 cycles per bit; at 60~MHz, 40.
+
+Assists that matter: (1) a \emph{digital phase-resync} on every edge (restart the sample-phase counter on a transition), (2) a bit-unstuffer and NRZI decoder, (3) a programmable CRC unit. Electrically the chip has only digital 3.3~V pins, so series resistors, the pull-up that signals low speed, and protection live on a Pmod.
+
+\subsection{10~Mbit Ethernet (10BASE-T)}
+
+Manchester coding at 10~Mbit/s: 20~MHz half-bit rate. At a 60~MHz clock that is only 3 cycles per half bit, so software-timed bit-banging is out of reach and a hardware Manchester encoder/decoder with a preamble detector, plus a CRC32 unit, would be needed. A transformer-coupled PHY on a Pmod is also required because the chip has no analog front end. This is the least realistic stretch goal; we treat it as ``demonstrate the line-coding and CRC assists in simulation'' at best.
+
+%=====================================================================
+\part{Reference designs and our novelty}
+%=====================================================================
+
+\section{The benchmark: RP2040 PIO}
+
+Each PIO state machine has 32 shared instruction words, nine opcodes (JMP, WAIT, IN, OUT, PUSH, PULL, MOV, IRQ, SET), two scratch registers (X, Y), input and output shift registers with configurable direction and threshold, and a fractional clock divider.
+
+\textbf{The trick.} Every instruction carries a 5-bit delay field and a side-set field \emph{in the same 16-bit word}. So timing costs no extra instructions, and a clock pin can toggle at the same instant as another operation. That one encoding decision is why 32 instructions suffice for UART, SPI, I\textsuperscript{2}C, WS2812 and more.
+
+\textbf{TI PRU.} A 200~MHz 32-bit core with 8~KB of instruction RAM. Far outside 24 tiles; so PIO is the realistic benchmark, and most competitors will re-derive it. Our job is to copy what is good and attack a specific weakness.
+
+\section{Gaps in PIO, and the choice}
+
+\begin{enumerate}
+\item \textbf{Capture and timestamping.} PIO can sample pins but cannot timestamp edges or match triggers. The organisers said this chip is for ``hardware debugging and reverse engineering, which is a good part of what we do.'' An engine that runs the \emph{same program} as either an emulator or a sniffer (arm on a START condition, capture $N$ timestamped edges) matches their stated motive directly.
+\item \textbf{First-class open-drain and arbitration.} I\textsuperscript{2}C on PIO fakes open-drain by flipping directions. Making drive-low/release a native operation with readback gives I\textsuperscript{2}C, 1-Wire and SWD naturally, plus free contention detection.
+\item \textbf{Timeouts and traps.} PIO has no error concept: a target that stretches forever hangs the state machine. A hardware timeout plus a trap vector is exactly what a debugging tool needs.
+\item \textbf{Deadline timing.} Specify \emph{when} an edge lands relative to a frame timebase instead of counting delays. Highest novelty and highest risk.
+\item \textbf{Formal conformance.} Prove invariants such as ``the engine never drives SDA high'' with SymbiYosys. A multiplier on any other angle.
+\end{enumerate}
+
+\textbf{Our choice (proposal, DEC-01).} The primary angle is \emph{timestamped capture with a unified emulate/sniff program model} (gap 1), strengthened by native open-drain with readback (gap 2) and a timeout trap (gap 3), and verified with formal proofs (gap 5). Deadline timing (gap 4) is left out as too risky for the hours available.
+
+The sentence that should open the README:
+
+\begin{quote}
+\emph{Unlike PIO, this engine can run one program either as a protocol endpoint or as a passive analyser that timestamps and decodes the same bus, treats open-drain drive and readback as native operations, and traps on timeout instead of hanging --- and its safety invariants are formally proven.}
+\end{quote}
+
+%=====================================================================
+\part{The design}
+%=====================================================================
+
+\section{Architecture overview}
+
+Working name: \textbf{TPE} (timestamped protocol engine). The engine is a small single-issue, non-pipelined core. It executes one 18-bit instruction per ``tick''; a clock divider slows the tick rate so one instruction can last many system clocks, which is how protocol timing is produced.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=0.85,transform shape,
+  blk/.style={draw,rounded corners=2pt,minimum width=2.5cm,minimum height=0.9cm,align=center,font=\small},
+  arr/.style={-{Stealth[length=2mm]},thick},
+  node distance=0.8cm and 1.1cm]
+  \node[blk] (loader) {Loader\\(shift chain)};
+  \node[blk,right=of loader] (imem) {Instruction\\memory\\64 $\times$ 18};
+  \node[blk,right=of imem] (dec) {Decoder};
+  \node[blk,below=of dec] (pc) {PC + delay\\+ tick divider};
+  \node[blk,right=of dec] (regs) {X, Y, ISR, OSR\\+ shift logic};
+  \node[blk,below=of regs] (cap) {Capture:\\timestamp, trigger,\\event FIFO};
+  \node[blk,right=of regs,xshift=0.2cm] (pins) {Pin control\\drive / release\\readback};
+  \node[blk,below=of pins] (sync) {2-FF input\\synchronisers};
+  \node[blk,below=of imem] (cfg) {Config registers\\(host-written)};
+  \draw[arr] (loader) -- (imem);
+  \draw[arr] (imem) -- (dec);
+  \draw[arr] (dec) -- (regs);
+  \draw[arr] (regs) -- (pins);
+  \draw[arr] (dec) -- (pc);
+  \draw[arr] (pc) -- (imem);
+  \draw[arr] (sync) -- (pins);
+  \draw[arr] (sync) -- (cap);
+  \draw[arr] (cap) -- (regs);
+  \draw[arr] (cfg) -- (pc);
+  \draw[arr] (cfg) -- (pins);
+\end{tikzpicture}
+\caption{Block diagram (proposal). Arrows show the main data and control flow.}
+\end{figure}
+
+\subsection{Design principles}
+
+\begin{enumerate}
+\item \textbf{One instruction per tick, no pipeline.} Pipelining costs flip-flops and buys speed we do not need. At 60~MHz a 115\,200-baud bit is about 520 cycles; there is no timing pressure from the protocols.
+\item \textbf{Timing lives in the instruction word.} Delay and side-set fields (the PIO trick) so that timing costs no extra instructions.
+\item \textbf{Small state.} Every bit of storage is budgeted (Section~\ref{sec:area}).
+\item \textbf{Everything defined after reset.} No register relies on a power-on value.
+\item \textbf{Safe on illegal input.} An unknown opcode does a defined, harmless thing.
+\item \textbf{Observable.} Every internal event worth debugging is capturable and every pin can be read back.
+\end{enumerate}
+
+\subsection{Pin model}
+
+The Tiny Tapeout port signature is fixed. We map it as follows (proposal; final map in ARC-05).
+
+\begin{center}
+\begin{tabular}{@{}lp{10.4cm}@{}}
+\toprule
+\textbf{Port} & \textbf{Use}\\
+\midrule
+\code{uio[7:0]} & Protocol pins, each with a per-pin output enable. Open-drain pins (SDA, SCL, 1-Wire) and push-pull pins (SCK, MOSI, TX) both live here.\\
+\code{ui[7:0]} & Dedicated inputs: RX, MISO, extra sampling pins; two of them double as the program-loader clock and data.\\
+\code{uo[7:0]} & Dedicated outputs: status, capture-ready, trap flag, and optionally the loader read-back and debug.\\
+\code{clk}, \code{rst\_n} & Clock from the demo board's RP2040; active-low reset.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{The instruction set}
+
+The ISA is the project. Everything else follows from it. The version below is a concrete \emph{proposal} for discussion and is frozen at task ISA-09; afterwards any change needs both owners' agreement.
+
+\subsection{Instruction word}
+
+\begin{center}
+\begin{tabular}{|c|c|c|c|c|}
+\hline
+\textbf{bit 17} & \textbf{bit 16} & \textbf{bits 15--12} & \textbf{bits 11--8} & \textbf{bits 7--0}\\
+\hline
+SIDE\_EN & SIDE\_VAL & OP & DLY & ARG\\
+\hline
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+\item \textbf{OP} (4 bits): the opcode, below.
+\item \textbf{DLY} (4 bits): after executing, stall for 0 to 15 additional ticks. This is the ``timing is free'' field.
+\item \textbf{SIDE\_EN, SIDE\_VAL}: if \code{SIDE\_EN=1}, the pin named in the configuration register \code{side\_pin} is set to \code{SIDE\_VAL} at the same instant the instruction executes. This lets SCK toggle together with a data bit, and SCL together with SDA.
+\item \textbf{ARG} (8 bits): operand, interpreted per opcode.
+\end{itemize}
+
+Instruction memory holds 64 words (6-bit addresses) in the proposal; the cost is $64\times18=1152$ bits (Section~\ref{sec:area}).
+
+\subsection{Opcodes}
+
+\begin{center}
+\small
+\begin{tabular}{@{}clp{9.4cm}@{}}
+\toprule
+\textbf{OP} & \textbf{Mnemonic} & \textbf{Meaning (ARG layout)}\\
+\midrule
+0 & \code{NOP} & Do nothing (use DLY for waiting, SIDE for a pure pin change).\\
+1 & \code{LOW m} & Drive the \code{uio} pins in mask \code{m=ARG[7:0]} low (output-enable on, value 0).\\
+2 & \code{HIGH m} & Drive pins in mask high (output-enable on, value 1), push-pull.\\
+3 & \code{REL m} & Release pins in mask (output-enable off): open-drain ``high''.\\
+4 & \code{WAIT pol,bank,pin} & Stall until the chosen pin equals \code{pol}. \code{ARG[7]}=pol, \code{ARG[6]}=bank (0 \code{ui}, 1 \code{uio}), \code{ARG[2:0]}=pin. Used for clock stretching and for waiting on a target's clock.\\
+5 & \code{JMP a} & Unconditional jump to \code{a=ARG[5:0]}.\\
+6 & \code{JNZD r,a} & Decrement-and-branch: jump to \code{a} if register \code{r}($\!$\code{ARG[7]}: X or Y) is non-zero, then decrement. The loop primitive.\\
+7 & \code{JPIN pol,a} & Jump to \code{a=ARG[5:0]} if the configured \code{jmp\_pin} equals \code{ARG[7]}. Used for ACK/NACK tests.\\
+8 & \code{SET r,i} & Load a 7-bit immediate \code{i=ARG[6:0]} into X or Y (\code{ARG[7]}).\\
+9 & \code{IN pin} & Shift the (synchronised) level of the pin \code{ARG[2:0]} (bank \code{ARG[3]}) into the input shift register ISR.\\
+10 & \code{OUT pin,od} & Shift one bit out of the output shift register OSR onto pin \code{ARG[2:0]}. If \code{ARG[7]}=1 the pin is open-drain (0 $\to$ drive low, 1 $\to$ release); otherwise push-pull.\\
+11 & \code{PULL / PUSH} & \code{ARG[0]}=0: load OSR from the host's TX byte, stalling while empty. \code{ARG[0]}=1: push ISR to the host's RX register.\\
+12 & \code{MOV} & Copy between X, Y, ISR, OSR and the timestamp; \code{ARG} selects source and destination.\\
+13 & \code{CAP sub} & Capture subsystem control; \code{ARG[7:5]} is the sub-opcode (below).\\
+14 & \code{TRAP / IRQ} & Raise a status flag or jump to the trap vector.\\
+15 & reserved & Defined behaviour: acts as \code{NOP} and sets an ``illegal opcode'' status flag.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\textbf{Capture sub-opcodes} (\code{CAP}, \code{ARG[7:5]}; the payload \code{ARG[4:0]} depends on the sub-op).
+
+\begin{center}
+\small
+\begin{tabular}{@{}cll@{}}
+\toprule
+\textbf{Sub} & \textbf{Name} & \textbf{Effect}\\
+\midrule
+000 & \code{ARM} & Arm a trigger on a pin (3-bit pin, 2-bit edge: rising, falling, either).\\
+001 & \code{DISARM} & Cancel the trigger.\\
+010 & \code{TSLO} & X $\leftarrow$ low byte of the free-running timestamp.\\
+011 & \code{TSHI} & Y $\leftarrow$ high byte of the timestamp.\\
+100 & \code{SNIFF} & Start recording every edge on the watched pins into the event FIFO.\\
+101 & \code{STOP} & Stop recording.\\
+110 & \code{REPLAY} & (stretch) Re-emit a recorded transaction.\\
+111 & \code{FLUSH} & Clear the event FIFO.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The set of watched pins is a configuration register, not an instruction, because it rarely changes.
+
+\subsection{Configuration registers}
+
+Written by the host through the loader chain before the program runs (proposal; about 64 bits):
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrp{8cm}@{}}
+\toprule
+\textbf{Register} & \textbf{Bits} & \textbf{Purpose}\\
+\midrule
+\code{clkdiv} & 8 & Tick divider: tick rate = system clock / \code{clkdiv}.\\
+\code{side\_pin}, \code{side\_od} & 4 & Which pin the side-set field drives; open-drain or push-pull.\\
+\code{jmp\_pin} & 4 & Pin tested by \code{JPIN}.\\
+\code{shift\_dir}, \code{thresh} & 12 & ISR/OSR direction and auto-push/pull threshold.\\
+\code{watch\_mask} & 8 & Pins observed by the capture block.\\
+\code{timeout} & 16 & Ticks a \code{WAIT} may stall before the trap fires (0 disables).\\
+\code{trap\_vec} & 6 & Address to jump to on timeout or trap.\\
+\code{mode} & 2 & Emulate or sniff; run/halt.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Execution model}
+
+On each tick the core fetches \code{imem[pc]}, decodes it, performs the operation (and the side-set), loads the delay counter with \code{DLY}, and advances \code{pc}. While the delay counter is non-zero the PC holds. A \code{WAIT} that is unsatisfied also holds the PC; if the \code{timeout} counter expires the core takes the trap vector instead of hanging. The tick enable comes from the \code{clkdiv} counter.
+
+\section{Worked firmware}
+
+These listings are pseudo-assembly: syntax and exact cycle counts are finalised when the assembler (ASM-*) and the core (COR-*) exist and are checked in simulation (FW-01 to FW-04). They show how the ISA is meant to be used.
+
+\subsection{UART transmitter, 8N1}
+
+Assume a 60~MHz system clock and \code{clkdiv}=65, so a tick is $65/(60\,\mathrm{MHz})\approx 1.083\,\mu$s. Eight ticks per bit gives $8\times65 = 520$ cycles per bit, i.e.\ 115\,385~baud, 0.16\% above 115\,200. Pin $p_0$ is TX.
+
+\begin{lstlisting}
+start:  pull                 ; wait for a byte from the host (stalls while empty)
+        set  x, 7            ; 8 data bits
+        low  p0       [7]    ; start bit: 1 tick + 7 delay = 8 ticks
+loop:   out  p0       [6]    ; one data bit, 1 + 6 = 7 ticks
+        jnzd x, loop         ; 1 tick -> 8 ticks per bit; runs 8 times
+        high p0       [7]    ; stop bit
+        jmp  start
+\end{lstlisting}
+
+Six instructions of the 64 are used.
+
+\subsection{SPI mode 0 controller byte}
+
+Pins: SCK is the side-set pin, MOSI is $p_1$, MISO is \code{ui} pin 0. The side-set toggles SCK together with the data operations.
+
+\begin{lstlisting}
+        pull
+        set  x, 7
+loop:   out  p1        side 0 [2]  ; present next MOSI bit while SCK is low
+        in   miso      side 1 [2]  ; SCK rises; sample MISO on the rising edge
+        jnzd x, loop   side 0      ; SCK falls; next bit
+        push                       ; return the received byte to the host
+\end{lstlisting}
+
+Other SPI modes use the same program with the side-set values inverted and the order of \code{out} and \code{in} swapped; a firmware template per mode ships in \code{firmware/}.
+
+\subsection{I\textsuperscript{2}C write of one byte with clock stretching and NACK trap}
+
+SDA is $p_2$ and SCL is $p_3$, both open-drain. With \code{clkdiv} chosen so that a tick is a quarter SCL period (150 cycles for 100~kHz, about 38 for 400~kHz):
+
+\begin{lstlisting}
+start:  pull
+        set  x, 7
+        low  p2        [1]   ; START: SDA falls while SCL is high
+        low  p3        [1]   ; then SCL falls
+bit:    out  p2, od    [0]   ; SDA = next bit (0 -> drive low, 1 -> release)
+        rel  p3        [0]   ; release SCL
+        wait 1, uio, 3       ; CLOCK STRETCH: wait until SCL actually reads high
+        nop            [1]   ; hold SCL high
+        low  p3        [0]   ; SCL low
+        jnzd x, bit
+        rel  p2        [0]   ; release SDA for the ACK slot
+        rel  p3        [0]
+        wait 1, uio, 3       ; stretch-safe again
+        jpin 1, nack         ; jmp_pin = SDA: high means NACK
+        low  p3
+        jmp  stop
+nack:   trap                 ; hardware raises a status flag; host reads it
+stop:   low  p2        [1]
+        rel  p3        [1]
+        rel  p2        [1]   ; STOP: SDA rises while SCL is high
+\end{lstlisting}
+
+Two properties come directly from the ISA: the instruction \code{wait 1, uio, 3} implements clock stretching (\code{WAIT} reads the pin back, not the value we drove), and \code{trap} plus the \code{timeout} register means a target that holds SCL forever raises a flag rather than freezing the engine.
+
+\subsection{Sniffing the same bus}
+
+\begin{lstlisting}
+        cap  arm  p2 falling    ; trigger on the first SDA falling edge (START candidate)
+        cap  sniff              ; record every edge of the watched pins with timestamps
+        wait 1, ui, 7           ; run until the host raises ui[7]
+        cap  stop
+\end{lstlisting}
+
+The host then reads the event FIFO (timestamp plus pin state per edge) and a decoder script reconstructs the transaction. The \emph{same} hardware and the \emph{same} timestamps are used for both roles; only the program changes.
+
+\section{The capture subsystem}
+
+This is the novelty block. It has four parts.
+
+\begin{enumerate}
+\item \textbf{Free-running timestamp counter} (16 bits proposed). Counts system clocks (or ticks) and wraps; the high byte is read via \code{TSHI}. Width trades area against the longest capture without an overflow marker; software inserts overflow records.
+\item \textbf{Edge detector} on every watched pin: compare the synchronised value with the previous one (two flip-flops per pin) and report rising or falling edges.
+\item \textbf{Trigger match.} \code{ARM} specifies a pin and edge; recording starts when it matches. Pattern triggers (for example START: SDA falling while SCL high) are written as short programs using \code{WAIT} and \code{JPIN}, which is more flexible than a fixed hardware pattern.
+\item \textbf{Event FIFO} (16 entries proposed, each: 16-bit timestamp, 8-bit pin snapshot, a few flags). Overflow sets a status bit and records the dropped count. Read-out goes to the host through \code{uo} status pins and the loader chain in the reverse direction.
+\end{enumerate}
+
+\textbf{Why it is judged-relevant.} It makes the chip useful for exactly what the organisers said they do (hardware debugging and reverse engineering), it allows a demonstration that is hard to fake (decode a live I\textsuperscript{2}C transaction from captured timestamps), and it supports ``protocols it was not designed for'': a sniff program decodes a bus with no emulation program at all.
+
+\section{Program loading and the host}
+\label{sec:loader}
+
+Because the design loses all state when it is deselected, \emph{loading is part of the product}.
+
+\begin{itemize}
+\item \textbf{Mechanism (proposal, DEC-05).} Two dedicated input pins: a load clock and a data line. The host shifts 18-bit instruction words (and the configuration block) into a shift register; on each completed word a write pulse stores it at an auto-incrementing address. The engine is held in reset until loading ends. Cost: about 26 flip-flops and little logic.
+\item \textbf{Host.} The demo board's RP2040 runs a small script (MicroPython or C) that reads the assembler's output and bit-bangs the chain. The script lives in \code{tools/host/}.
+\item \textbf{Integrity.} A running checksum or read-back mode detects a bad load (LDR-04).
+\item \textbf{Re-load.} After any reset or reselect the same script reloads in milliseconds; a test asserts reset mid-run and reloads (LDR-03).
+\end{itemize}
+
+Loading a different program at run time is how we demonstrate flexibility: the same silicon speaks UART, then SPI, then I\textsuperscript{2}C, then a protocol it was never designed for.
+
+\section{Proving flexibility}
+
+Flexibility is the first judging criterion, so the demonstration matters as much as the implementation.
+
+\begin{itemize}
+\item Ship firmware for the three base protocols in each supported role (controller, target where possible) and at standard rates: UART 9\,600 to 921\,600~baud, SPI modes 0 to 3, I\textsuperscript{2}C at 100 and 400~kHz.
+\item Add \emph{at least one protocol outside the original list}, written after the ISA was frozen, to show it was not designed in: 1-Wire (open-drain, timing-critical, uses the native readback) and WS2812 LED timing are the cheapest candidates (FW-09).
+\item Show concurrency if the area allows (two independent contexts) or document why a single engine with fast reload is the chosen trade-off (ARC-06).
+\item For USB/Ethernet, state honestly what is done in hardware and what is not (Section on stretch protocols), and demonstrate what is feasible.
+\end{itemize}
+
+\section{Area and timing budget}
+\label{sec:area}
+
+All numbers in this section are \est{} derived from the proposal; replace them with measurements (REF-12, INF-08 and the weekly rows in \code{docs/area.md}).
+
+\subsection{Flip-flops}
+
+\begin{center}
+\small
+\begin{tabular}{@{}lrl@{}}
+\toprule
+\textbf{Block} & \textbf{Flip-flops} & \textbf{Note}\\
+\midrule
+Instruction memory & 1152 & $64\times18$\\
+Event FIFO & 384 & $16\times24$\\
+Config registers & 64 & clkdiv, pins, thresholds, timeout, vector\\
+Timestamp counter & 16 & \\
+Timeout counter & 16 & \\
+X, Y registers & 16 & $2\times8$\\
+ISR, OSR with counters & 24 & $2\times(8+4)$\\
+TX and RX holding registers & 16 & $2\times8$\\
+Pin value and output-enable & 16 & $8+8$\\
+Tick divider (counter and reload) & 16 & \\
+Loader shift register and counter & 26 & \\
+PC, delay counter, FIFO pointers & 20 & \\
+Misc.\ control & 20 & \\
+\midrule
+\textbf{Total} & \textbf{$\approx 1\,800$} & about 5.6 tiles of pure flip-flops\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Logic}
+
+The expensive logic is the memory read paths: a $64{:}1$ multiplexer for 18 bits is roughly 1\,100 two-input multiplexer equivalents, and the event-FIFO $16{:}1$ read for 24 bits is about 360. The decoder, pin control, shifters and counters add perhaps 600 to 1\,000 cells. Write-enable logic for flip-flop memories adds roughly a multiplexer per bit. A realistic total is \textbf{5\,000 to 8\,000 cells} \est{}, i.e.\ 20 to 35\% of the 24\,000-cell budget. That headroom is deliberate: routing, not cell count, fails first, so we leave slack rather than fill the die. If utilisation stays low, spend the headroom on deeper capture or a second context; if routing is tight, cut the instruction memory first, then FIFO depth.
+
+\subsection{Memory options}
+
+\begin{center}
+\small
+\begin{tabular}{@{}p{3.2cm}p{4.2cm}p{5.8cm}@{}}
+\toprule
+\textbf{Option} & \textbf{Cost for 1152 bits} & \textbf{Trade-off}\\
+\midrule
+Flip-flops & about 3.6 tiles & Simplest, no macros, easiest to route. Default.\\
+Latches & about 2.3 tiles & Denser, but timing and verification are harder.\\
+IHP SRAM macro & under 1 tile & Densest, but adds macro floorplan, pin access and power-grid work; the failure mode other teams already hit.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Recommendation: flip-flops unless the budget forces otherwise (DEC-02). An SRAM macro only pays off for much larger programs or capture buffers.
+
+\subsection{Timing}
+
+The longest path is likely instruction memory read $\to$ decode $\to$ pin control $\to$ output, plus up to 10~ns of clock insertion delay on a 15~ns period at 66~MHz. With the decoder shallow and no pipeline, a target of 40 to 60~MHz should close. Per Roadmap guidance, 40~MHz that works beats 66~MHz that does not (DEC-03). Protocol timing is derived from the tick divider, not from clock speed, so a slower clock only limits the fastest protocol.
+
+\section{Writing the toolchain}
+
+The toolchain is a required deliverable and is judged. It is small.
+
+\begin{enumerate}
+\item \textbf{Assembler} (\code{tools/asm.py}, Python): parse mnemonics, labels and \code{.define} constants; encode the 18-bit words and fields with range checks; emit a hex file for simulation and a bit-stream for the loader; give errors with line numbers; optionally a listing.
+\item \textbf{Disassembler} (\code{tools/disasm.py}): the round trip proves the encoding table.
+\item \textbf{Reference model} (\code{tools/iss.py}): an instruction-set simulator in Python, used as the oracle for random-program testing.
+\item \textbf{Waveform decoder} (\code{tools/decode\_waveform.py}): turns captured events or a VCD into UART bytes, SPI words and I\textsuperscript{2}C transactions.
+\item \textbf{Host loader} (\code{tools/host/}): the script run on the demo board.
+\end{enumerate}
+
+%=====================================================================
+\part{Proving it, building it, shipping it}
+%=====================================================================
+
+\section{Verification}
+
+Verification is explicitly a judging axis. The plan is layered; each layer catches what the previous one misses.
+
+\begin{enumerate}
+\item \textbf{Unit tests} (cocotb) for the PC, decoder, registers, delay counter, pin control, loader, capture block.
+\item \textbf{Protocol-level tests.} Firmware runs on the core against Python behavioural models of a UART peer, SPI target (all four modes) and I\textsuperscript{2}C target with ACK/NACK and clock stretching.
+\item \textbf{Edge cases.} Back-to-back frames with no gap, slowest and fastest rates, NACK mid-transfer, clock stretching at the worst moment, switching protocol at run time.
+\item \textbf{Reset and power.} Reset mid-transfer, random initial state (flip-flops are not zero on silicon), reload after power loss.
+\item \textbf{Illegal input.} Undefined opcodes, out-of-range jumps.
+\item \textbf{Random testing against a reference model.} Constrained-random programs run on the RTL and on the Python ISS; the architectural state is compared after each step.
+\item \textbf{Gate-level simulation} of the hardened netlist, running the full suite, because it catches bugs RTL simulation hides.
+\item \textbf{Formal proofs} with SymbiYosys on the safety invariants:
+  \begin{itemize}
+  \item the engine never drives SDA or SCL high (the open-drain invariant);
+  \item \code{uio\_oe} is never asserted on a pin configured as an input;
+  \item the delay counter always reaches zero, so no instruction stalls forever;
+  \item every started frame completes or traps; it never hangs;
+  \item the PC never leaves the valid range and an illegal opcode leads to a defined state.
+  \end{itemize}
+  Cover properties accompany every assertion so that none holds vacuously.
+\item \textbf{Coverage.} Verilator coverage with the percentage written down, plus a list of what is deliberately not tested.
+\item \textbf{Hardware.} FPGA prototype with real devices (flash, EEPROM, a PC serial port) and a logic analyser; this validates the models against reality.
+\end{enumerate}
+
+The write-up (\code{docs/verification.md}) states what was tested, how, and what was left out. A claim without a number does not count.
+
+\section{Physical design}
+
+Follow Section~\ref{sec:flow}. The operating rules for this project:
+
+\begin{itemize}
+\item \textbf{Harden weekly.} From the first core commit, run the full flow and append a row to \code{docs/area.md}: date, cells, utilisation, worst slack, any routing overflow.
+\item \textbf{Read the reports.} Learn the cell count, utilisation, congestion, slack and DRC outputs (PD-01).
+\item \textbf{If routing fails.} Reduce instruction memory first; then registers and FIFO depth; then the least valuable opcodes. Consider 8$\times$4 once its template is released.
+\item \textbf{If slack is negative.} Find the critical path in the report; add a pipeline register there or lower the clock.
+\item \textbf{SRAM macros.} Only with a clear need; follow the published walkthrough exactly and never invent a custom power grid.
+\item \textbf{Fallback.} Know the exact local-harden command in case CI exceeds six hours.
+\item \textbf{Precheck.} Run the Tiny Tapeout precheck before every milestone, not just before submission.
+\end{itemize}
+
+\section{Board, demo and host}
+
+\begin{itemize}
+\item The winners' chips are mounted on the latest Tiny Tapeout demo board. Its RP2040 supplies the clock (1~Hz to 66.5~MHz), reset, and is the natural program host.
+\item The chip pins are 3.3~V CMOS. I\textsuperscript{2}C pull-ups, any transceivers, and level shifting are on a Pmod. Document the parts and the pinout (DEM-01, DEM-02).
+\item Demo content: one script that loads a protocol, runs it against a real device, shows the waveform, and then loads a different program on the same chip.
+\item A short video of the waveforms for all three protocols plus the capture feature is optional but cheap.
+\end{itemize}
+
+\section{Traceability to the brief}
+
+\begin{center}
+\small
+\begin{longtable}{@{}p{5.6cm}p{5.2cm}p{3.4cm}@{}}
+\toprule
+\textbf{Organiser requirement} & \textbf{How the design meets it} & \textbf{Tasks}\\
+\midrule
+\endhead
+Reprogrammable after fabrication & Program and configuration loaded into instruction memory at run time & LDR-*, ASM-*\\
+UART, SPI (modes 0--3), I\textsuperscript{2}C (100/400~kHz) & Firmware for each; tick divider sets rate & FW-01 to FW-04, FW-07\\
+Controller and target roles & Controller first; target roles via \code{WAIT} on incoming clock & FW-05\\
+Concurrent protocols (plus) & Fast reload; two contexts if area allows & ARC-06, FW-06\\
+Low-speed USB and 10~Mbit Ethernet (stretch) & Hardware assists: resync, NRZI/bit-stuff, CRC; Manchester & DEC-06\\
+More work in hardware (line coding, CRC, clock recovery) & Optional CRC unit; edge-resync; capture timestamps & DEC-06, CAP-*\\
+Assembler/toolchain and example programs & Python assembler, disassembler, ISS, host loader, firmware set & ASM-*, FW-08\\
+Use \code{rst\_n}, defined state & No reliance on power-up values; random-init tests & COR-11, VER-07\\
+Program lost on deselect & Fast loader, re-load script & LDR-*\\
+Passing GDS/precheck, Tiny Tapeout flow & Weekly hardening, precheck at milestones & PD-*, SUB-04\\
+Documentation of architecture and ISA & \code{docs/architecture.md}, \code{docs/isa.md} & DOC-03, DOC-04\\
+Verification write-up & Layered plan, coverage, formal results & VER-14, FRM-*\\
+Describe AI use & \code{docs/ai-use.md}, README section & DOC-07\\
+Public repository, open source & Apache-2.0 licence present; repo made public at submission & SUB-03, SUB-04\\
+Flexibility (main criterion) & Protocols beyond the original three, run-time reprogramming & FW-09\\
+Unique architecture & Unified emulate/sniff model with timestamped capture, native open-drain readback, trap & CAP-*, ISA-04 to ISA-06\\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\section{Plan, risks and next steps}
+
+The task list \code{TASKS.md} breaks all of this into small tasks with owners and dependencies. Five points carry the risk:
+
+\begin{enumerate}
+\item \textbf{Harden early and every week.} The routing failure is the way entries die.
+\item \textbf{Freeze the ISA once} (ISA-09) after writing UART, SPI and I\textsuperscript{2}C against it on paper.
+\item \textbf{Keep verification funded.} It is a judging axis; start the test scaffolding now.
+\item \textbf{Cut order if behind:} fixed-function SPI/I\textsuperscript{2}C RTL, then stretch protocols, then novelty extras. Never verification.
+\item \textbf{Protect the January weeks.} Target submission is January 11 with a week of slack before the hard deadline of January 18.
+\end{enumerate}
+
+\textbf{Immediate next actions.} Template building green in CI (INF-01 to INF-03); fixed-divisor UART through to GDS with the three numbers recorded (INF-07, INF-08); the operations log from the protocol timing tables (ISA-01); the novelty decision recorded (DEC-01).
+
+%=====================================================================
+\appendix
+\section{Glossary}
+
+\begin{description}[style=nextline,leftmargin=1.2cm]
+\item[ASIC] Application-specific integrated circuit; a chip made for one purpose.
+\item[CTS] Clock-tree synthesis; builds the buffered clock distribution.
+\item[DRC / LVS] Design-rule check / layout-versus-schematic; sign-off checks.
+\item[FIFO] First-in-first-out buffer.
+\item[FSM] Finite state machine.
+\item[GDS] The final layout file sent to the foundry.
+\item[ISA] Instruction-set architecture.
+\item[ISS] Instruction-set simulator; a software model of the ISA.
+\item[LibreLane / OpenLane] The open-source RTL-to-GDS flow Tiny Tapeout uses (wrapping Yosys and OpenROAD).
+\item[Open-drain] An output that can pull low or release but never drive high.
+\item[PIO] The RP2040's programmable I/O block, our benchmark.
+\item[PRU] TI's programmable real-time unit, the other reference.
+\item[RTL] Register-transfer level; Verilog describing registers and logic.
+\item[Side-set] Instruction field that sets a pin simultaneously with another operation.
+\item[SymbiYosys] Open-source formal verification front end for Yosys.
+\item[Tick] One execution step of the engine, a programmable number of system clocks long.
+\item[Tile] Unit of Tiny Tapeout area.
+\end{description}
+
+\section{Reading list}
+
+\begin{enumerate}
+\item Tiny Tapeout HDL documentation, especially the notes on the module signature and synthesis gotchas (tinytapeout.com/hdl).
+\item RP2040 datasheet, PIO chapter, for the instruction encoding.
+\item NXP UM10204, the I\textsuperscript{2}C specification.
+\item Tiny Tapeout memory specification, before choosing instruction storage.
+\item Ken Pettit, walkthrough on adding an IHP SRAM macro to a CMOS5L tile (linked from the organiser email).
+\item a1k0n, ``Tiny Tapeout demo'' write-up: an honest account of what goes wrong.
+\item Tiny Tapeout guides: local hardening; FPGA versus ASIC.
+\item SymbiYosys documentation.
+\end{enumerate}
+
+\end{document}

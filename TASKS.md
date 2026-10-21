@@ -50,10 +50,10 @@ Physical design is the thing that kills entries (see the routing failures anothe
 
 | ID | Task | Done when | Needs | h | Owner | ✓ |
 | --- | --- | --- | --- | --- | --- | --- |
-| INF-01 | Fork/import the [cmos5l template](https://github.com/TinyTapeout/ttihp-verilog-template/tree/cmos5l) into this repo without breaking its paths (`info.yaml`, `src/`, `test/`, `.github/`, `docs/info.md`) | Template files present; CI workflows present | | 1 | | [ ] |
-| INF-02 | Set `tiles: "6x4"`, title, author(s), description, rename top module to `tt_um_prmtvnassar_protocol_emulator` in `src/project.v` and `info.yaml` | Names match exactly | INF-01 | 0.5 | | [ ] |
-| INF-03 | Push with unchanged logic, watch the GDS action pass (use the latest action; the CMOS5L install bug was fixed) | Green CI run linked in README | INF-02 | 1 | | [ ] |
-| INF-04 | Download the GDS artifact, open the render, confirm it looks sane | Screenshot in `docs/images/` | INF-03 | 0.5 | | [ ] |
+| INF-01 | Fork/import the [cmos5l template](https://github.com/TinyTapeout/ttihp-verilog-template/tree/cmos5l) into this repo without breaking its paths (`info.yaml`, `src/`, `test/`, `.github/`, `docs/info.md`) | Template files present; CI workflows present | | 1 | | [x] |
+| INF-02 | Set `tiles: "6x4"`, title, author(s), description, rename top module to `tt_um_prmtvnassar_protocol_emulator` in `src/project.v` and `info.yaml` | Names match exactly | INF-01 | 0.5 | | [x] |
+| INF-03 | Push with unchanged logic, watch the GDS action pass (use the latest action; the CMOS5L install bug was fixed) | Green CI run linked in README | INF-02 | 1 | | [x] |
+| INF-04 | Download the GDS artifact, open the render, confirm it looks sane | Screenshot in `docs/images/` | INF-03 | 0.5 | | [x] |
 | INF-05 | Install OSS CAD Suite (WSL on Windows) for every team member; verify `iverilog`, `yosys`, `verilator`, `gtkwave`, `sby` | Everyone can run `make -B` in `test/` | | 1 each | | [ ] |
 | INF-06 | Set up branch protection on `main`, PR template (task ID, how tested), add teammate(s) as collaborators | Second person has push access and has merged a PR | | 0.5 | | [ ] |
 | INF-07 | Replace template logic with a fixed-divisor UART TX (0x55 repeating, 115200); drive every declared output | GDS action green | INF-03, REF-01 | 2 | | [ ] |
