@@ -191,17 +191,17 @@ Physical design is the thing that kills entries (see the routing failures anothe
 | INF-02 | Set `tiles: "6x4"`, title, author(s), description, rename top module to `tt_um_prmtvnassar_protocol_emulator` in `src/project.v` and `info.yaml` | Names match exactly | INF-01 | 0.5 | | [x] |
 | INF-03 | Push with unchanged logic, watch the GDS action pass (use the latest action; the CMOS5L install bug was fixed) | Green CI run linked in README | INF-02 | 1 | | [x] |
 | INF-04 | Download the GDS artifact, open the render, confirm it looks sane | Screenshot in `docs/images/` | INF-03 | 0.5 | | [x] |
-| INF-05 | Install OSS CAD Suite (WSL on Windows) for every team member; verify `iverilog`, `yosys`, `verilator`, `gtkwave`, `sby` | Everyone can run `make -B` in `test/` | | 1 each | | [ ] |
-| INF-06 | Set up branch protection on `main`, PR template (task ID, how tested), add teammate(s) as collaborators | Second person has push access and has merged a PR | | 0.5 | | [ ] |
+| INF-05 | Install OSS CAD Suite (WSL on Windows) for every team member; verify `iverilog`, `yosys`, `verilator`, `gtkwave`, `sby` | Everyone can run `make -B` in `test/` | | 1 each | nassar done, rohan pending (S1) | [ ] |
+| INF-06 | Set up branch protection on `main`, PR template (task ID, how tested), add teammate(s) as collaborators | Second person has push access and has merged a PR | | 0.5 | nassar: rohan added; branch protection needs public repo or Pro | [ ] |
 | INF-07 | Replace template logic with a fixed-divisor UART TX (0x55 repeating, 115200); drive every declared output | GDS action green | INF-03, REF-01 | 2 | | [ ] |
 | INF-08 | Record the three numbers (cell count, utilisation, worst slack) | In `docs/area.md` | INF-07 | 0.5 | | [ ] |
 | INF-09 | Deliberately re-run at `tiles: "1x1"` to see a routing failure, then revert | Failure log saved; reverted | INF-07 | 1 | | [ ] |
 | INF-10 | Install LibreLane locally and harden locally ([guide](https://tinytapeout.com/guides/local-hardening/)). Needed because the 6-hour Actions limit can hit a full design | `make`-style one-command local harden documented in README; run time recorded | INF-07 | 3 | | [ ] |
 | INF-11 | Script the weekly ritual: run all cocotb tests, harden, append a row to `docs/area.md` (date, cells, utilisation, slack) | `tools/weekly.sh` works | INF-10 | 2 | | [ ] |
-| INF-12 | Add RTL lint (verilator `--lint-only`) to CI so undriven outputs and latches fail fast | CI job fails on a seeded bug | INF-03 | 1.5 | | [ ] |
-| INF-13 | Add the cocotb run (RTL) to CI on every PR | CI job green | INF-03, VER-01 | 1.5 | | [ ] |
-| INF-14 | Add gate-level sim job (`make -B GATES=yes`) to CI | Job runs after harden | INF-13 | 2 | | [ ] |
-| INF-15 | Confirm the submission flow: what the form wants, when it opens (organisers add it closer to Jan 18). Watch email and blog | Note in `docs/submission.md` | | 0.5 | | [ ] |
+| INF-12 | Add RTL lint (verilator `--lint-only`) to CI so undriven outputs and latches fail fast | CI job fails on a seeded bug | INF-03 | 1.5 | nassar | [x] |
+| INF-13 | Add the cocotb run (RTL) to CI on every PR | CI job green | INF-03, VER-01 | 1.5 | nassar | [x] |
+| INF-14 | Add gate-level sim job (`make -B GATES=yes`) to CI | Job runs after harden | INF-13 | 2 | nassar | [x] |
+| INF-15 | Confirm the submission flow: what the form wants, when it opens (organisers add it closer to Jan 18). Watch email and blog | Note in `docs/submission.md` | | 0.5 | nassar | [x] |
 
 ## REF — Fixed-function protocol RTL (golden models and area calibration)
 
@@ -320,7 +320,7 @@ If DEC-01 picks a different angle, rename this workstream and rewrite the tasks.
 
 | ID | Task | Done when | Needs | h | Owner | ✓ |
 | --- | --- | --- | --- | --- | --- | --- |
-| VER-01 | cocotb scaffold in `test/`: Makefile, clock, reset helper, VCD on | `make -B` runs a trivial test | INF-03 | 2 | | [ ] |
+| VER-01 | cocotb scaffold in `test/`: Makefile, clock, reset helper, VCD on | `make -B` runs a trivial test | INF-03 | 2 | nassar | [x] |
 | VER-02 | Helper library: pin sampler, bit-period decoder, assertion helpers | `test/helpers.py` | VER-01 | 3 | | [ ] |
 | VER-03 | Core unit tests (PC, decoder, regfile, delay, pinctl) | `test/test_core.py` green | COR-01…COR-06 | 4 | | [ ] |
 | VER-04 | Instruction-level tests: every opcode, every field extreme, delay 0 and max | Coverage list ticked | VER-03 | 4 | | [ ] |
@@ -393,7 +393,7 @@ If DEC-01 picks a different angle, rename this workstream and rewrite the tasks.
 | DOC-04 | `docs/architecture.md` | Done with ARC-01 | ARC-01 | 2 | | [ ] |
 | DOC-05 | `docs/area.md`: weekly table of cells, utilisation, slack | Updated weekly (PD-02) | INF-08 | 0.5/wk | | [ ] |
 | DOC-06 | `docs/design-rationale.md`: tradeoffs, what was cut and why. This wins the novelty argument | Grows with every DEC-* | DEC-01 | 3 | | [ ] |
-| DOC-07 | `docs/ai-use.md`: how AI tools were used (organisers require it) | Kept current | | 1 | | [ ] |
+| DOC-07 | `docs/ai-use.md`: how AI tools were used (organisers require it) | Kept current | | 1 | nassar | [x] |
 | DOC-08 | Final README: opens with "unlike PIO…", waveform, specs table, build steps | Reviewed by someone who did not write it | CAP-08 | 3 | | [ ] |
 | DOC-09 | Pin-by-pin description in `info.yaml` | Matches `docs/architecture.md` | ARC-05 | 1 | | [ ] |
 | DOC-10 | Progress log in README: one line per week | Updated weekly | | 0.2/wk | | [ ] |
