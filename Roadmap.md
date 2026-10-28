@@ -92,9 +92,9 @@ One structural note: Jane Street **recommends teams** (any size, one entry per t
 
 ---
 
-## Week 0 — Verilog prep (lead only)
+## Week 0 — Verilog prep (nassar only)
 
-Personal Logisim-to-Verilog training; kept in the lead's local `sandbox/`, not part of the team plan. Teammates: skip to the 17-week plan. Task-level work lives in [TASKS.md](TASKS.md).
+Personal Logisim-to-Verilog training; kept in nassar's local `sandbox/`, not part of the team plan. Teammates: skip to the 17-week plan. Task-level work lives in [TASKS.md](TASKS.md).
 
 
 ## The 17-week plan

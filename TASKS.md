@@ -7,38 +7,38 @@ Working document for splitting and grouping work. Dates come from the milestone 
 - **Needs** lists task IDs that must be done first. Tasks with no dependency can start now.
 - **h** is a rough estimate in hours. Anything over 4 h should be split before you start.
 - **Gate** tasks (marked 🚪) are decisions. Nothing downstream of a gate starts until it is written down in `docs/design-rationale.md`.
-- Owner suggestion, not a rule: **A** = lead (learning, ~3 h/week), **B** = FPGA teammate. Extra members can take any open workstream.
+- Owner suggestion, not a rule: **nassar** (learning, ~3 h/week) and **rohan** (FPGA) are equals. Extra members can take any open workstream.
 
 **Hard constraints** (details in Roadmap.md): ≤66 MHz clock (aim 40–60 and close timing), 24 digital pins (8 in, 8 out, 8 bidir with per-pin output enable) plus clock and reset, 6x4 tiles (~24K cells, ~320 DFFs per tile), 3.3 V I/O on the demo board, program memory is lost on power-down, must be reprogrammable after fabrication, Tiny Tapeout flow only.
 
 ## Catch-up sprint: Wed Oct 28 to Sat Oct 31
 
-Nothing was done before Oct 28, so the work due by Oct 25 (weeks 0+1), Nov 1 (week 2) and Nov 2 (week 3) is pulled into these four days. **A** = Youssef, **B** = teammate. Each task below says who, how long, the exact steps, and what "done" looks like. The bracketed IDs are the workstream tasks this closes; tick those below when merged.
+Nothing was done before Oct 28, so the work due by Oct 25 (weeks 0+1), Nov 1 (week 2) and Nov 2 (week 3) is pulled into these four days. **nassar** = Youssef, **rohan** = Rohan. Each task below says who, how long, the exact steps, and what "done" looks like. The bracketed IDs are the workstream tasks this closes; tick those below when merged.
 
 **Priority:** **P0** = the Nov 1 milestone, must finish. **P1** = week 3, finish if at all possible. **P2** = pulled forward from week 4, first to cut.
 **The bottleneck is CI.** A GDS run takes about 50 minutes, so the UART design must be merged to `main` by **Wed night**. Everything P0 hangs on that run.
-**Budget:** about 16 h for A, 14 h for B. If either person has less, cut from the bottom of each day (P2 first, then P1), never the P0 tasks.
+**Budget:** about 16 h for nassar, 14 h for rohan. If either person has less, cut from the bottom of each day (P2 first, then P1), never the P0 tasks.
 **Ground rules:** one task = one branch named after the ID = one pull request into `main`; both of you review each other; run `cd test && make -B` and `bash tools/lint.sh` before every push. Full rules in [docs/SETUP.md](docs/SETUP.md).
 
-**Already in place (done by the lead, Oct 28):** template imported at 6x4 with the right module name; `test`, `lint`, `docs`, `gds` workflows; `tools/lint.sh`; PR template; `docs/info.md` and the first pin labels filled in; `docs/SETUP.md`. The first unmodified template GDS run passed `gds`, `precheck` and `gl_test`.
+**Already in place (done by nassar, Oct 28):** template imported at 6x4 with the right module name; `test`, `lint`, `docs`, `gds` workflows; `tools/lint.sh`; PR template; `docs/info.md` and the first pin labels filled in; `docs/SETUP.md`. The first unmodified template GDS run passed `gds`, `precheck` and `gl_test`.
 
 ### Wednesday Oct 28
 
-**S1. B: set up your machine** (about 1.5 h, P0) [INF-05]
+**S1. rohan: set up your machine** (about 1.5 h, P0) [INF-05]
 1. Open [docs/SETUP.md](docs/SETUP.md) and do steps 1 to 7 in order. Each step has a **Check** line; do not move on until it passes.
 2. Step 7 must end with `TESTS=1 PASS=1 FAIL=0` and `LINT OK`.
 3. Do step 7b (Docker) now so Thursday's local harden is not blocked.
-4. Step 9: your first PR adds your row to the table in `docs/SETUP.md`. Ask A to merge it.
+4. Step 9: your first PR adds your row to the table in `docs/SETUP.md`. Ask nassar to merge it.
 **Done when:** your PR is merged and the `test`, `lint` and `docs` jobs on it are green.
 
-**S2. A: confirm the workflows on `main`** (0.5 h, P0) [INF-06]
+**S2. nassar: confirm the workflows on `main`** (0.5 h, P0) [INF-06]
 1. On GitHub, Actions tab: open the latest run on `main` and confirm `test`, `lint`, `docs` are green and `gds` is green or running.
 2. If `docs` is red, open its log; it names the missing field (it should be green now that `docs/info.md` and the pinout are filled).
 3. Write the working rules in your own words in the group chat: no direct pushes to `main`, one PR per task, the other person reviews.
 (GitHub branch protection is not available on a private free repo, so this is an agreement, not a setting.)
 **Done when:** you both know where CI results are and the rules are agreed.
 
-**S3. B: the UART transmitter** (2 h, P0) [REF-01]
+**S3. rohan: the UART transmitter** (2 h, P0) [REF-01]
 Branch `REF-01-uart-tx`. Create `src/ref_uart_tx.v`:
 1. Ports: `clk`, `rst_n`, `send` (1 bit), `data` (8 bit), `tx` (1 bit out), `busy` (1 bit out). Parameter `CLKS_PER_BIT` default **573** (66 MHz, 115200 baud); the test also runs 520 (60 MHz).
 2. States: IDLE (`tx`=1), START (`tx`=0), DATA (8 bits, **LSB first**), STOP (`tx`=1). A counter `clk_cnt` counts 0 to `CLKS_PER_BIT-1` per bit; a 3-bit `bit_idx` counts the data bits.
@@ -47,15 +47,15 @@ Branch `REF-01-uart-tx`. Create `src/ref_uart_tx.v`:
 5. Draw the state diagram on paper first (the roadmap's rule), then write the `case`.
 **Done when:** `iverilog` plus a throwaway testbench, or the cocotb test from S6, shows a start bit, eight bits `1,0,1,0,1,0,1,0` for 0x55, and a stop bit, each lasting exactly 573 clocks.
 
-**S4. B: put the UART on the chip pins** (1 h, P0) [INF-07]
+**S4. rohan: put the UART on the chip pins** (1 h, P0) [INF-07]
 Same branch, after S3:
 1. In `src/project.v` replace the adder with an instance of `ref_uart_tx`: `send = ui_in[0]`, `data = 8'h55`, `uo_out = {7'b0, tx}`, `uio_out = 8'b0`, `uio_oe = 8'b0`. **Every declared output must be driven** or synthesis deletes the logic. Keep the `_unused` line for inputs you ignore.
 2. Add `ref_uart_tx.v` to `source_files:` in `info.yaml` and to `PROJECT_SOURCES` in `test/Makefile`.
-3. The template test in `test/test.py` checks the old adder and will fail now. In the same PR replace it with a minimal test: reset, then check `uo_out[0]` is 1 (idle) while `ui_in[0]` is 0. A's S6 replaces this with the real test.
-4. Run `cd test && make -B`, `bash tools/lint.sh`, push, open the PR, ask A to review.
+3. The template test in `test/test.py` checks the old adder and will fail now. In the same PR replace it with a minimal test: reset, then check `uo_out[0]` is 1 (idle) while `ui_in[0]` is 0. nassar's S6 replaces this with the real test.
+4. Run `cd test && make -B`, `bash tools/lint.sh`, push, open the PR, ask nassar to review.
 **Done when:** the PR is merged into `main` and the `gds` job starts. **Wed night milestone: the GDS run is running.**
 
-**S5. A: the four week-1 circuits** (3 h, P1) [week 0/1]
+**S5. nassar: the four week-1 circuits** (3 h, P1) [week 0/1]
 Keep these in `sandbox/` (local, not in the repo); you reuse them in the receiver on Friday. Each gets a small testbench and a GTKWave check:
 1. `pulse_gen.v`: one-cycle pulse every N clocks (this is the baud tick).
 2. `edge_detect.v`: pulse when an input goes 0 to 1 (two flip-flops and an AND).
@@ -64,81 +64,81 @@ Keep these in `sandbox/` (local, not in the repo); you reuse them in the receive
 Reference snippet and run commands: the counter example in `docs/design-guide.tex`; `iverilog -o a.out x.v x_tb.v && vvp a.out && gtkwave x.vcd`.
 **Done when:** you can show each waveform and say what it does.
 
-**S6. A: the UART test and the protocol doc** (3 h, P0/P1) [VER-01, DOC-02]
-Branch `VER-01-uart-test`, start after S4 merges (or work on it locally against B's branch):
+**S6. nassar: the UART test and the protocol doc** (3 h, P0/P1) [VER-01, DOC-02]
+Branch `VER-01-uart-test`, start after S4 merges (or work on it locally against rohan's branch):
 1. `docs/protocols.md`: one UART section: the frame (start, 8 data LSB first, stop), bit period at 66 MHz (573 clocks) and 60 MHz (520), and that a ±2 % baud error is tolerable. Write this first.
 2. In `test/test.py` write a cocotb test that: starts a clock, resets, sets `ui_in[0]=1`, waits for `uo_out[0]` to fall, waits 1.5 bit periods, then samples one bit every `CLKS_PER_BIT` clocks, collects 8 bits LSB first, checks the stop bit is 1, and `assert`s the byte is `0x55`. (The cocotb calls you need are in `docs/design-guide.tex`, section on tests: `Clock(...)`, `await RisingEdge(...)`, `await ClockCycles(..., n)`, `assert`.)
 3. Prove the test can fail: change the expected byte to 0x54 once and confirm it reports FAIL, then restore.
 **Done when:** `make -B` shows `PASS` for the decode test and the PR is open.
 
-**Wednesday night check:** B's S1 and S4 PRs merged, A's PR open, `test`, `lint`, `docs` green on `main`, and the `gds` run in progress (check the Actions tab; it finishes about 50 minutes after the merge).
+**Wednesday night check:** rohan's S1 and S4 PRs merged, nassar's PR open, `test`, `lint`, `docs` green on `main`, and the `gds` run in progress (check the Actions tab; it finishes about 50 minutes after the merge).
 
 ### Thursday Oct 29
 
-**S7. A: read the first GDS numbers** (0.5 h, P0) [INF-08]
+**S7. nassar: read the first GDS numbers** (0.5 h, P0) [INF-08]
 1. Actions, the finished `gds` run, open the log of the "Build GDS" step and search for the final report. Write down: **total cell count**, **core utilisation %**, and **worst setup slack (ns)**. (If the log is hard to read, the `GDS_logs` artifact has the reports.)
 2. Create `docs/area.md` with a table: date, design, cells, utilisation, slack. Add the row `2026-10-29 | fixed UART TX | ... | ... | ...`.
 **Done when:** the three numbers are in `docs/area.md`, merged via a PR.
 
-**S8. A: watch a routing failure on purpose** (0.5 h plus a wait, P0) [INF-09]
+**S8. nassar: watch a routing failure on purpose** (0.5 h plus a wait, P0) [INF-09]
 1. `git checkout -b scratch-1x1`, set `tiles: "1x1"` in `info.yaml`, push the branch (do not open a PR).
 2. Watch the `gds` run on that branch fail routing or placement; note the error text in `docs/area.md` ("what failure looks like").
 3. Delete the branch: `git push origin --delete scratch-1x1`. Confirm `main` still says `6x4`.
 **Done when:** you have seen the failure and `main` is untouched.
 
-**S9. A: finish the UART test** (2 h, P1) [REF-03]
+**S9. nassar: finish the UART test** (2 h, P1) [REF-03]
 Extend S6's test: run it at `CLKS_PER_BIT` 573 and 520; two frames back to back with no gap; drop `ui_in[0]` mid-frame and confirm the frame still completes cleanly. Merge the PR.
 **Done when:** `test/test_uart.py` content is merged (or `test.py` holds all of it) and `test` is green in CI.
 
-**S10. B: lint in CI, verify it catches bugs** (1.5 h, P1) [INF-12]
+**S10. rohan: lint in CI, verify it catches bugs** (1.5 h, P1) [INF-12]
 The `lint` workflow and `tools/lint.sh` already exist. Prove they work: on a scratch branch add an undriven output to `project.v`, push, confirm the `lint` job goes red with a clear message; then delete the branch. Write the one-line "what lint catches" note in `docs/SETUP.md` troubleshooting.
 **Done when:** you have seen `lint` fail on a seeded bug and pass on `main`.
 
-**S11. B: harden locally** (3 h, P0) [INF-10]
+**S11. rohan: harden locally** (3 h, P0) [INF-10]
 1. Follow [docs/SETUP.md](docs/SETUP.md) step 7b and the [Tiny Tapeout local hardening guide](https://tinytapeout.com/guides/local-hardening/).
 2. Harden the merged UART design once. **Time the run** and write the wall-clock time in `docs/area.md`.
-3. Write the exact commands that worked in a new section of `docs/SETUP.md` ("Local hardening") so A can repeat them.
-**Done when:** a local GDS exists and the commands are written down for A.
+3. Write the exact commands that worked in a new section of `docs/SETUP.md` ("Local hardening") so nassar can repeat them.
+**Done when:** a local GDS exists and the commands are written down for nassar.
 
-**S12. A + B: docs job green** (0.5 h, P0) [DOC-01, DOC-09]
+**S12. nassar + rohan: docs job green** (0.5 h, P0) [DOC-01, DOC-09]
 `docs/info.md` and the pinout labels are already filled. Confirm the `docs` job is green on `main`; fix whatever it names if not.
 
 ### Friday Oct 30
 
-**S13. B: gate-level simulation** (2 h, P1) [INF-14]
+**S13. rohan: gate-level simulation** (2 h, P1) [INF-14]
 1. Confirm the `gl_test` job passed on the last `gds` run.
 2. Locally: download the `gds` run's artifact that contains `gate_level_netlist.v` into `test/`, then `cd test && make -B GATES=yes`.
 **Done when:** the UART test passes at gate level both in CI and on your machine.
 
-**S14. A: UART area and timing** (1 h, P1) [REF-04]
+**S14. nassar: UART area and timing** (1 h, P1) [REF-04]
 From the GDS reports (or the local run) record the UART design's cell count and critical path in `docs/area.md`. Compare against the template's near-empty design: the difference is the cost of one UART.
 
-**S15. A: the UART receiver** (3 h, P2) [REF-02]
+**S15. nassar: the UART receiver** (3 h, P2) [REF-02]
 Branch `REF-02-uart-rx`. `src/ref_uart_rx.v`: synchronise the `rx` input with two flip-flops; detect the falling edge of the start bit; wait half a bit to land mid-bit; sample every `CLKS_PER_BIT` clocks; output `data[7:0]`, `valid`, and `frame_error` if the stop bit is 0. Reuse your S5 `edge_detect`, `pulse_gen`, `shift_reg8`. Test: loopback, wire `ref_uart_tx.tx` to `ref_uart_rx.rx` in a cocotb test and check 256 byte values.
 **Done when:** the loopback test passes for all 256 bytes.
 
-**S16. B: FPGA board decision** (2 h, P2) [FPG-01]
+**S16. rohan: FPGA board decision** (2 h, P2) [FPG-01]
 1. Look at the template's `.github/workflows/fpga.yaml` (iCE40UP5K, manual trigger). Run it once from the Actions tab (workflow_dispatch) and confirm the bitstream builds.
 2. If you own a different board, note which and write the list of `ui_in/uo_out/uio` pins it can map in `docs/hardware.md`.
 **Done when:** `docs/hardware.md` states the board and whether we use the template flow or a custom wrapper.
 
-**S17. A + B: the cut-line** (0.5 h, P1) [DEC-07]
+**S17. nassar + rohan: the cut-line** (0.5 h, P1) [DEC-07]
 Write in `docs/design-rationale.md`: if behind again, cut in this order: fixed-function SPI/I2C RTL, stretch protocols, novelty extras; **never** verification or the weekly harden.
 
 ### Saturday Oct 31
 
-**S18. B: one command for the weekly ritual** (1.5 h, P2) [INF-11]
+**S18. rohan: one command for the weekly ritual** (1.5 h, P2) [INF-11]
 `tools/weekly.sh`: runs `cd test && make -B`, `bash tools/lint.sh`, then the local harden from S11 and prints the cell count, utilisation and slack so they can be pasted into `docs/area.md`.
 
-**S19. A: progress log** (0.5 h, P1) [DOC-10]
+**S19. nassar: progress log** (0.5 h, P1) [DOC-10]
 README: add "Progress log" with one line per day this week.
 
-**S20. A + B: integrate and tag** (1 h, P0)
+**S20. nassar + rohan: integrate and tag** (1 h, P0)
 1. Merge every open PR. `main` must be green on `test`, `lint`, `docs`, `gds`, `precheck`, `gl_test`.
 2. `git tag v0.1-first-gds && git push origin v0.1-first-gds`.
 3. Tick the workstream tasks above this section (INF-05..10, INF-12, INF-14, REF-01..04, VER-01, DOC-01/02/09).
 
-**S21. A + B: plan Monday Nov 2** (0.5 h, P1)
+**S21. nassar + rohan: plan Monday Nov 2** (0.5 h, P1)
 Decide owners for the next block and write them in the Owner column: `ISA-02` (read the RP2040 PIO chapter) and `REF-05`/`REF-06` (SPI master and its test model).
 
 **Sprint exit criteria (Saturday night):**
@@ -348,7 +348,7 @@ If DEC-01 picks a different angle, rename this workstream and rewrite the tasks.
 | FRM-07 | Cover properties so assertions are not vacuous | `cover` hits for each | FRM-02…FRM-06 | 2 | | [ ] |
 | FRM-08 | Record proof depth, engine and runtime in `docs/verification.md` | Table | FRM-07 | 1 | | [ ] |
 
-## FPG — FPGA prototype (Jane Street suggests this; the FPGA teammate's strength)
+## FPG — FPGA prototype (Jane Street suggests this; rohan's strength)
 
 | ID | Task | Done when | Needs | h | Owner | ✓ |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -417,9 +417,9 @@ If DEC-01 picks a different angle, rename this workstream and rewrite the tasks.
 
 ## Suggested first split (edit freely)
 
-**A (lead, ~3 h/week):** INF-01…INF-09, REF-01…REF-04 (UART), DOC-02, ISA-02, ASM-01…ASM-07, DOC-05/06/07/10. These are learnable, parallel to B, and build toward the toolchain deliverable.
+**nassar (~3 h/week):** INF-01…INF-09, REF-01…REF-04 (UART), DOC-02, ISA-02, ASM-01…ASM-07, DOC-05/06/07/10. These are learnable, parallel to rohan, and build toward the toolchain deliverable.
 
-**B (FPGA):** REF-05…REF-12 (SPI, I2C), then COR-*, LDR-01, FPG-*. Hardware design and prototyping are the highest-risk work and where FPGA experience pays.
+**rohan (FPGA):** REF-05…REF-12 (SPI, I2C), then COR-*, LDR-01, FPG-*. Hardware design and prototyping are the highest-risk work and where FPGA experience pays.
 
 **Together:** DEC-01, ISA-03…ISA-09 (the ISA is the project; decide it in one sitting), PD-*, VER-12, SUB-*.
 

@@ -1,6 +1,6 @@
 # Setup guide (about 60 to 90 minutes)
 
-For a new teammate. Follow it top to bottom; every step ends with a check you can run. The Windows path (WSL2) is the one tested on the lead's machine. Linux users skip step 1. macOS users use the macOS build of the OSS CAD Suite in step 3 and skip step 1.
+For a new teammate. Follow it top to bottom; every step ends with a check you can run. The Windows path (WSL2) is the one tested on nassar's machine. Linux users skip step 1. macOS users use the macOS build of the OSS CAD Suite in step 3 and skip step 1.
 
 **You are done when** step 7 prints `PASS=1 FAIL=0` and `LINT OK`, and step 9's PR is merged.
 
@@ -145,7 +145,7 @@ git push -u origin setup-<yourname>
 gh pr create --fill     # or open the link git prints
 ```
 
-Ask the lead to review and merge. When the `test`, `lint` and `docs` jobs are green on your PR, your whole path (clone, edit, push, CI, review) is proven.
+Ask the other maintainer to review and merge. When the `test`, `lint` and `docs` jobs are green on your PR, your whole path (clone, edit, push, CI, review) is proven.
 
 | Name | Date | OS | Verilator | Notes |
 | --- | --- | --- | --- | --- |
