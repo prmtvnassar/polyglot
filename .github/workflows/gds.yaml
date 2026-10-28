@@ -39,6 +39,9 @@ jobs:
 
   viewer:
     needs: gds
+    # GitHub Pages needs a public repo (or a paid plan). Until then this job 404s on deploy;
+    # it is only the web preview, so it must not turn the whole run red. Remove this line when public.
+    continue-on-error: true
     runs-on: ubuntu-24.04
     permissions:
       pages: write # to deploy to Pages

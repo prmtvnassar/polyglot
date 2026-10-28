@@ -25,3 +25,7 @@ src/user_config.json
 src/config_merged.json
 test/sim_build
 test/gate_level_netlist.v
+
+# local-only notes and editor state (not for the team repo)
+.obsidian/
+Questions.md

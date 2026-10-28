@@ -8,6 +8,7 @@ Entry for the [Jane Street protocol emulator ASIC competition](https://blog.jane
 
 | Path | What |
 | --- | --- |
+| `docs/SETUP.md` | **New teammate? Start here.** Step-by-step environment setup and the CI rules |
 | `TASKS.md` | The working task list. Pick a task, put your name in the Owner column, tick it when done |
 | `Roadmap.md` | Strategy: constraints, novelty angles, organiser FAQ, schedule |
 | `src/` | RTL (top module `tt_um_prmtvnassar_protocol_emulator` in `project.v`) |
@@ -30,4 +31,4 @@ Most files are empty placeholders for now. `TASKS.md` says who fills what.
 
 ## Local-only files
 
-`sandbox/` and `.claude/` are git-ignored. Do not force-add them.
+`sandbox/`, `.claude/`, `.obsidian/` and personal note files are git-ignored. Do not force-add them.
