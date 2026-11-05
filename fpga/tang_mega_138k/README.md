@@ -22,7 +22,7 @@ instructions](https://wiki.sipeed.com/hardware/en/tang/common-doc/questions#how-
 
 - **Revision C:** the open-source build produces
   [uart_demo_c.fs](build/oss-c/uart_demo_c.fs). A complete synthesis/place/route/
-  bitstream build has been run locally. Hardware behavior remains to be checked.
+  bitstream build has been run lo cally. Hardware behavior remains to be checked.
 - **Revision B:** use [uart_demo_b.gprj](uart_demo_b.gprj) in Gowin EDA to build a
   B bitstream. A B bitstream has not been built here. Do not program the C file
   into a B device or bypass a device mismatch warning.
