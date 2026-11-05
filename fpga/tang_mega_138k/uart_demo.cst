@@ -1,0 +1,8 @@
+// Standard Tang Mega 138K Dock, PG484A package; NOT the Pro or Console.
+// Pin provenance and exact upstream links are in README.md in this directory.
+IO_LOC "clk_50m" V22;
+IO_PORT "clk_50m" IO_TYPE=LVCMOS33 PULL_MODE=NONE BANK_VCCIO=3.3;
+IO_LOC "reset_button_n" AB13;
+IO_PORT "reset_button_n" IO_TYPE=LVCMOS33 PULL_MODE=UP BANK_VCCIO=3.3;
+IO_LOC "uart_tx" U15;
+IO_PORT "uart_tx" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=4 BANK_VCCIO=3.3;

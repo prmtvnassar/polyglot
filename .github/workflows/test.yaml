@@ -30,6 +30,8 @@ jobs:
           make
           # make will return success even if the tests fail, so check results.xml for failed tests
           python -m cocotb_tools.check_results results.xml
+          cd ..
+          bash tools/test_uart_reference.sh
 
       - name: Test Summary
         uses: test-summary/action@v2.4

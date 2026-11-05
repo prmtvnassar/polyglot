@@ -20,6 +20,10 @@ Entry for the [Jane Street protocol emulator ASIC competition](https://blog.jane
 
 Most files are empty placeholders for now. `TASKS.md` says who fills what.
 
+The first implemented reference is the UART transmitter. Read the
+[design walkthrough](docs/uart-tx-walkthrough.md) for the gate-level reasoning,
+or follow the [Tang Mega 138K Dock guide](fpga/tang_mega_138k/README.md) to test it.
+
 ## Working together
 
 - One task = one branch (`ID-short-name`, e.g. `ISA-03-encoding`) = one PR into `main`. Small PRs, reviewed by the other person before merge.

@@ -1,0 +1,130 @@
+{
+  "tool": "Yosys 0.69+136 (git sha1 0fa1478ce-dirty, Release, Clang /usr/bin/clang++ 21.1.8)",
+  "divisor": 434,
+  "measurement": "IHP typical 1.2V/25C, default ABC mapping, no timing target or physical design",
+  "pdk_revision": "597570eec556a473d1eedb22c055545d4522f442",
+  "library_sha256": {
+    "typ.lib": "34163f3e7de9f854afac57332ba06f1739b78e7ac35660a8a5ddd39c570124ad",
+    "cells.cdl": "6354feb07a2e5a0f51ea44d782b8c8adc2dd477ca7fe3b0876f1a54717a66203"
+  },
+  "exclusions": "pads, tie cells, clock tree, routing, fillers, post-route resizing; MOS fingers are not counted separately",
+  "counted": {
+    "mapped_cells": 114,
+    "cell_types": {
+      "sg13cmos5l_inv_1": 6,
+      "sg13cmos5l_or2_1": 10,
+      "sg13cmos5l_nor2_1": 14,
+      "sg13cmos5l_nor4_1": 2,
+      "sg13cmos5l_a21oi_1": 17,
+      "sg13cmos5l_nor3_1": 2,
+      "sg13cmos5l_nand2_1": 4,
+      "sg13cmos5l_o21ai_1": 20,
+      "sg13cmos5l_nand2b_1": 3,
+      "sg13cmos5l_or3_1": 2,
+      "sg13cmos5l_a22oi_1": 3,
+      "sg13cmos5l_xor2_1": 1,
+      "sg13cmos5l_or4_1": 2,
+      "sg13cmos5l_nand3_1": 3,
+      "sg13cmos5l_and2_1": 1,
+      "sg13cmos5l_xnor2_1": 2,
+      "sg13cmos5l_dfrbpq_1": 22
+    },
+    "sha256": {
+      "test/area/uart_tx_counted.v": "dad52ac4c5073d1446ec4825cea9648122c2968a5b38eba393c8e6441017a5f6"
+    },
+    "cell_area_um2": 1901.3778,
+    "schematic_mos_instances": 1230
+  },
+  "marker": {
+    "mapped_cells": 89,
+    "cell_types": {
+      "sg13cmos5l_inv_1": 3,
+      "sg13cmos5l_nand2b_1": 4,
+      "sg13cmos5l_nor4_1": 3,
+      "sg13cmos5l_nor2b_1": 2,
+      "sg13cmos5l_and2_1": 11,
+      "sg13cmos5l_nor2_1": 6,
+      "sg13cmos5l_o21ai_1": 6,
+      "sg13cmos5l_a21oi_1": 2,
+      "sg13cmos5l_nor3_1": 1,
+      "sg13cmos5l_nand2_1": 4,
+      "sg13cmos5l_a21o_1": 1,
+      "sg13cmos5l_a221oi_1": 1,
+      "sg13cmos5l_nand4_1": 1,
+      "sg13cmos5l_nand3_1": 4,
+      "sg13cmos5l_mux2_1": 14,
+      "sg13cmos5l_nand3b_1": 1,
+      "sg13cmos5l_xor2_1": 2,
+      "sg13cmos5l_xnor2_1": 1,
+      "sg13cmos5l_or3_1": 1,
+      "sg13cmos5l_or4_1": 1,
+      "sg13cmos5l_dfrbpq_1": 20
+    },
+    "sha256": {
+      "src/uart_tx.v": "7701c4080e8aaa3c69b977a63281c9bb3d7d8b5b3ab9b0d6d34fc2b9f7832a8f"
+    },
+    "cell_area_um2": 1749.0816,
+    "schematic_mos_instances": 1140
+  },
+  "chip": {
+    "mapped_cells": 94,
+    "cell_types": {
+      "sg13cmos5l_inv_1": 3,
+      "sg13cmos5l_nand3_1": 5,
+      "sg13cmos5l_a21o_1": 1,
+      "sg13cmos5l_nor3_1": 3,
+      "sg13cmos5l_nor2_1": 6,
+      "sg13cmos5l_nor4_1": 2,
+      "sg13cmos5l_nand2_1": 4,
+      "sg13cmos5l_nand3b_1": 2,
+      "sg13cmos5l_nor2b_1": 10,
+      "sg13cmos5l_a21oi_1": 18,
+      "sg13cmos5l_or2_1": 1,
+      "sg13cmos5l_o21ai_1": 12,
+      "sg13cmos5l_xor2_1": 2,
+      "sg13cmos5l_xnor2_1": 1,
+      "sg13cmos5l_nand2b_1": 1,
+      "sg13cmos5l_or3_1": 1,
+      "sg13cmos5l_or4_1": 1,
+      "sg13cmos5l_and3_1": 1,
+      "sg13cmos5l_dfrbpq_1": 20
+    },
+    "sha256": {
+      "src/uart_tx.v": "7701c4080e8aaa3c69b977a63281c9bb3d7d8b5b3ab9b0d6d34fc2b9f7832a8f",
+      "src/project.v": "174db4baff423cafb6d21978b652dee0aaf246fdbba343309ab68dd33853cacd"
+    },
+    "cell_area_um2": 1665.6192,
+    "schematic_mos_instances": 1082
+  },
+  "board_demo": {
+    "mapped_cells": 88,
+    "cell_types": {
+      "sg13cmos5l_inv_1": 4,
+      "sg13cmos5l_nor3_1": 4,
+      "sg13cmos5l_nor2_1": 7,
+      "sg13cmos5l_nor4_1": 2,
+      "sg13cmos5l_nand3_1": 6,
+      "sg13cmos5l_nand4_1": 1,
+      "sg13cmos5l_and2_1": 1,
+      "sg13cmos5l_a21oi_1": 13,
+      "sg13cmos5l_nand2_1": 13,
+      "sg13cmos5l_or2_1": 3,
+      "sg13cmos5l_a21o_1": 1,
+      "sg13cmos5l_a221oi_1": 1,
+      "sg13cmos5l_nand2b_1": 2,
+      "sg13cmos5l_nor2b_1": 2,
+      "sg13cmos5l_or4_1": 2,
+      "sg13cmos5l_xor2_1": 1,
+      "sg13cmos5l_o21ai_1": 2,
+      "sg13cmos5l_xnor2_1": 1,
+      "sg13cmos5l_dfrbpq_1": 22
+    },
+    "sha256": {
+      "src/uart_tx.v": "7701c4080e8aaa3c69b977a63281c9bb3d7d8b5b3ab9b0d6d34fc2b9f7832a8f",
+      "src/project.v": "174db4baff423cafb6d21978b652dee0aaf246fdbba343309ab68dd33853cacd",
+      "fpga/tang_mega_138k/uart_demo.v": "4ccce6992eed4bcb467f89cac1b86e9361b614841d82e5c0ea20e83452428b10"
+    },
+    "cell_area_um2": 1661.9904,
+    "schematic_mos_instances": 1072
+  }
+}

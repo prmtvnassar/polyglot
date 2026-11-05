@@ -15,18 +15,24 @@ pin change, so a program shapes UART, SPI and I2C waveforms cycle by cycle. A ti
 run as a protocol endpoint or as a passive analyser of a live bus. Pins that need open-drain behaviour (I2C) use the per-pin
 output enables of the bidirectional pins.
 
-**Current state (early build):** `src/project.v` is still the Tiny Tapeout template (`uo_out = ui_in + uio_in`). The first real
-design is a fixed-divisor UART transmitter: while `ui[0]` is high it sends `0x55` repeatedly on `uo[0]` at 8N1 (task INF-07).
-The reprogrammable core is built on top of that.
+**Current implementation:** a reusable 8N1 UART transmitter, integrated as a reference before the programmable core.
+At a 50 MHz clock, divisor 434 gives approximately 115200 baud. `ui[7:0]` supplies the byte;
+`uio[0]` requests transmission when `uo[1]` (busy) is low. `uo[0]` is TX. All bidirectional pins remain inputs.
+The byte is latched on acceptance. Requests during busy are ignored; holding SEND high repeats bytes with one idle clock
+between frames. Reset aborts transmission on the next clock edge, drives TX high and clears busy. `ena` gates new requests;
+accepted frames finish even if `ena` goes low. The engine and capture blocks described above remain planned work.
 
 ## How to test
 
-Once the UART transmitter lands: reset the chip (`rst_n` low for a few clock cycles, then high), drive `ui[0]` high, and read
-`uo[0]` with a UART receiver set to 8N1. You should see `0x55` repeatedly.
+Reset the chip (`rst_n` low for a few clock cycles, then high), supply `0x55` on `ui[7:0]`, and drive `uio[0]` high.
+Read `uo[0]` with a UART receiver set to 115200, 8N1, no flow control. You should see `U` repeatedly.
+Data and SEND must meet setup/hold timing to `clk`; they are not asynchronous host inputs.
+The [Tang Mega 138K Dock guide](../fpga/tang_mega_138k/README.md) provides the board wrapper, projects and test instructions.
 
 In simulation: `cd test && make -B` (cocotb). Gate-level: `make -B GATES=yes` after a GDS run.
 
 ## External hardware
 
-None for the UART demo: connect `uo[0]` to the RX pin of a 3.3 V USB-serial adapter. I2C will need pull-up resistors on a Pmod
-(3.3 V); this section is updated when the protocol engine lands.
+For an external adapter, connect TX to a compatible receiver's RX and share ground. The Tang Mega 138K Dock wrapper uses
+the onboard USB-JTAG/UART bridge, so no separate serial adapter is needed for that demo. External Dock GPIO is 3.3 V;
+use the eventual ASIC carrier's documented voltage requirements for ASIC hardware.

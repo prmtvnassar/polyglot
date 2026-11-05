@@ -12,6 +12,10 @@ results.xml
 __pycache__/
 *.pyc
 *.hex
+test/output/
+fpga/tang_mega_138k/build/
+fpga/tang_mega_138k/impl/
+fpga/tang_mega_138k/*.gprj.user
 .venv/
 runs/
 gds/

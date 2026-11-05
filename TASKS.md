@@ -1,5 +1,20 @@
 # Tasks
 
+## Current progress: 2026-11-05
+
+- REF-01: implemented and simulation-verified. The [UART walkthrough](docs/uart-tx-walkthrough.md)
+  explains the design and the [area comparison](docs/area.md) records measured tradeoffs.
+- INF-07: UART is on the chip pins; RTL tests and lint pass. GDS/precheck and
+  ASIC gate-level checks remain required before this task can be checked off.
+- Tang Mega 138K Dock selected. The [board guide](fpga/tang_mega_138k/README.md)
+  includes B/C Gowin projects and a built C-only open-source demo. Confirm the
+  actual device revision and save a successful physical serial test.
+- Remaining EOD priorities: launch/inspect the custom GDS run; resolve any
+  blockers in the board test; keep the two additional protocols as feasibility
+  work until the baseline is established. Existing deadlines are unchanged.
+- Ownership redistributed across the two remaining contributors, five inherited
+  tasks each. Open rows remain open until their stated evidence exists.
+
 ## Decisions
 
 | ID | Task | Due | Owner | Done |
@@ -7,8 +22,8 @@
 | DEC-01 | Choose the minimum feature set and a measurable differentiator; record what is excluded. | 2026-11-08 | Rohan | [ ] |
 | DEC-02 | Choose instruction-memory type, depth and width using area and latency measurements. | 2026-11-15 | TBD | [ ] |
 | DEC-03 | Choose the clock target and protocol timing budgets. | 2026-11-15 | TBD | [ ] |
-| DEC-04 | Confirm the supported tile allocation against the rules and template. | 2026-11-03 | Dino | [ ] |
-| DEC-05 | Choose the host interface, required commands and pin budget. | 2026-11-08 | Dino | [ ] |
+| DEC-04 | Confirm the supported tile allocation against the rules and template. | 2026-11-03 | Nassar | [ ] |
+| DEC-05 | Choose the host interface, required commands and pin budget. | 2026-11-08 | Rohan | [ ] |
 | DEC-06 | After baseline protocols pass, accept or defer each of two additional protocols. | 2026-12-20 | TBD | [ ] |
 | DEC-07 | Agree which optional work to drop first; protect verification and submission time. | 2026-11-01 | Nassar | [ ] |
 | DEC-08 | If capture is selected, choose its timebase, record format, depth, trigger and overflow policy. | 2026-11-15 | TBD | [ ] |
@@ -22,12 +37,12 @@
 | INF-02 | Set initial project metadata and matching top-module names. | 2026-11-01 | TBD | [x] |
 | INF-03 | Confirm the unchanged template passes the GDS flow. | 2026-11-01 | TBD | [x] |
 | INF-04 | Download and inspect the template GDS artifact. | 2026-11-01 | TBD | [x] |
-| INF-05 | Verify local simulation, lint, synthesis and formal tools for every contributor. | 2026-11-03 | Dino | [ ] |
+| INF-05 | Verify local simulation, lint, synthesis and formal tools for every contributor. | 2026-11-03 | Rohan | [ ] |
 | INF-06 | Confirm repository access, task branches, reviewed PRs and checks before merging. | 2026-11-01 | Nassar | [ ] |
 | INF-07 | Put the reference UART TX on the chip pins; drive every output and pass RTL, lint and GDS checks. | 2026-11-05 | Nassar | [ ] |
 | INF-08 | Record area, utilization, setup/hold slack, constraints and source revision for the first custom build. | 2026-11-08 | Nassar | [ ] |
 | INF-09 | Optional: investigate a saved or deliberately induced build failure on a scratch branch. | 2026-11-15 | TBD | [ ] |
-| INF-10 | Run local hardening once and document the exact command. | 2026-11-08 | Dino | [ ] |
+| INF-10 | Run local hardening once and document the exact command. | 2026-11-08 | Nassar | [ ] |
 | INF-11 | Script tests, fresh-result checking, lint and hardening; stop on failure and archive reports. | 2026-11-15 | TBD | [ ] |
 | INF-12 | Add RTL lint to CI. | 2026-11-01 | TBD | [x] |
 | INF-13 | Add RTL tests to CI for task branches. | 2026-11-01 | TBD | [x] |
@@ -48,7 +63,7 @@ These are short feasibility studies toward two protocols beyond UART, SPI and I2
 
 | ID | Task | Due | Owner | Done |
 | --- | --- | --- | --- | --- |
-| REF-01 | Build UART TX with a configurable baud divisor and defined reset, send and busy behavior. | 2026-11-04 | Nassar | [ ] |
+| REF-01 | Build UART TX with a configurable baud divisor and defined reset, send and busy behavior. | 2026-11-04 | Nassar | [x] |
 | REF-02 | Build UART RX with synchronized input, start validation and framing-error detection. | 2026-11-08 | Rohan | [ ] |
 | REF-03 | Test UART bytes, consecutive frames, reset, phase offsets and clock mismatch with an independent peer. | 2026-11-15 | TBD | [ ] |
 | REF-04 | Measure UART TX area and setup/hold timing; add RX measurements if implemented. | 2026-11-08 | Nassar | [ ] |
@@ -57,7 +72,7 @@ These are short feasibility studies toward two protocols beyond UART, SPI and I2
 | REF-07 | If reference SPI RTL is built, test every mode, bit order and consecutive transfer. | 2026-11-22 | TBD | [ ] |
 | REF-08 | Optional: build reference I2C controller RTL with open-drain START, STOP, addressing and ACK/NACK. | 2026-11-15 | TBD | [ ] |
 | REF-09 | If reference I2C RTL is built, handle stretching through STOP and define timeout recovery. | 2026-11-22 | TBD | [ ] |
-| REF-10 | Build and self-test an independent I2C peer model with ACK/NACK and clock stretching. | 2026-11-08 | Dino | [ ] |
+| REF-10 | Build and self-test an independent I2C peer model with ACK/NACK and clock stretching. | 2026-11-08 | Rohan | [ ] |
 | REF-11 | If reference I2C RTL is built, test reads, writes, repeated START, faults and timing minima. | 2026-11-22 | TBD | [ ] |
 | REF-12 | If reference SPI/I2C RTL is built, measure its area and compare it with the programmable core. | 2026-11-22 | TBD | [ ] |
 
@@ -185,7 +200,7 @@ These are short feasibility studies toward two protocols beyond UART, SPI and I2
 
 | ID | Task | Due | Owner | Done |
 | --- | --- | --- | --- | --- |
-| FRM-01 | Set up the formal harness and CI runner. | 2026-11-08 | Dino | [ ] |
+| FRM-01 | Set up the formal harness and CI runner. | 2026-11-08 | Rohan | [ ] |
 | FRM-02 | Prove open-drain safety across all implemented pin writers. | 2026-12-06 | TBD | [ ] |
 | FRM-03 | Check delay completion and divider progress under explicit reset/halt assumptions. | 2026-12-06 | TBD | [ ] |
 | FRM-04 | Prove input-only and any passive-mode output protections. | 2026-12-06 | TBD | [ ] |
@@ -209,16 +224,16 @@ These are short feasibility studies toward two protocols beyond UART, SPI and I2
 
 | ID | Task | Due | Owner | Done |
 | --- | --- | --- | --- | --- |
-| PD-01 | Review area, utilization, routing, setup/hold, constraints, DRC and LVS reports. | 2026-11-08 | Dino | [ ] |
+| PD-01 | Review area, utilization, routing, setup/hold, constraints, DRC and LVS reports. | 2026-11-08 | Nassar | [ ] |
 | PD-02 | Harden the integrated design every week; investigate regressions before the next milestone. | 2026-11-15; weekly through 2027-01-10 | TBD | [ ] |
-| PD-03 | Verify current area rules and the supported template revision. | 2026-11-03 | Dino | [ ] |
+| PD-03 | Verify current area rules and the supported template revision. | 2026-11-03 | Nassar | [ ] |
 | PD-04 | If a memory macro is selected, validate its simulation, timing, layout and power integration before use. | 2026-11-22 | TBD | [ ] |
 | PD-05 | Harden the integrated baseline; pass setup/hold, routing, electrical, antenna, DRC and LVS checks. | 2026-12-27 | TBD | [ ] |
 | PD-06 | Fix routing/congestion failures as they appear; retain before/after evidence. | 2027-01-03 | TBD | [ ] |
 | PD-07 | Fix setup or hold failures as they appear; rerun both checks after changes. | 2027-01-03 | TBD | [ ] |
 | PD-08 | Pass Tiny Tapeout precheck on the candidate revision. | 2027-01-03 | TBD | [ ] |
 | PD-09 | Review reset behavior and dependence on uninitialized storage. | 2026-12-06 | TBD | [ ] |
-| PD-10 | Verify a documented local-build fallback for CI runtime or infrastructure failures. | 2026-11-08 | Dino | [ ] |
+| PD-10 | Verify a documented local-build fallback for CI runtime or infrastructure failures. | 2026-11-08 | Nassar | [ ] |
 | PD-11 | Validate process-pad, board and peer timing/electrical assumptions. | 2026-11-22 | TBD | [ ] |
 | PD-12 | Review clock constraints, corners, uncertainty, timing exceptions and unconstrained paths. | 2026-11-22 | TBD | [ ] |
 | PD-13 | Archive exact-source GDS, configuration, tool/PDK versions and final acceptance reports. | 2027-01-08 | TBD | [ ] |
@@ -246,7 +261,7 @@ These are short feasibility studies toward two protocols beyond UART, SPI and I2
 | DOC-07 | Record AI assistance in docs/ai-use.md. | 2026-11-01 | TBD | [x] |
 | DOC-08 | Finalize capabilities, measured limits, waveforms and build/load instructions. | 2027-01-03 | TBD | [ ] |
 | DOC-09 | Update info.yaml pin descriptions to match the agreed implementation. | 2026-11-22 | TBD | [ ] |
-| DOC-10 | Update the short progress log and current blockers. | 2026-11-08; weekly through 2027-01-10 | Dino | [ ] |
+| DOC-10 | Update the short progress log and current blockers. | 2026-11-08; weekly through 2027-01-10 | Rohan | [ ] |
 | DOC-11 | Have an unassigned reviewer follow the final instructions from a clean clone; close the findings. | 2027-01-08 | TBD | [ ] |
 | DOC-12 | Review architecture proposals against timing, area and model evidence before adoption. | 2026-11-22 | TBD | [ ] |
 
