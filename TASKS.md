@@ -65,7 +65,7 @@ These are short feasibility studies toward two protocols beyond UART, SPI and I2
 | --- | --- | --- | --- | --- |
 | REF-01 | Build UART TX with a configurable baud divisor and defined reset, send and busy behavior. | 2026-11-04 | Nassar | [x] |
 | REF-02 | Build UART RX with synchronized input, start validation and framing-error detection. | 2026-11-08 | Rohan | [ ] |
-| REF-03 | Test UART bytes, consecutive frames, reset, phase offsets and clock mismatch with an independent peer. | 2026-11-15 | TBD | [ ] |
+| REF-03 | Test UART bytes, consecutive frames, reset, phase offsets and clock mismatch with an independent peer. | 2026-11-15 | TBD | [x] |
 | REF-04 | Measure UART TX area and setup/hold timing; add RX measurements if implemented. | 2026-11-08 | Nassar | [ ] |
 | REF-05 | Optional: build reference SPI controller RTL for modes 0–3. | 2026-11-15 | TBD | [ ] |
 | REF-06 | Build and self-test an independent SPI peer model for modes 0–3. | 2026-11-08 | Rohan | [ ] |
@@ -214,11 +214,11 @@ These are short feasibility studies toward two protocols beyond UART, SPI and I2
 
 | ID | Task | Due | Owner | Done |
 | --- | --- | --- | --- | --- |
-| FPG-01 | Decide whether to use an FPGA; if selected, choose the board and verify its pin wrapper. | 2026-11-15 | TBD | [ ] |
+| FPG-01 | Decide whether to use an FPGA; if selected, choose the board and verify its pin wrapper. | 2026-11-15 | TBD | [x] |
 | FPG-02 | If selected, demonstrate UART with a real adapter and saved measurements. | 2026-12-13 | TBD | [ ] |
 | FPG-03 | If selected, test SPI and I2C with real devices. | 2026-12-20 | TBD | [ ] |
 | FPG-04 | If FPGA and capture are selected, demonstrate capture on a live bus. | 2026-12-20 | TBD | [ ] |
-| FPG-05 | If selected, record FPGA resource use as a separate implementation measurement. | 2026-12-13 | TBD | [ ] |
+| FPG-05 | If selected, record FPGA resource use as a separate implementation measurement. | 2026-12-13 | TBD | [x] |
 
 ## Physical design
 
@@ -252,7 +252,7 @@ These are short feasibility studies toward two protocols beyond UART, SPI and I2
 
 | ID | Task | Due | Owner | Done |
 | --- | --- | --- | --- | --- |
-| DOC-01 | Draft the public project description in docs/info.md. | 2026-11-08 | Rohan | [ ] |
+| DOC-01 | Draft the public project description in docs/info.md. | 2026-11-08 | Rohan | [x] |
 | DOC-02 | Document protocol timing requirements and tolerance budgets from primary specifications. | 2026-11-08 | Rohan | [ ] |
 | DOC-03 | Complete the reviewed ISA and host-interface reference at freeze. | 2026-11-22 | TBD | [ ] |
 | DOC-04 | Document the reviewed architecture and block interfaces. | 2026-11-22 | TBD | [ ] |
@@ -260,7 +260,7 @@ These are short feasibility studies toward two protocols beyond UART, SPI and I2
 | DOC-06 | Record accepted decisions, reasons, evidence and deferred work as choices are made. | 2026-11-08; ongoing | Rohan | [ ] |
 | DOC-07 | Record AI assistance in docs/ai-use.md. | 2026-11-01 | TBD | [x] |
 | DOC-08 | Finalize capabilities, measured limits, waveforms and build/load instructions. | 2027-01-03 | TBD | [ ] |
-| DOC-09 | Update info.yaml pin descriptions to match the agreed implementation. | 2026-11-22 | TBD | [ ] |
+| DOC-09 | Update info.yaml pin descriptions to match the agreed implementation. | 2026-11-22 | TBD | [x] |
 | DOC-10 | Update the short progress log and current blockers. | 2026-11-08; weekly through 2027-01-10 | Rohan | [ ] |
 | DOC-11 | Have an unassigned reviewer follow the final instructions from a clean clone; close the findings. | 2027-01-08 | TBD | [ ] |
 | DOC-12 | Review architecture proposals against timing, area and model evidence before adoption. | 2026-11-22 | TBD | [ ] |
