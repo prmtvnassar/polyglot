@@ -1,0 +1,3 @@
+# Preserve upstream committed bytes so SHA256 verification is reproducible on
+# Windows with core.autocrlf=true as well as Linux.
+* text eol=lf

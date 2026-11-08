@@ -1,0 +1,240 @@
+{
+    "top":  "pio_ahb",
+    "upstream":  "8a08e7e14c064331d7bffa5dfe61d1072ab606fe",
+    "imported_rtl_modifications":  [
+
+                                   ],
+    "transform":  "FPGA only: implicit two-state SFR startup zero -\u003e specified async reset value, conflicting bits only",
+    "required_contract":  "Assert external reset before engine use. Only post-reset behavior is preserved.",
+    "signals_changed":  16,
+    "bits_changed":  40,
+    "changes":  [
+                    {
+                        "signal":  "rp_pio.sfr_sm0_clkdiv.apb_sfr.sfrdatarr",
+                        "bit_indices":  [
+                                            16
+                                        ],
+                        "before_binary":  "00000000000000000000000000000000",
+                        "after_binary":  "00000000000000010000000000000000",
+                        "source_cells":  [
+                                             "$auto$ff.cc:337:slice$53777"
+                                         ],
+                        "source_location":  null
+                    },
+                    {
+                        "signal":  "rp_pio.sfr_sm0_execctrl.apb_sfr.sfrdatarr",
+                        "bit_indices":  [
+                                            12,
+                                            13,
+                                            14,
+                                            15,
+                                            16
+                                        ],
+                        "before_binary":  "00000000000000000000000000000000",
+                        "after_binary":  "00000000000000011111000000000000",
+                        "source_cells":  [
+                                             "$auto$ff.cc:337:slice$53778"
+                                         ],
+                        "source_location":  null
+                    },
+                    {
+                        "signal":  "rp_pio.sfr_sm0_pinctrl.apb_sfr.sfrdatarr",
+                        "bit_indices":  [
+                                            26,
+                                            28
+                                        ],
+                        "before_binary":  "00000000000000000000000000000000",
+                        "after_binary":  "00010100000000000000000000000000",
+                        "source_cells":  [
+                                             "$auto$ff.cc:337:slice$53782"
+                                         ],
+                        "source_location":  null
+                    },
+                    {
+                        "signal":  "rp_pio.sfr_sm0_shiftctrl.apb_sfr.sfrdatarr",
+                        "bit_indices":  [
+                                            18,
+                                            19
+                                        ],
+                        "before_binary":  "00000000000000000000000000000000",
+                        "after_binary":  "00000000000011000000000000000000",
+                        "source_cells":  [
+                                             "$auto$ff.cc:337:slice$53779"
+                                         ],
+                        "source_location":  null
+                    },
+                    {
+                        "signal":  "rp_pio.sfr_sm1_clkdiv.apb_sfr.sfrdatarr",
+                        "bit_indices":  [
+                                            16
+                                        ],
+                        "before_binary":  "00000000000000000000000000000000",
+                        "after_binary":  "00000000000000010000000000000000",
+                        "source_cells":  [
+                                             "$auto$ff.cc:337:slice$53783"
+                                         ],
+                        "source_location":  null
+                    },
+                    {
+                        "signal":  "rp_pio.sfr_sm1_execctrl.apb_sfr.sfrdatarr",
+                        "bit_indices":  [
+                                            12,
+                                            13,
+                                            14,
+                                            15,
+                                            16
+                                        ],
+                        "before_binary":  "00000000000000000000000000000000",
+                        "after_binary":  "00000000000000011111000000000000",
+                        "source_cells":  [
+                                             "$auto$ff.cc:337:slice$53784"
+                                         ],
+                        "source_location":  null
+                    },
+                    {
+                        "signal":  "rp_pio.sfr_sm1_pinctrl.apb_sfr.sfrdatarr",
+                        "bit_indices":  [
+                                            26,
+                                            28
+                                        ],
+                        "before_binary":  "00000000000000000000000000000000",
+                        "after_binary":  "00010100000000000000000000000000",
+                        "source_cells":  [
+                                             "$auto$ff.cc:337:slice$53788"
+                                         ],
+                        "source_location":  null
+                    },
+                    {
+                        "signal":  "rp_pio.sfr_sm1_shiftctrl.apb_sfr.sfrdatarr",
+                        "bit_indices":  [
+                                            18,
+                                            19
+                                        ],
+                        "before_binary":  "00000000000000000000000000000000",
+                        "after_binary":  "00000000000011000000000000000000",
+                        "source_cells":  [
+                                             "$auto$ff.cc:337:slice$53785"
+                                         ],
+                        "source_location":  null
+                    },
+                    {
+                        "signal":  "rp_pio.sfr_sm2_clkdiv.apb_sfr.sfrdatarr",
+                        "bit_indices":  [
+                                            16
+                                        ],
+                        "before_binary":  "00000000000000000000000000000000",
+                        "after_binary":  "00000000000000010000000000000000",
+                        "source_cells":  [
+                                             "$auto$ff.cc:337:slice$53789"
+                                         ],
+                        "source_location":  null
+                    },
+                    {
+                        "signal":  "rp_pio.sfr_sm2_execctrl.apb_sfr.sfrdatarr",
+                        "bit_indices":  [
+                                            12,
+                                            13,
+                                            14,
+                                            15,
+                                            16
+                                        ],
+                        "before_binary":  "00000000000000000000000000000000",
+                        "after_binary":  "00000000000000011111000000000000",
+                        "source_cells":  [
+                                             "$auto$ff.cc:337:slice$53790"
+                                         ],
+                        "source_location":  null
+                    },
+                    {
+                        "signal":  "rp_pio.sfr_sm2_pinctrl.apb_sfr.sfrdatarr",
+                        "bit_indices":  [
+                                            26,
+                                            28
+                                        ],
+                        "before_binary":  "00000000000000000000000000000000",
+                        "after_binary":  "00010100000000000000000000000000",
+                        "source_cells":  [
+                                             "$auto$ff.cc:337:slice$53794"
+                                         ],
+                        "source_location":  null
+                    },
+                    {
+                        "signal":  "rp_pio.sfr_sm2_shiftctrl.apb_sfr.sfrdatarr",
+                        "bit_indices":  [
+                                            18,
+                                            19
+                                        ],
+                        "before_binary":  "00000000000000000000000000000000",
+                        "after_binary":  "00000000000011000000000000000000",
+                        "source_cells":  [
+                                             "$auto$ff.cc:337:slice$53791"
+                                         ],
+                        "source_location":  null
+                    },
+                    {
+                        "signal":  "rp_pio.sfr_sm3_clkdiv.apb_sfr.sfrdatarr",
+                        "bit_indices":  [
+                                            16
+                                        ],
+                        "before_binary":  "00000000000000000000000000000000",
+                        "after_binary":  "00000000000000010000000000000000",
+                        "source_cells":  [
+                                             "$auto$ff.cc:337:slice$53795"
+                                         ],
+                        "source_location":  null
+                    },
+                    {
+                        "signal":  "rp_pio.sfr_sm3_execctrl.apb_sfr.sfrdatarr",
+                        "bit_indices":  [
+                                            12,
+                                            13,
+                                            14,
+                                            15,
+                                            16
+                                        ],
+                        "before_binary":  "00000000000000000000000000000000",
+                        "after_binary":  "00000000000000011111000000000000",
+                        "source_cells":  [
+                                             "$auto$ff.cc:337:slice$53796"
+                                         ],
+                        "source_location":  null
+                    },
+                    {
+                        "signal":  "rp_pio.sfr_sm3_pinctrl.apb_sfr.sfrdatarr",
+                        "bit_indices":  [
+                                            26,
+                                            28
+                                        ],
+                        "before_binary":  "00000000000000000000000000000000",
+                        "after_binary":  "00010100000000000000000000000000",
+                        "source_cells":  [
+                                             "$auto$ff.cc:337:slice$53713"
+                                         ],
+                        "source_location":  null
+                    },
+                    {
+                        "signal":  "rp_pio.sfr_sm3_shiftctrl.apb_sfr.sfrdatarr",
+                        "bit_indices":  [
+                                            18,
+                                            19
+                                        ],
+                        "before_binary":  "00000000000000000000000000000000",
+                        "after_binary":  "00000000000011000000000000000000",
+                        "source_cells":  [
+                                             "$auto$ff.cc:337:slice$53709"
+                                         ],
+                        "source_location":  null
+                    }
+                ],
+    "original_gowin_synthesis":  {
+                                     "status":  "FAIL",
+                                     "tool":  "Yosys 0.69+136 (0fa1478ce-dirty), OSS CAD Suite, synth_gowin -family gw5a -nowidelut",
+                                     "stage":  "DFFLEGALIZE",
+                                     "error":  "FF pio_day_one_top.$auto$ff.cc:337:slice$86355 (type $_DFFE_PN1P_) cannot be legalized: unsupported initial value and async reset value combination",
+                                     "source_declaration":  "soc_oss/rtl/amba/apb_sfr_v0.1.sv:311 bit sfrdatarr; async reset at line 324 uses per-register IV",
+                                     "original_failed_log":  "test/output/pio_day_one/builder/synthesis.unmodified.failed.log"
+                                 },
+    "transform_script":  "tools/normalize_engine_fpga_init.py",
+    "transform_script_sha256":  "3ae7cae2d6114f5982de27fbd1b94b7e7d4205ee94fd834010acbadef5b7ca13",
+    "verifier":  "PASS: original and normalized generic cores each passed 4453 checks and 208 APB transfers in Icarus four-state simulation, four negative checker tests each; all 2092 external trace samples matched original RTL from first settled reset edge through reset/restart. This is post-reset smoke coverage, not full protocol validation or timing/board evidence."
+}

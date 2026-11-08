@@ -1,0 +1,14 @@
+soc_oss/rtl/common/io_interface_def_v0.1.sv
+soc_oss/rtl/amba/apb_sfr_v0.1.sv
+soc_oss/rtl/amba/amba_components_v0.2.sv
+deps/pio/pio_apb.sv
+deps/pio/rp_pio.sv
+candidate/pio/rtl/pio_decoder.v
+candidate/pio/rtl/pio_divider.v
+candidate/pio/rtl/pio_fifo.v
+candidate/pio/rtl/pio_isr.v
+candidate/pio/rtl/pio_machine.v
+candidate/pio/rtl/pio_osr.v
+candidate/pio/rtl/pio_pc.v
+candidate/pio/rtl/pio_scratch.v
+sim_support/cdc_blinded.v

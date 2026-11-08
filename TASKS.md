@@ -1,6 +1,6 @@
 # Tasks
 
-## Current progress: 2026-11-05
+## Last recorded implementation progress: 2026-11-05
 
 - REF-01: implemented and simulation-verified. The [UART walkthrough](docs/uart-tx-walkthrough.md)
   explains the design and the [area comparison](docs/area.md) records measured tradeoffs.
@@ -14,6 +14,40 @@
   work until the baseline is established. Existing deadlines are unchanged.
 - Ownership redistributed across the two remaining contributors, five inherited
   tasks each. Open rows remain open until their stated evidence exists.
+
+## Today: engine viability, 2026-11-07
+
+Budget: **2 hours per person, 4 combined person-hours**. Work in parallel and
+reserve the last 15 minutes for a joint review. This is the first four hours of
+the agreed 40-hour sprint, not extra work. The [detailed day-one guide](docs/engine-day-one.md)
+contains the steps, commands, expected traces, and intuitive design explanation.
+The [two-week baseline report](reports/Protocol%20engine%20two%20week%20baseline.md)
+records the source audit and later performance targets.
+
+Today's decision is whether the pinned Cramium PIO is viable for our tools and
+basic operations. Keep its existing four-machine implementation, enable only
+SM0, and preserve registered instruction fetch. These are experimental starting
+conditions; memory sizing, a one-machine ASIC implementation, and the final ISA
+are not frozen. Check a task only when its stated evidence is saved.
+
+| ID | Task | Due | Owner | Done |
+| --- | --- | --- | --- | --- |
+| DAY-01 | Agree the smoke-test interface, source pin, evidence locations and stop conditions; 10 miI nutes each. | 2026-11-07 | Nassar + Rohan | [ ] |
+| DAY-02 | Prepare a reproducible source manifest and record tool/device identity; 20 minutes. | 2026-11-07 | Nassar | [ ] |
+| DAY-03 | Build a bounded APB simulation driver and verify configuration/program-memory readback; 25 minutes. | 2026-11-07 | Rohan | [ ] |
+| DAY-04 | Reproduce elaboration, review warnings and try the intended synthesis frontend; save commands, exit codes and blockers; 30 minutes. | 2026-11-07 | Nassar | [ ] |
+| DAY-05 | Load and execute a two-instruction pin-toggle program on SM0; assert wrap and delay timing and save a trace; 30 minutes. | 2026-11-07 | Rohan | [ ] |
+| DAY-06 | Prove synthesis viability with one clock and a documented integration boundary; attempt only a bounded interface adaptation if needed; 45 minutes. | 2026-11-07 | Nassar | [ ] |
+| DAY-07 | Test drive-low/release, externally held-low input, WAIT, host control while stalled and reset; save expected/actual results; 40 minutes. | 2026-11-07 | Rohan | [ ] |
+| DAY-08 | Cross-review logs and traces; record PASS, FAIL or NOT RUN for each acceptance item and choose the next step; 15 minutes each. | 2026-11-07 | Nassar + Rohan | [ ] |
+
+At 60 elapsed minutes, require reproducible elaboration and a concrete synthesis
+frontend result. At 120 elapsed minutes, require a synthesis result and the
+functional smoke evidence, or record a failed adoption gate and its blocker.
+Do not use a lint-only pass to claim the functional or synthesis tasks complete.
+Full UART/I2C programs, host SPI transport, physical programming, watchdog
+implementation and optimization follow this gate; they are not today's required
+deliverables.
 
 ## Decisions
 
