@@ -1,0 +1,76 @@
+{
+  "status": "PASS",
+  "upstream_commit": "8a08e7e14c064331d7bffa5dfe61d1072ab606fe",
+  "functional_runs": {
+    "positive": "PASS",
+    "four_state": "PASS",
+    "normalized_four_state": "PASS"
+  },
+  "assertions_per_run": 4453,
+  "metrics": {
+    "status": "PASS",
+    "clock_hz": 50000000,
+    "checks": 4453,
+    "apb_transactions": 208,
+    "max_apb_access_clocks": 1,
+    "instruction_slots_checked": 32,
+    "baseline_periods": 16,
+    "baseline_high_clocks": 4,
+    "baseline_low_clocks": 4,
+    "reload_periods": 16,
+    "reload_high_clocks": 2,
+    "reload_low_clocks": 6,
+    "restart_periods": 16,
+    "open_drain_cases": 4,
+    "wait_hold_clocks_min": 20,
+    "wait_release_to_marker_clocks": 5,
+    "disable_releases_oe": false,
+    "forced_release_after_apb_accept_clocks": 6,
+    "reset_release_clocks": 1,
+    "gpio_sync_bypass": false,
+    "native_watchdog_present": false,
+    "simulation": "digital only; Verilator two-state, unknown checks are not four-state proof"
+  },
+  "negative_checker_cases_per_run": 4,
+  "external_cycles_compared": {
+    "four_state": 2092,
+    "normalized_four_state": 2092
+  },
+  "independent_import_hashes_verified": 17,
+  "independent_normalization_diff": {
+    "initializer_signals_only": 16,
+    "bits_changed": 40,
+    "reset_before_use_required": true
+  },
+  "limits": [
+    "No physical board test",
+    "No UART/I2C protocol implementation",
+    "No routed FPGA timing or ASIC area",
+    "No watchdog or two-clock safe-abort guarantee",
+    "No pre-reset or general formal equivalence",
+    "SET/WAIT smoke does not prove FIFO/OUT/IN instruction correctness"
+  ],
+  "external_reset_wrapper": {
+    "rtl": "PASS",
+    "four_state_normalized": "PASS",
+    "negative_checker_cases_per_run": 4,
+    "first_cycle_compared": 2,
+    "cycles_compared": 2091,
+    "contract": "explicit external reset assertion before use; first clock sample is pre-reset and excluded",
+    "normalized_input_json_sha256": "5dd8f3cd048938e77fa89653d1675e612c93399e90f76899ee6b661cc43d1328",
+    "normalized_top_verilog_sha256": "5d269d63e6ab828cc99cd81e373fbb38bfd1d6d4d2d193f0f9419603f16f1d02"
+  },
+  "gowin_mapped_replay": {
+    "status": "PASS",
+    "assertions": 4453,
+    "negative_checker_cases": 4,
+    "first_cycle_compared": 2,
+    "cycles_compared": 2091,
+    "netlist_verilog_sha256": "b2de0ebac6bd83566735038729841f0d10b527b77e0d1153824361f9a8b9dc98",
+    "simulation_libraries_sha256": {
+      "/home/prmtv/oss-cad-suite/share/yosys/simlib.v": "e79c08085225bdc6f52ce99f128328158009a33b8ea0c8c273011dfde370561d",
+      "/home/prmtv/oss-cad-suite/share/yosys/gowin/cells_sim.v": "0af82c7c45d64bbdfca798b951c3cd5ba4b6a6f85336f8aaa518725a5a5f7222"
+    },
+    "scope": "functional four-state simulation of mapped wrapper; no routed delays or physical board test"
+  }
+}

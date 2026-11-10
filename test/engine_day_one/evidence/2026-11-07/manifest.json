@@ -1,0 +1,293 @@
+{
+  "description": "Byte-preserved day-one evidence; gzip entries hash the uncompressed logs.",
+  "files": [
+    {
+      "original": "test/output/pio_day_one/builder/environment.txt",
+      "saved": "builder/environment.txt",
+      "sha256": "a9a8f76140195e4c30e077721ef23c13460dbf5021adcc4d62da4e3580946b60",
+      "bytes": 522
+    },
+    {
+      "original": "test/output/pio_day_one/builder/lint.environment.txt",
+      "saved": "builder/lint.environment.txt",
+      "sha256": "31ee8ba532711b2dcaef0bb2e203e20284e39ea422325f094074f3c2a9da7996",
+      "bytes": 48
+    },
+    {
+      "original": "test/output/pio_day_one/builder/lint.log",
+      "saved": "builder/lint.log",
+      "sha256": "00b2edd49f487d99e793ed9538c06e6cd67b85c546f323e7881694d9a11f6b43",
+      "bytes": 54610
+    },
+    {
+      "original": "test/output/pio_day_one/builder/lint.exit_code",
+      "saved": "builder/lint.exit_code",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "original": "test/output/pio_day_one/builder/generic_top.environment.txt",
+      "saved": "builder/generic_top.environment.txt",
+      "sha256": "5585cb8642a7b5ce8da77468874112b979cd92a5c6de50d83176dbb4aacec45f",
+      "bytes": 584
+    },
+    {
+      "original": "test/output/pio_day_one/builder/generic_top.ys",
+      "saved": "builder/generic_top.ys",
+      "sha256": "c7282045a3e6bc0c6c67b3946c4ecace7d4c70f51b5d3deb250864c29847ae6b",
+      "bytes": 669
+    },
+    {
+      "original": "test/output/pio_day_one/builder/generic_top.normalize.ys",
+      "saved": "builder/generic_top.normalize.ys",
+      "sha256": "f4100f0a0cfcbeb69f1b7e0696a9e526979bd81d32821c4e796a3ef5732eb5cf",
+      "bytes": 1721
+    },
+    {
+      "original": "test/output/pio_day_one/builder/synthesis.ys",
+      "saved": "builder/synthesis.ys",
+      "sha256": "5a0b95479c8e668e1441c0b7994af20402b6f9577e3979ebb62d4ddb674bff45",
+      "bytes": 836
+    },
+    {
+      "original": "test/output/pio_day_one/builder/synthesis.exit_code",
+      "saved": "builder/synthesis.exit_code",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "original": "test/output/pio_day_one/builder/synthesis.status",
+      "saved": "builder/synthesis.status",
+      "sha256": "c26de83abdc9496cd1301470918ec39ecca1cf389ef0ae1c6504da1800d1c431",
+      "bytes": 5
+    },
+    {
+      "original": "test/output/pio_day_one/builder/gowin_stats.json",
+      "saved": "builder/gowin_stats.json",
+      "sha256": "c53c429a1149730e095479542a9ab9a0027d5a71b35e2dd4d61b430cdfb3261b",
+      "bytes": 1839
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/environment.log",
+      "saved": "verifier/environment.log",
+      "sha256": "74a5854517e6133a14c3b7ac609425304bf3e528a8a5d83ef272c9c545f258e4",
+      "bytes": 1701
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/build.log",
+      "saved": "verifier/build.log",
+      "sha256": "a377376714ebe36b2b62b2bd86792f48ae3ec86e9a17fb71d598546edae14d92",
+      "bytes": 24647
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/suite.json",
+      "saved": "verifier/suite.json",
+      "sha256": "c092445a46850699626d8a7a40594f9bf8a69da04ce6b47f62f5eafda91a8060",
+      "bytes": 121
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/summary.json",
+      "saved": "verifier/summary.json",
+      "sha256": "739f575a11ba6fe30a858dc1ee32aa53848d96d1d4e4bd64d5e8de5d7058c97a",
+      "bytes": 2808
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/import_crossreview.json",
+      "saved": "verifier/import_crossreview.json",
+      "sha256": "e6b07dc0b633552ba012f0b4db161254c54de31333aab1ce96660ee49dd45865",
+      "bytes": 3103
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/synthesis_crossreview.json",
+      "saved": "verifier/synthesis_crossreview.json",
+      "sha256": "4b30b9ebf5332da05ce0212079a90f55eab48798d38355a64e08ba9be610740c",
+      "bytes": 1639
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/positive/run.log",
+      "saved": "verifier/positive/run.log",
+      "sha256": "6ba6b43d9eca698528092c81a001131455753074b17baf024110f20908e9875a",
+      "bytes": 1683
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/positive/events.log",
+      "saved": "verifier/positive/events.log",
+      "sha256": "5aaa5e64eea587f311d924b1a3d725d6a54145c99eec026284b33dfea6f7931d",
+      "bytes": 1409
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/positive/metrics.json",
+      "saved": "verifier/positive/metrics.json",
+      "sha256": "1821cb928183d955d5e2d83fdacb2fdb193900e3c87e5d5ee06fd41e76250081",
+      "bytes": 702
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/positive/cycles.csv",
+      "saved": "verifier/positive/cycles.csv",
+      "sha256": "5798cda73060cbceac8c7c3e7ecd8825c8d75aa93ff5212f1150c83466cf0fe4",
+      "bytes": 163762
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/negative_apb_error/run.log",
+      "saved": "verifier/negative_apb_error/run.log",
+      "sha256": "f457374843cfbd88a87f76c8305f73c92ed8df97a72068a5cb5e8577745ceab8",
+      "bytes": 248
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/negative_apb_timeout/run.log",
+      "saved": "verifier/negative_apb_timeout/run.log",
+      "sha256": "6062aa29f86582df8b6d0093a440795fe795a36413f1ec3a9e6261f12dd45d7b",
+      "bytes": 300
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/negative_bad_delay/run.log",
+      "saved": "verifier/negative_bad_delay/run.log",
+      "sha256": "76adc327dc07759bc031349239a4110226b81993b2ac838a4212a08500faa4b4",
+      "bytes": 411
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/negative_bad_readback/run.log",
+      "saved": "verifier/negative_bad_readback/run.log",
+      "sha256": "2b01a2bb7aff62a8e114369213d312ec4b0600e79a8e1dd3c955812d8a7e2063",
+      "bytes": 378
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/four_state/run.log",
+      "saved": "verifier/four_state/run.log",
+      "sha256": "619efad8b417caec3688d0c7ef44da3110423db7941f2581c9a17ec739207231",
+      "bytes": 1635
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/four_state/events.log",
+      "saved": "verifier/four_state/events.log",
+      "sha256": "5aaa5e64eea587f311d924b1a3d725d6a54145c99eec026284b33dfea6f7931d",
+      "bytes": 1409
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/four_state/metrics.json",
+      "saved": "verifier/four_state/metrics.json",
+      "sha256": "a09eeaf8c9edc66d8067f8c50422652253fcda9c26e634d9b35183ccc0cf10ab",
+      "bytes": 705
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/four_state/trace_comparison.json",
+      "saved": "verifier/four_state/trace_comparison.json",
+      "sha256": "bb325c1290d5237c3894390b7451a2b1cfaa0474adb741918f5ca56dd3e6e86f",
+      "bytes": 372
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/normalized_four_state/run.log",
+      "saved": "verifier/normalized_four_state/run.log",
+      "sha256": "b942af076b5f66b79411988afb88bd4126bf62532711026cd1fc7d45430f4b4d",
+      "bytes": 1646
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/normalized_four_state/events.log",
+      "saved": "verifier/normalized_four_state/events.log",
+      "sha256": "5aaa5e64eea587f311d924b1a3d725d6a54145c99eec026284b33dfea6f7931d",
+      "bytes": 1409
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/normalized_four_state/metrics.json",
+      "saved": "verifier/normalized_four_state/metrics.json",
+      "sha256": "a09eeaf8c9edc66d8067f8c50422652253fcda9c26e634d9b35183ccc0cf10ab",
+      "bytes": 705
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/normalized_four_state/trace_comparison.json",
+      "saved": "verifier/normalized_four_state/trace_comparison.json",
+      "sha256": "bb325c1290d5237c3894390b7451a2b1cfaa0474adb741918f5ca56dd3e6e86f",
+      "bytes": 372
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/wrapper_normalized_four_state/run.log",
+      "saved": "verifier/wrapper_normalized_four_state/run.log",
+      "sha256": "3b573f023fc9484b3a49df2fff6c044f2ce21d3bf23ac407d18b0c2e37fabb5d",
+      "bytes": 1654
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/wrapper_normalized_four_state/events.log",
+      "saved": "verifier/wrapper_normalized_four_state/events.log",
+      "sha256": "5aaa5e64eea587f311d924b1a3d725d6a54145c99eec026284b33dfea6f7931d",
+      "bytes": 1409
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/wrapper_normalized_four_state/metrics.json",
+      "saved": "verifier/wrapper_normalized_four_state/metrics.json",
+      "sha256": "a09eeaf8c9edc66d8067f8c50422652253fcda9c26e634d9b35183ccc0cf10ab",
+      "bytes": 705
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/wrapper_normalized_four_state/trace_comparison.json",
+      "saved": "verifier/wrapper_normalized_four_state/trace_comparison.json",
+      "sha256": "6bc7a800456df18baedf7af1b27aaf7f47ca1a313a36a606d449589936a3c86d",
+      "bytes": 401
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/gowin_mapped_four_state/run.log",
+      "saved": "verifier/gowin_mapped_four_state/run.log",
+      "sha256": "8308d645211ede056f6666fcd37ff2af60077429c3f6c5b4e555b637b4be6dd8",
+      "bytes": 1648
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/gowin_mapped_four_state/events.log",
+      "saved": "verifier/gowin_mapped_four_state/events.log",
+      "sha256": "5aaa5e64eea587f311d924b1a3d725d6a54145c99eec026284b33dfea6f7931d",
+      "bytes": 1409
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/gowin_mapped_four_state/metrics.json",
+      "saved": "verifier/gowin_mapped_four_state/metrics.json",
+      "sha256": "9fe7031b7b9520acb01384fa60e6d51656a7fa726e24dc186bfe94b1fff95330",
+      "bytes": 716
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/gowin_mapped_four_state/trace_comparison.json",
+      "saved": "verifier/gowin_mapped_four_state/trace_comparison.json",
+      "sha256": "6bc7a800456df18baedf7af1b27aaf7f47ca1a313a36a606d449589936a3c86d",
+      "bytes": 401
+    },
+    {
+      "original": "test/output/pio_day_one/verifier/gowin_mapped_four_state/cycles.csv",
+      "saved": "verifier/gowin_mapped_four_state/cycles.csv",
+      "sha256": "75df0c5fade07da8382cdafa2104a0d4c30af34d7698bde38619cd33e9c31a1d",
+      "bytes": 132313
+    },
+    {
+      "original": "test/output/pio_day_one/builder/synthesis.log",
+      "saved": "builder/synthesis.log.gz",
+      "uncompressed_sha256": "0305e4c022aa07766f524c1b4dddf1c5667cc3546254d3452764c1e824a3af6e",
+      "bytes_uncompressed": 15211933
+    },
+    {
+      "original": "test/output/pio_day_one/builder/synthesis.unmodified.failed.log",
+      "saved": "builder/synthesis.unmodified.failed.log.gz",
+      "uncompressed_sha256": "a33bb9bb927fd09a7c301e11b4e74d88ce19af1e502c51bd2c12044e96b61ad5",
+      "bytes_uncompressed": 15987859
+    },
+    {
+      "original": "test/output/pio_day_one/builder/synthesis_unmodified.ys",
+      "saved": "builder/synthesis_unmodified.ys",
+      "sha256": "53d1d3812b85658a1e17124d01cd6703b5701cbfc2be20fed97fd37ee337a687",
+      "bytes": 493
+    },
+    {
+      "original": "test/output/pio_day_one/builder/synthesis_unmodified.exit_code",
+      "saved": "builder/synthesis_unmodified.exit_code",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "bytes": 2
+    },
+    {
+      "original": "test/output/pio_day_one/builder/synthesis_unmodified.status",
+      "saved": "builder/synthesis_unmodified.status",
+      "sha256": "4f8e9e45f8a9e1843b81eaf3bdf52a6b778d415d23bf985774a9d34a43f69bd5",
+      "bytes": 5
+    },
+    {
+      "original": "test/output/pio_day_one/builder/synthesis_unmodified.log",
+      "saved": "builder/synthesis_unmodified.log.gz",
+      "uncompressed_sha256": "c900d6cdbc92fa1b3ecf8b9f7f98f1ad01ae1c9d4b144f24ae1d5f595e915981",
+      "bytes_uncompressed": 15116025
+    }
+  ]
+}

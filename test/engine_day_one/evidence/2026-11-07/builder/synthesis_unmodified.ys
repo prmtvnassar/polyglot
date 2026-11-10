@@ -1,0 +1,7 @@
+read_rtlil /mnt/d/protocol-emulator-asic/test/output/pio_day_one/builder/generic_top.il
+synth_gowin -family gw5a -nowidelut -top pio_day_one_top -json /mnt/d/protocol-emulator-asic/test/output/pio_day_one/builder/synth_unmodified.json
+check -assert
+scc -expect 0
+select -assert-none t:$*
+tee -o /mnt/d/protocol-emulator-asic/test/output/pio_day_one/builder/unmodified_stats.json stat -json
+write_verilog -noattr /mnt/d/protocol-emulator-asic/test/output/pio_day_one/builder/synth_unmodified.v

@@ -1,0 +1,21 @@
+PASS cycle=232: APB identity/config and all 32 instruction words read back correctly
+PASS cycle=484: SET [3] baseline: 16 full periods, high=4 clocks low=4 clocks
+PASS cycle=529: disable stops PC/pins but retains output-enable; it is not safe abort
+PASS cycle=781: reloaded asymmetric delay: 16 full periods, high=2 clocks low=6 clocks
+PASS cycle=826: disable stops PC/pins but retains output-enable; it is not safe abort
+PASS cycle=884: open-drain engine_low=0 peer_low=0 resolved=1
+PASS cycle=902: open-drain engine_low=1 peer_low=0 resolved=0
+PASS cycle=920: open-drain engine_low=0 peer_low=1 resolved=0
+PASS cycle=938: open-drain engine_low=1 peer_low=1 resolved=0
+PASS cycle=956: open-drain engine_low=0 peer_low=0 resolved=1
+PASS cycle=1138: WAIT held at least 20 clocks; marker set 5 clocks after external release
+PASS cycle=1382: APB control works in WAIT; forced PINDIRS releases 6 clocks after accepted write; disable alone retains OE
+PASS cycle=1577: reset during WAIT disables machines and releases every output at first clock
+PASS cycle=1777: reset while driving low releases our driver; independent peer still controls wire
+PASS cycle=2028: repeatable restart after reset: 16 full periods, high=4 clocks low=4 clocks
+PASS cycle=2073: disable stops PC/pins but retains output-enable; it is not safe abort
+PASS cycle=2092: ALL DAY-ONE FUNCTIONAL CHECKS PASSED: 4453 assertions, 208 APB transfers
+- /mnt/d/protocol-emulator-asic/test/engine_day_one/pio_smoke_tb.sv:435: Verilog $finish
+- S i m u l a t i o n   R e p o r t: Verilator 5.032 2025-01-01
+- Verilator: $finish at 42us; walltime 0.167 s; speed 813.414 us/s
+- Verilator: cpu 0.051 s on 1 threads; alloced 107 MB

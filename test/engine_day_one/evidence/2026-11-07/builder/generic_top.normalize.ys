@@ -1,0 +1,17 @@
+# FPGA-only initial value normalization; imported RTL unchanged.
+setattr -set init 32'b00000000000000010000000000000000 w:core.rp_pio.sfr_sm0_clkdiv.apb_sfr.sfrdatarr
+setattr -set init 32'b00000000000000011111000000000000 w:core.rp_pio.sfr_sm0_execctrl.apb_sfr.sfrdatarr
+setattr -set init 32'b00010100000000000000000000000000 w:core.rp_pio.sfr_sm0_pinctrl.apb_sfr.sfrdatarr
+setattr -set init 32'b00000000000011000000000000000000 w:core.rp_pio.sfr_sm0_shiftctrl.apb_sfr.sfrdatarr
+setattr -set init 32'b00000000000000010000000000000000 w:core.rp_pio.sfr_sm1_clkdiv.apb_sfr.sfrdatarr
+setattr -set init 32'b00000000000000011111000000000000 w:core.rp_pio.sfr_sm1_execctrl.apb_sfr.sfrdatarr
+setattr -set init 32'b00010100000000000000000000000000 w:core.rp_pio.sfr_sm1_pinctrl.apb_sfr.sfrdatarr
+setattr -set init 32'b00000000000011000000000000000000 w:core.rp_pio.sfr_sm1_shiftctrl.apb_sfr.sfrdatarr
+setattr -set init 32'b00000000000000010000000000000000 w:core.rp_pio.sfr_sm2_clkdiv.apb_sfr.sfrdatarr
+setattr -set init 32'b00000000000000011111000000000000 w:core.rp_pio.sfr_sm2_execctrl.apb_sfr.sfrdatarr
+setattr -set init 32'b00010100000000000000000000000000 w:core.rp_pio.sfr_sm2_pinctrl.apb_sfr.sfrdatarr
+setattr -set init 32'b00000000000011000000000000000000 w:core.rp_pio.sfr_sm2_shiftctrl.apb_sfr.sfrdatarr
+setattr -set init 32'b00000000000000010000000000000000 w:core.rp_pio.sfr_sm3_clkdiv.apb_sfr.sfrdatarr
+setattr -set init 32'b00000000000000011111000000000000 w:core.rp_pio.sfr_sm3_execctrl.apb_sfr.sfrdatarr
+setattr -set init 32'b00010100000000000000000000000000 w:core.rp_pio.sfr_sm3_pinctrl.apb_sfr.sfrdatarr
+setattr -set init 32'b00000000000011000000000000000000 w:core.rp_pio.sfr_sm3_shiftctrl.apb_sfr.sfrdatarr

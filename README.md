@@ -9,6 +9,7 @@ Entry for the [Jane Street protocol emulator ASIC competition](https://blog.jane
 | Path | What |
 | --- | --- |
 | `docs/SETUP.md` | **New teammate? Start here.** Step-by-step environment setup and the CI rules |
+| `docs/from-scratch-guide.md` | Spec-to-silicon process, how to design our own engine, reading plan. Tutorials: `docs/tutorial-yaml.md`, `docs/tutorial-make.md` |
 | `TASKS.md` | The working task list. Pick a task, put your name in the Owner column, tick it when done |
 | `Roadmap.md` | Strategy: constraints, novelty angles, organiser FAQ, schedule |
 | `src/` | RTL (top module `tt_um_prmtvnassar_protocol_emulator` in `project.v`) |
@@ -19,6 +20,11 @@ Entry for the [Jane Street protocol emulator ASIC competition](https://blog.jane
 | `docs/` | `info.md`, `isa.md`, `architecture.md`, `verification.md`, `area.md`, `design-rationale.md` |
 
 Most files are empty placeholders for now. `TASKS.md` says who fills what.
+
+The experimental programmable-engine baseline is separate from the chip's
+current top-level design. Its [day-one results](docs/engine-day-one-results.md)
+and [test instructions](test/engine_day_one/README.md) explain what was verified
+and how to reproduce it. It has not yet been tested on the physical board.
 
 The first implemented reference is the UART transmitter. Read the
 [design walkthrough](docs/uart-tx-walkthrough.md) for the gate-level reasoning,

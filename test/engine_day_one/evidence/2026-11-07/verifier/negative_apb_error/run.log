@@ -1,0 +1,4 @@
+FAIL cycle=19 phase=0: APB_PSLVERR asserted
+[372000] %Fatal: pio_smoke_tb.sv:59: Assertion failed in pio_smoke_tb.require: APB_PSLVERR asserted
+%Error: /mnt/d/protocol-emulator-asic/test/engine_day_one/pio_smoke_tb.sv:59: Verilog $stop
+Aborting...

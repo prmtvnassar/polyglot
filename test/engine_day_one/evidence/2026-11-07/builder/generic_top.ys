@@ -1,0 +1,10 @@
+read_slang --single-unit --top pio_day_one_top -Wno-error=implicit-port-type-mismatch -DFPGA -Isoc_oss/rtl/common -Isoc_oss/rtl/amba -f sources.f /mnt/d/protocol-emulator-asic/src/engine_day_one/pio_day_one_top.sv
+hierarchy -check -top pio_day_one_top
+proc
+opt
+check -assert
+scc -expect 0
+tee -o /mnt/d/protocol-emulator-asic/test/output/pio_day_one/builder/generic_top.stats.json stat -json
+write_json /mnt/d/protocol-emulator-asic/test/output/pio_day_one/builder/generic_top.json
+write_rtlil /mnt/d/protocol-emulator-asic/test/output/pio_day_one/builder/generic_top.il
+write_verilog -noattr /mnt/d/protocol-emulator-asic/test/output/pio_day_one/builder/generic_top.v

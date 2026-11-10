@@ -1,0 +1,12 @@
+# Keep day-one Linux scripts and hashed source artifacts reproducible on Windows.
+tools/lint_engine_day_one.sh text eol=lf
+tools/synth_engine_day_one.sh text eol=lf
+tools/test_engine_day_one.sh text eol=lf
+tools/test_engine_day_one_four_state.sh text eol=lf
+tools/import_cramium_pio.py text eol=lf
+tools/normalize_engine_fpga_init.py text eol=lf
+src/engine_day_one/*.sv text eol=lf
+test/engine_day_one/*.sv text eol=lf
+test/engine_day_one/*.py text eol=lf
+test/engine_day_one/evidence/** text eol=lf
+test/engine_day_one/evidence/**/*.gz -text

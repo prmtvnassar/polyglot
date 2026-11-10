@@ -1,0 +1,11 @@
+read_rtlil /mnt/d/protocol-emulator-asic/test/output/pio_day_one/builder/generic_top.il
+script /mnt/d/protocol-emulator-asic/test/output/pio_day_one/builder/generic_top.normalize.ys
+write_json /mnt/d/protocol-emulator-asic/test/output/pio_day_one/builder/normalized_top.json
+synth_gowin -family gw5a -nowidelut -top pio_day_one_top -run begin:map_ffs
+write_rtlil /mnt/d/protocol-emulator-asic/test/output/pio_day_one/builder/pre_dfflegalize.il
+synth_gowin -family gw5a -nowidelut -top pio_day_one_top -run map_ffs: -json /mnt/d/protocol-emulator-asic/test/output/pio_day_one/builder/synth.json
+check -assert
+scc -expect 0
+select -assert-none t:$*
+tee -o /mnt/d/protocol-emulator-asic/test/output/pio_day_one/builder/gowin_stats.json stat -json
+write_verilog -noattr /mnt/d/protocol-emulator-asic/test/output/pio_day_one/builder/synth.v

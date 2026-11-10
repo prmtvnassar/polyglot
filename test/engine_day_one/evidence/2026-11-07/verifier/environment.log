@@ -1,0 +1,20 @@
+source_root=/mnt/d/protocol-emulator-asic/third_party/cramium_pio
+build_root=/tmp/protocol-emulator-pio-day-one-verilator
+evidence_root=/mnt/d/protocol-emulator-asic/test/output/pio_day_one/verifier
+Verilator 5.032 2025-01-01 rev (Debian 5.032-1)
+g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0
+verilator --binary --timing --trace --assert --Wno-fatal -Wno-TIMESCALEMOD -Wno-WIDTH -DFPGA -DPIO_INTERNAL_TRACE --top-module pio_smoke_tb
+source=/mnt/d/protocol-emulator-asic/third_party/cramium_pio/soc_oss/rtl/common/io_interface_def_v0.1.sv
+source=/mnt/d/protocol-emulator-asic/third_party/cramium_pio/soc_oss/rtl/amba/apb_sfr_v0.1.sv
+source=/mnt/d/protocol-emulator-asic/third_party/cramium_pio/soc_oss/rtl/amba/amba_components_v0.2.sv
+source=/mnt/d/protocol-emulator-asic/third_party/cramium_pio/deps/pio/pio_apb.sv
+source=/mnt/d/protocol-emulator-asic/third_party/cramium_pio/deps/pio/rp_pio.sv
+source=/mnt/d/protocol-emulator-asic/third_party/cramium_pio/candidate/pio/rtl/pio_decoder.v
+source=/mnt/d/protocol-emulator-asic/third_party/cramium_pio/candidate/pio/rtl/pio_divider.v
+source=/mnt/d/protocol-emulator-asic/third_party/cramium_pio/candidate/pio/rtl/pio_fifo.v
+source=/mnt/d/protocol-emulator-asic/third_party/cramium_pio/candidate/pio/rtl/pio_isr.v
+source=/mnt/d/protocol-emulator-asic/third_party/cramium_pio/candidate/pio/rtl/pio_machine.v
+source=/mnt/d/protocol-emulator-asic/third_party/cramium_pio/candidate/pio/rtl/pio_osr.v
+source=/mnt/d/protocol-emulator-asic/third_party/cramium_pio/candidate/pio/rtl/pio_pc.v
+source=/mnt/d/protocol-emulator-asic/third_party/cramium_pio/candidate/pio/rtl/pio_scratch.v
+source=/mnt/d/protocol-emulator-asic/third_party/cramium_pio/sim_support/cdc_blinded.v

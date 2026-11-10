@@ -1,0 +1,67 @@
+{
+   "creator": "Yosys 0.69+136 (git sha1 0fa1478ce-dirty, Release, Clang /usr/bin/clang++ 21.1.8)",
+   "invocation": "stat -json ",
+   "modules": {
+      "\\pio_day_one_top": {
+         "num_wires":         24341,
+         "num_wire_bits":     70418,
+         "num_pub_wires":     24341,
+         "num_pub_wire_bits": 70418,
+         "num_ports":         16,
+         "num_port_bits":     185,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         43486,
+         "num_submodules":       0,
+         "num_cells_by_type": {
+            "ALU": 1982,
+            "DFF": 242,
+            "DFFCE": 1450,
+            "DFFPE": 40,
+            "DFFRE": 1562,
+            "DFFSE": 9,
+            "GND": 1,
+            "IBUF": 85,
+            "LUT1": 60,
+            "LUT2": 7103,
+            "LUT3": 12838,
+            "LUT4": 17949,
+            "OBUF": 100,
+            "RAM16SDP4": 64,
+            "VCC": 1
+         }
+      }
+   },
+      "design": {
+         "num_wires":         24341,
+         "num_wire_bits":     70418,
+         "num_pub_wires":     24341,
+         "num_pub_wire_bits": 70418,
+         "num_ports":         16,
+         "num_port_bits":     185,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         43486,
+         "num_submodules":       0,
+         "num_cells_by_type": {
+            "ALU": 1982,
+            "DFF": 242,
+            "DFFCE": 1450,
+            "DFFPE": 40,
+            "DFFRE": 1562,
+            "DFFSE": 9,
+            "GND": 1,
+            "IBUF": 85,
+            "LUT1": 60,
+            "LUT2": 7103,
+            "LUT3": 12838,
+            "LUT4": 17949,
+            "OBUF": 100,
+            "RAM16SDP4": 64,
+            "VCC": 1
+         }
+      }
+}
+

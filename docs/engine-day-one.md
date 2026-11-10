@@ -9,9 +9,12 @@ four person-hours**. With parallel work this is a two-hour session, including
 controlled, simulated and synthesized with our tools. UART and I2C depend on
 these primitives; implementing their complete protocols is the next stage.
 
-Current evidence is successful standalone Verilator elaboration only, with
-warnings. No engine functional simulation, Tang synthesis or engine board test
-has been established. New tasks start unchecked in [TASKS.md](../TASKS.md).
+The day-one agents have now run the source, simulation and FPGA synthesis
+checks. See the [results](engine-day-one-results.md) and the current checkboxes
+in [TASKS.md](../TASKS.md). The original interface-only synthesis gate failed;
+an experimental internal startup adjustment mapped successfully but is not an
+interface-only change. No physical engine board test or complete UART/I2C program
+has been established.
 
 ## Understand the choice before starting
 

@@ -14,6 +14,12 @@ lists every source, upstream revision and SHA256. [sources.f](sources.f) is
 ordered relative to this directory. Includes require `soc_oss/rtl/common` and
 `soc_oss/rtl/amba`; define `FPGA` and select top `pio_ahb`.
 
+The checked-in extraction is enough to run the smoke tests and verify its
+recorded hashes with `python tools/import_cramium_pio.py --check`. A fresh clone
+may not contain the adjacent research checkout. The independent comparison
+against upstream Git objects and a new import require that checkout at the
+pinned revision.
+
 All file-level notices are retained. The extraction includes BSD-2-Clause
 SPDX notices, candidate files with CERN-OHL-W notices, generic support files
 without individual SPDX notices, and the upstream [CERN-OHL-W license](LICENSE).
@@ -21,7 +27,8 @@ Do not label the entire extraction as BSD-only. There are no local changes to
 the imported upstream files.
 
 Gowin synthesis requires a narrow FPGA-only power-up adaptation after
-elaboration; imported source files remain unchanged. See the
+elaboration; imported source files remain unchanged. This changes internal
+startup values and exceeds the day-one interface-only adaptation limit. See the
 [adaptation receipt](fpga_adaptation.json) and
 [synthesis integration notes](../../fpga/tang_mega_138k/engine_day_one/README.md).
 External reset before engine use is mandatory; original pre-reset startup-zero

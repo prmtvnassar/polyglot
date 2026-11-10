@@ -7,6 +7,12 @@ bash tools/lint_engine_day_one.sh
 bash tools/synth_engine_day_one.sh
 ```
 
+The default attempts the original, unmodified synthesis gate and is expected
+to report the startup/reset conflict described below. The separate experimental
+mapping that changes internal startup values requires the explicit command
+`bash tools/synth_engine_day_one.sh --fpga-normalized`. That experiment exceeds
+the day-one interface-only adaptation limit and is not a passing gate result.
+
 The unmodified core elaborates but Gowin mapping rejects an upstream initial
 value/reset mismatch: two-state `bit sfrdatarr` implicitly starts at zero while
 16 configuration registers asynchronously reset to nonzero defaults. The

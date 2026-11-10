@@ -236,5 +236,35 @@
                                  },
     "transform_script":  "tools/normalize_engine_fpga_init.py",
     "transform_script_sha256":  "3ae7cae2d6114f5982de27fbd1b94b7e7d4205ee94fd834010acbadef5b7ca13",
-    "verifier":  "PASS: original and normalized generic cores each passed 4453 checks and 208 APB transfers in Icarus four-state simulation, four negative checker tests each; all 2092 external trace samples matched original RTL from first settled reset edge through reset/restart. This is post-reset smoke coverage, not full protocol validation or timing/board evidence."
+    "verifier":  "PASS: original and normalized generic cores each passed 4453 checks and 208 APB transfers in Icarus four-state simulation, four negative checker tests each; all 2092 external trace samples matched original RTL from first settled reset edge through reset/restart. This is post-reset smoke coverage, not full protocol validation or timing/board evidence.",
+    "normalized_gowin_synthesis":  {
+                                       "status":  "PASS",
+                                       "exit_code":  0,
+                                       "mapping_family":  "gw5a",
+                                       "flow":  "synth_gowin -family gw5a -nowidelut: begin:map_ffs then map_ffs:",
+                                       "check_problems":  0,
+                                       "combinational_sccs":  0,
+                                       "generic_cell_assertion":  "PASS: select -assert-none t:$*",
+                                       "total_cells":  43486,
+                                       "cells_by_type":  {
+                                                             "ALU":  1982,
+                                                             "DFF":  242,
+                                                             "DFFCE":  1450,
+                                                             "DFFPE":  40,
+                                                             "DFFRE":  1562,
+                                                             "DFFSE":  9,
+                                                             "GND":  1,
+                                                             "IBUF":  85,
+                                                             "LUT1":  60,
+                                                             "LUT2":  7103,
+                                                             "LUT3":  12838,
+                                                             "LUT4":  17949,
+                                                             "OBUF":  100,
+                                                             "RAM16SDP4":  64,
+                                                             "VCC":  1
+                                                         },
+                                       "script":  "tools/synth_engine_day_one.sh",
+                                       "script_sha256":  "2468e28c5bd02a5c608479af90b38fa624962d732c365f3ab1c33519c4512322",
+                                       "limitations":  "Unoptimized four state machines, 185 abstract I/O bits; synthesis only. No physical pin map, package placement, timing closure, bitstream, physical board test or ASIC fit established."
+                                   }
 }

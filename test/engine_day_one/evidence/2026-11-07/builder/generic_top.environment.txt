@@ -1,0 +1,9 @@
+UTC 2026-11-08T00:55:12Z
+Yosys 0.69+136 (git sha1 0fa1478ce-dirty, Release, Clang /usr/bin/clang++ 21.1.8)
+Verilator 5.053 devel rev v5.052-183-g39e2d8e85 (mod)
+Slang plugin: /home/prmtv/oss-cad-suite/share/yosys/plugins/slang.so
+Synthesis mapping family: gw5a; no package placement is performed
+Prospective route device: GW5AST-LV138PG484AC1/I0, family GW5AST-138C
+Physical board revision: UNKNOWN; no hardware programmed
+Top: pio_day_one_top; APB/execution clock target: 50 MHz / 20 ns (not timing closure)
+Upstream: 8a08e7e14c064331d7bffa5dfe61d1072ab606fe; imported RTL unchanged

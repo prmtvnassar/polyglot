@@ -1,0 +1,562 @@
+%Warning-TIMESCALEMOD: soc_oss/rtl/common/io_interface_def_v0.1.sv:30:12: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)
+   30 |     module ioifdrv_nulls #(parameter IOC = 1)(ioif.drive ioifdrv [0:IOC-1]);
+      |            ^~~~~~~~~~~~~
+                       soc_oss/rtl/common/amba_interface_def_v0.2.sv:415:8: ... Location of module with timescale
+  415 | module monitor_axi(
+      |        ^~~~~~~~~~~
+                       ... For warning description see https://verilator.org/warn/TIMESCALEMOD?v=5.032
+                       ... Use "/* verilator lint_off TIMESCALEMOD */" and lint_on around source to disable this message.
+%Warning-TIMESCALEMOD: soc_oss/rtl/common/io_interface_def_v0.1.sv:42:12: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)
+   42 |     module ioifld_nulls #(parameter IOC = 1)(ioif.load ioifld [0:IOC-1]);
+      |            ^~~~~~~~~~~~
+                       soc_oss/rtl/common/amba_interface_def_v0.2.sv:415:8: ... Location of module with timescale
+  415 | module monitor_axi(
+      |        ^~~~~~~~~~~
+%Warning-TIMESCALEMOD: soc_oss/rtl/common/io_interface_def_v0.1.sv:52:12: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)
+   52 |     module ioifdrv_null (ioif.drive ioifdrv);
+      |            ^~~~~~~~~~~~
+                       soc_oss/rtl/common/amba_interface_def_v0.2.sv:415:8: ... Location of module with timescale
+  415 | module monitor_axi(
+      |        ^~~~~~~~~~~
+%Warning-TIMESCALEMOD: soc_oss/rtl/common/io_interface_def_v0.1.sv:58:12: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)
+   58 |     module ioifld_null (ioif.load ioifld);
+      |            ^~~~~~~~~~~
+                       soc_oss/rtl/common/amba_interface_def_v0.2.sv:415:8: ... Location of module with timescale
+  415 | module monitor_axi(
+      |        ^~~~~~~~~~~
+%Warning-TIMESCALEMOD: soc_oss/rtl/common/io_interface_def_v0.1.sv:66:12: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)
+   66 |     module wire2ioif #(
+      |            ^~~~~~~~~
+                       soc_oss/rtl/common/amba_interface_def_v0.2.sv:415:8: ... Location of module with timescale
+  415 | module monitor_axi(
+      |        ^~~~~~~~~~~
+%Warning-TIMESCALEMOD: soc_oss/rtl/common/io_interface_def_v0.1.sv:89:12: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)
+   89 |     module ioif2wire #(
+      |            ^~~~~~~~~
+                       soc_oss/rtl/common/amba_interface_def_v0.2.sv:415:8: ... Location of module with timescale
+  415 | module monitor_axi(
+      |        ^~~~~~~~~~~
+%Warning-TIMESCALEMOD: soc_oss/rtl/common/io_interface_def_v0.1.sv:111:12: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)
+  111 |     module iothru (
+      |            ^~~~~~
+                       soc_oss/rtl/common/amba_interface_def_v0.2.sv:415:8: ... Location of module with timescale
+  415 | module monitor_axi(
+      |        ^~~~~~~~~~~
+%Warning-TIMESCALEMOD: soc_oss/rtl/common/io_interface_def_v0.1.sv:121:12: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)
+  121 |     module iothrus #(
+      |            ^~~~~~~
+                       soc_oss/rtl/common/amba_interface_def_v0.2.sv:415:8: ... Location of module with timescale
+  415 | module monitor_axi(
+      |        ^~~~~~~~~~~
+%Warning-TIMESCALEMOD: soc_oss/rtl/common/io_interface_def_v0.1.sv:137:12: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)
+  137 |     module dummytb_ioif();
+      |            ^~~~~~~~~~~~
+                       soc_oss/rtl/common/amba_interface_def_v0.2.sv:415:8: ... Location of module with timescale
+  415 | module monitor_axi(
+      |        ^~~~~~~~~~~
+%Warning-TIMESCALEMOD: soc_oss/rtl/common/io_interface_def_v0.1.sv:152:9: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)
+  152 | package pad_pkg;
+      |         ^~~~~~~
+                       soc_oss/rtl/common/amba_interface_def_v0.2.sv:415:8: ... Location of module with timescale
+  415 | module monitor_axi(
+      |        ^~~~~~~~~~~
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:293:26: Operator VAR 'IV' expects 12 bits on the Initial value, but Initial value's CONST '32'h0' generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_ctrl.apb_sfr'
+  293 |       parameter [DW-1:0] IV='0,
+      |                          ^~
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:293:26: Operator VAR 'IV' expects 8 bits on the Initial value, but Initial value's CONST '32'h0' generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_irq.apb_sfr'
+  293 |       parameter [DW-1:0] IV='0,
+      |                          ^~
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:293:26: Operator VAR 'IV' expects 16 bits on the Initial value, but Initial value's CONST '32'h0' generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_fifo_margin.apb_sfr'
+  293 |       parameter [DW-1:0] IV='0,
+      |                          ^~
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:324:47: Operator COND expects 32 bits on the Conditional False, but Conditional False's SEL generates 12 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_irq1_intf.apb_sfr'
+  324 |         sfrdatarr[i] <= ( sfrsel[i] & apbwr ) ? apbslave.pwdata : sfrdatarr[i];
+      |                                               ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:324:22: Operator ASSIGNDLY expects 12 bits on the Assign RHS, but Assign RHS's COND generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_irq1_intf.apb_sfr'
+  324 |         sfrdatarr[i] <= ( sfrsel[i] & apbwr ) ? apbslave.pwdata : sfrdatarr[i];
+      |                      ^~
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:325:68: Operator AND expects 32 bits on the RHS, but RHS's SEL generates 12 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_irq1_intf.apb_sfr'
+  325 |         sfrdatasr[i] <= ( sfrsel[i] & apbwr ) ? ( ~apbslave.pwdata & sfrdatasr[i] ) : ( sfrdatasr[i] | sfrfr[i] );
+      |                                                                    ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:325:102: Operator OR expects 32 bits on the LHS, but LHS's SEL generates 12 bits.
+                                                              : ... note: In instance 'pio_ahb.rp_pio.sfr_irq1_intf.apb_sfr'
+  325 |         sfrdatasr[i] <= ( sfrsel[i] & apbwr ) ? ( ~apbslave.pwdata & sfrdatasr[i] ) : ( sfrdatasr[i] | sfrfr[i] );
+      |                                                                                                      ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:325:102: Operator OR expects 32 bits on the RHS, but RHS's SEL generates 12 bits.
+                                                              : ... note: In instance 'pio_ahb.rp_pio.sfr_irq1_intf.apb_sfr'
+  325 |         sfrdatasr[i] <= ( sfrsel[i] & apbwr ) ? ( ~apbslave.pwdata & sfrdatasr[i] ) : ( sfrdatasr[i] | sfrfr[i] );
+      |                                                                                                      ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:325:22: Operator ASSIGNDLY expects 12 bits on the Assign RHS, but Assign RHS's COND generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_irq1_intf.apb_sfr'
+  325 |         sfrdatasr[i] <= ( sfrsel[i] & apbwr ) ? ( ~apbslave.pwdata & sfrdatasr[i] ) : ( sfrdatasr[i] | sfrfr[i] );
+      |                      ^~
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:326:37: Operator AND expects 32 bits on the RHS, but RHS's SEL generates 12 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_irq1_intf.apb_sfr'
+  326 |         assign sfrdata[i] = ~FRMASK & sfrdatarr[i] | FRMASK & sfrdatasr[i];
+      |                                     ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:326:61: Operator AND expects 32 bits on the RHS, but RHS's SEL generates 12 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_irq1_intf.apb_sfr'
+  326 |         assign sfrdata[i] = ~FRMASK & sfrdatarr[i] | FRMASK & sfrdatasr[i];
+      |                                                             ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:326:27: Operator ASSIGNW expects 12 bits on the Assign RHS, but Assign RHS's OR generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_irq1_intf.apb_sfr'
+  326 |         assign sfrdata[i] = ~FRMASK & sfrdatarr[i] | FRMASK & sfrdatasr[i];
+      |                           ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:328:43: Operator AND expects 32 bits on the LHS, but LHS's SEL generates 12 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_irq1_intf.apb_sfr'
+  328 |         assign sfrprdata0[i] = sfrdata[i] & ~SRMASK |  sfrsr[i] & SRMASK;
+      |                                           ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:328:65: Operator AND expects 32 bits on the LHS, but LHS's SEL generates 12 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_irq1_intf.apb_sfr'
+  328 |         assign sfrprdata0[i] = sfrdata[i] & ~SRMASK |  sfrsr[i] & SRMASK;
+      |                                                                 ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:328:30: Operator ASSIGNW expects 12 bits on the Assign RHS, but Assign RHS's OR generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_irq1_intf.apb_sfr'
+  328 |         assign sfrprdata0[i] = sfrdata[i] & ~SRMASK |  sfrsr[i] & SRMASK;
+      |                              ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:329:66: Operator AND expects 32 bits on the LHS, but LHS's SEL generates 12 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_irq1_intf.apb_sfr'
+  329 |         assign sfrprdatas[i] = apbrd & sfrsel[i] ? sfrprdata0[i] & RMASK : 0; 
+      |                                                                  ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:329:30: Operator ASSIGNW expects 12 bits on the Assign RHS, but Assign RHS's COND generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_irq1_intf.apb_sfr'
+  329 |         assign sfrprdatas[i] = apbrd & sfrsel[i] ? sfrprdata0[i] & RMASK : 0; 
+      |                              ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:324:47: Operator COND expects 32 bits on the Conditional False, but Conditional False's SEL generates 16 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_instr.apb_sfr'
+  324 |         sfrdatarr[i] <= ( sfrsel[i] & apbwr ) ? apbslave.pwdata : sfrdatarr[i];
+      |                                               ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:324:22: Operator ASSIGNDLY expects 16 bits on the Assign RHS, but Assign RHS's COND generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_instr.apb_sfr'
+  324 |         sfrdatarr[i] <= ( sfrsel[i] & apbwr ) ? apbslave.pwdata : sfrdatarr[i];
+      |                      ^~
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:325:68: Operator AND expects 32 bits on the RHS, but RHS's SEL generates 16 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_instr.apb_sfr'
+  325 |         sfrdatasr[i] <= ( sfrsel[i] & apbwr ) ? ( ~apbslave.pwdata & sfrdatasr[i] ) : ( sfrdatasr[i] | sfrfr[i] );
+      |                                                                    ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:325:102: Operator OR expects 32 bits on the LHS, but LHS's SEL generates 16 bits.
+                                                              : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_instr.apb_sfr'
+  325 |         sfrdatasr[i] <= ( sfrsel[i] & apbwr ) ? ( ~apbslave.pwdata & sfrdatasr[i] ) : ( sfrdatasr[i] | sfrfr[i] );
+      |                                                                                                      ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:325:102: Operator OR expects 32 bits on the RHS, but RHS's SEL generates 16 bits.
+                                                              : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_instr.apb_sfr'
+  325 |         sfrdatasr[i] <= ( sfrsel[i] & apbwr ) ? ( ~apbslave.pwdata & sfrdatasr[i] ) : ( sfrdatasr[i] | sfrfr[i] );
+      |                                                                                                      ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:325:22: Operator ASSIGNDLY expects 16 bits on the Assign RHS, but Assign RHS's COND generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_instr.apb_sfr'
+  325 |         sfrdatasr[i] <= ( sfrsel[i] & apbwr ) ? ( ~apbslave.pwdata & sfrdatasr[i] ) : ( sfrdatasr[i] | sfrfr[i] );
+      |                      ^~
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:326:37: Operator AND expects 32 bits on the RHS, but RHS's SEL generates 16 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_instr.apb_sfr'
+  326 |         assign sfrdata[i] = ~FRMASK & sfrdatarr[i] | FRMASK & sfrdatasr[i];
+      |                                     ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:326:61: Operator AND expects 32 bits on the RHS, but RHS's SEL generates 16 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_instr.apb_sfr'
+  326 |         assign sfrdata[i] = ~FRMASK & sfrdatarr[i] | FRMASK & sfrdatasr[i];
+      |                                                             ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:326:27: Operator ASSIGNW expects 16 bits on the Assign RHS, but Assign RHS's OR generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_instr.apb_sfr'
+  326 |         assign sfrdata[i] = ~FRMASK & sfrdatarr[i] | FRMASK & sfrdatasr[i];
+      |                           ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:328:43: Operator AND expects 32 bits on the LHS, but LHS's SEL generates 16 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_instr.apb_sfr'
+  328 |         assign sfrprdata0[i] = sfrdata[i] & ~SRMASK |  sfrsr[i] & SRMASK;
+      |                                           ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:328:65: Operator AND expects 32 bits on the LHS, but LHS's SEL generates 16 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_instr.apb_sfr'
+  328 |         assign sfrprdata0[i] = sfrdata[i] & ~SRMASK |  sfrsr[i] & SRMASK;
+      |                                                                 ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:328:30: Operator ASSIGNW expects 16 bits on the Assign RHS, but Assign RHS's OR generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_instr.apb_sfr'
+  328 |         assign sfrprdata0[i] = sfrdata[i] & ~SRMASK |  sfrsr[i] & SRMASK;
+      |                              ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:329:66: Operator AND expects 32 bits on the LHS, but LHS's SEL generates 16 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_instr.apb_sfr'
+  329 |         assign sfrprdatas[i] = apbrd & sfrsel[i] ? sfrprdata0[i] & RMASK : 0; 
+      |                                                                  ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:329:30: Operator ASSIGNW expects 16 bits on the Assign RHS, but Assign RHS's COND generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_instr.apb_sfr'
+  329 |         assign sfrprdatas[i] = apbrd & sfrsel[i] ? sfrprdata0[i] & RMASK : 0; 
+      |                              ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:324:47: Operator COND expects 32 bits on the Conditional False, but Conditional False's SEL generates 5 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_addr.apb_sfr'
+  324 |         sfrdatarr[i] <= ( sfrsel[i] & apbwr ) ? apbslave.pwdata : sfrdatarr[i];
+      |                                               ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:324:22: Operator ASSIGNDLY expects 5 bits on the Assign RHS, but Assign RHS's COND generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_addr.apb_sfr'
+  324 |         sfrdatarr[i] <= ( sfrsel[i] & apbwr ) ? apbslave.pwdata : sfrdatarr[i];
+      |                      ^~
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:325:68: Operator AND expects 32 bits on the RHS, but RHS's SEL generates 5 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_addr.apb_sfr'
+  325 |         sfrdatasr[i] <= ( sfrsel[i] & apbwr ) ? ( ~apbslave.pwdata & sfrdatasr[i] ) : ( sfrdatasr[i] | sfrfr[i] );
+      |                                                                    ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:325:102: Operator OR expects 32 bits on the LHS, but LHS's SEL generates 5 bits.
+                                                              : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_addr.apb_sfr'
+  325 |         sfrdatasr[i] <= ( sfrsel[i] & apbwr ) ? ( ~apbslave.pwdata & sfrdatasr[i] ) : ( sfrdatasr[i] | sfrfr[i] );
+      |                                                                                                      ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:325:102: Operator OR expects 32 bits on the RHS, but RHS's SEL generates 5 bits.
+                                                              : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_addr.apb_sfr'
+  325 |         sfrdatasr[i] <= ( sfrsel[i] & apbwr ) ? ( ~apbslave.pwdata & sfrdatasr[i] ) : ( sfrdatasr[i] | sfrfr[i] );
+      |                                                                                                      ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:325:22: Operator ASSIGNDLY expects 5 bits on the Assign RHS, but Assign RHS's COND generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_addr.apb_sfr'
+  325 |         sfrdatasr[i] <= ( sfrsel[i] & apbwr ) ? ( ~apbslave.pwdata & sfrdatasr[i] ) : ( sfrdatasr[i] | sfrfr[i] );
+      |                      ^~
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:326:37: Operator AND expects 32 bits on the RHS, but RHS's SEL generates 5 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_addr.apb_sfr'
+  326 |         assign sfrdata[i] = ~FRMASK & sfrdatarr[i] | FRMASK & sfrdatasr[i];
+      |                                     ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:326:61: Operator AND expects 32 bits on the RHS, but RHS's SEL generates 5 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_addr.apb_sfr'
+  326 |         assign sfrdata[i] = ~FRMASK & sfrdatarr[i] | FRMASK & sfrdatasr[i];
+      |                                                             ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:326:27: Operator ASSIGNW expects 5 bits on the Assign RHS, but Assign RHS's OR generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_addr.apb_sfr'
+  326 |         assign sfrdata[i] = ~FRMASK & sfrdatarr[i] | FRMASK & sfrdatasr[i];
+      |                           ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:328:43: Operator AND expects 32 bits on the LHS, but LHS's SEL generates 5 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_addr.apb_sfr'
+  328 |         assign sfrprdata0[i] = sfrdata[i] & ~SRMASK |  sfrsr[i] & SRMASK;
+      |                                           ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:328:65: Operator AND expects 32 bits on the LHS, but LHS's SEL generates 5 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_addr.apb_sfr'
+  328 |         assign sfrprdata0[i] = sfrdata[i] & ~SRMASK |  sfrsr[i] & SRMASK;
+      |                                                                 ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:328:30: Operator ASSIGNW expects 5 bits on the Assign RHS, but Assign RHS's OR generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_addr.apb_sfr'
+  328 |         assign sfrprdata0[i] = sfrdata[i] & ~SRMASK |  sfrsr[i] & SRMASK;
+      |                              ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:329:66: Operator AND expects 32 bits on the LHS, but LHS's SEL generates 5 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_addr.apb_sfr'
+  329 |         assign sfrprdatas[i] = apbrd & sfrsel[i] ? sfrprdata0[i] & RMASK : 0; 
+      |                                                                  ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:329:30: Operator ASSIGNW expects 5 bits on the Assign RHS, but Assign RHS's COND generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_addr.apb_sfr'
+  329 |         assign sfrprdatas[i] = apbrd & sfrsel[i] ? sfrprdata0[i] & RMASK : 0; 
+      |                              ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:324:47: Operator COND expects 32 bits on the Conditional False, but Conditional False's SEL generates 8 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_irq_force.apb_sfr'
+  324 |         sfrdatarr[i] <= ( sfrsel[i] & apbwr ) ? apbslave.pwdata : sfrdatarr[i];
+      |                                               ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:324:22: Operator ASSIGNDLY expects 8 bits on the Assign RHS, but Assign RHS's COND generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_irq_force.apb_sfr'
+  324 |         sfrdatarr[i] <= ( sfrsel[i] & apbwr ) ? apbslave.pwdata : sfrdatarr[i];
+      |                      ^~
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:325:68: Operator AND expects 32 bits on the RHS, but RHS's SEL generates 8 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_irq_force.apb_sfr'
+  325 |         sfrdatasr[i] <= ( sfrsel[i] & apbwr ) ? ( ~apbslave.pwdata & sfrdatasr[i] ) : ( sfrdatasr[i] | sfrfr[i] );
+      |                                                                    ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:325:102: Operator OR expects 32 bits on the LHS, but LHS's SEL generates 8 bits.
+                                                              : ... note: In instance 'pio_ahb.rp_pio.sfr_irq_force.apb_sfr'
+  325 |         sfrdatasr[i] <= ( sfrsel[i] & apbwr ) ? ( ~apbslave.pwdata & sfrdatasr[i] ) : ( sfrdatasr[i] | sfrfr[i] );
+      |                                                                                                      ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:325:102: Operator OR expects 32 bits on the RHS, but RHS's SEL generates 8 bits.
+                                                              : ... note: In instance 'pio_ahb.rp_pio.sfr_irq_force.apb_sfr'
+  325 |         sfrdatasr[i] <= ( sfrsel[i] & apbwr ) ? ( ~apbslave.pwdata & sfrdatasr[i] ) : ( sfrdatasr[i] | sfrfr[i] );
+      |                                                                                                      ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:325:22: Operator ASSIGNDLY expects 8 bits on the Assign RHS, but Assign RHS's COND generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_irq_force.apb_sfr'
+  325 |         sfrdatasr[i] <= ( sfrsel[i] & apbwr ) ? ( ~apbslave.pwdata & sfrdatasr[i] ) : ( sfrdatasr[i] | sfrfr[i] );
+      |                      ^~
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:326:37: Operator AND expects 32 bits on the RHS, but RHS's SEL generates 8 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_irq_force.apb_sfr'
+  326 |         assign sfrdata[i] = ~FRMASK & sfrdatarr[i] | FRMASK & sfrdatasr[i];
+      |                                     ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:326:61: Operator AND expects 32 bits on the RHS, but RHS's SEL generates 8 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_irq_force.apb_sfr'
+  326 |         assign sfrdata[i] = ~FRMASK & sfrdatarr[i] | FRMASK & sfrdatasr[i];
+      |                                                             ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:326:27: Operator ASSIGNW expects 8 bits on the Assign RHS, but Assign RHS's OR generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_irq_force.apb_sfr'
+  326 |         assign sfrdata[i] = ~FRMASK & sfrdatarr[i] | FRMASK & sfrdatasr[i];
+      |                           ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:328:43: Operator AND expects 32 bits on the LHS, but LHS's SEL generates 8 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_irq_force.apb_sfr'
+  328 |         assign sfrprdata0[i] = sfrdata[i] & ~SRMASK |  sfrsr[i] & SRMASK;
+      |                                           ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:328:65: Operator AND expects 32 bits on the LHS, but LHS's SEL generates 8 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_irq_force.apb_sfr'
+  328 |         assign sfrprdata0[i] = sfrdata[i] & ~SRMASK |  sfrsr[i] & SRMASK;
+      |                                                                 ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:328:30: Operator ASSIGNW expects 8 bits on the Assign RHS, but Assign RHS's OR generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_irq_force.apb_sfr'
+  328 |         assign sfrprdata0[i] = sfrdata[i] & ~SRMASK |  sfrsr[i] & SRMASK;
+      |                              ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:329:66: Operator AND expects 32 bits on the LHS, but LHS's SEL generates 8 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_irq_force.apb_sfr'
+  329 |         assign sfrprdatas[i] = apbrd & sfrsel[i] ? sfrprdata0[i] & RMASK : 0; 
+      |                                                                  ^
+%Warning-WIDTHTRUNC: soc_oss/rtl/amba/apb_sfr_v0.1.sv:329:30: Operator ASSIGNW expects 8 bits on the Assign RHS, but Assign RHS's COND generates 32 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_irq_force.apb_sfr'
+  329 |         assign sfrprdatas[i] = apbrd & sfrsel[i] ? sfrprdata0[i] & RMASK : 0; 
+      |                              ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_osr.v:35:37: Operator COND expects 32 or 7 bits on the Conditional False, but Conditional False's VARREF 'shift' generates 5 bits.
+                                                       : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine.shift_out'
+   35 |   wire [6:0] shift_val = shift == 0 ? 32 : shift;
+      |                                     ^
+%Warning-WIDTHTRUNC: candidate/pio/rtl/pio_osr.v:64:22: Operator ASSIGNW expects 6 bits on the Assign RHS, but Assign RHS's VARREF 'count' generates 7 bits.
+                                                      : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine.shift_out'
+   64 |   assign shift_count = count;
+      |                      ^
+%Warning-WIDTHTRUNC: candidate/pio/rtl/pio_osr.v:66:32: Operator ASSIGNW expects 6 bits on the Assign RHS, but Assign RHS's COND generates 7 bits.
+                                                      : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine.shift_out'
+   66 |   assign shift_count_lookahead = do_shift ? ((count + shift_val) > 7'd32 ? 7'd32 : count + shift_val) : count;
+      |                                ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_isr.v:36:37: Operator COND expects 32 or 7 bits on the Conditional False, but Conditional False's VARREF 'shift' generates 5 bits.
+                                                       : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine.shift_in'
+   36 |   wire [6:0] shift_val = shift == 0 ? 32 : shift;
+      |                                     ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_isr.v:49:15: Operator ASSIGNDLY expects 7 bits on the Assign RHS, but Assign RHS's VARREF 'bit_count' generates 6 bits.
+                                                       : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine.shift_in'
+   49 |         count <= bit_count;
+      |               ^~
+%Warning-WIDTHTRUNC: candidate/pio/rtl/pio_isr.v:60:31: Operator ASSIGNW expects 6 bits on the Assign RHS, but Assign RHS's COND generates 7 bits.
+                                                      : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine.shift_in'
+   60 |   assign shift_count_autopush = ((count + shift_val) > 7'd32) ? 7'd32 : count + shift_val;
+      |                               ^
+%Warning-WIDTHTRUNC: candidate/pio/rtl/pio_isr.v:61:22: Operator ASSIGNW expects 6 bits on the Assign RHS, but Assign RHS's VARREF 'count' generates 7 bits.
+                                                      : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine.shift_in'
+   61 |   assign shift_count = count;
+      |                      ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:85:30: Operator OR expects 32 bits on the LHS, but LHS's VARREF 'prdata' generates 16 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_fifo_margin'
+   85 |     assign prdata32 = prdata | 32'h0;
+      |                              ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:138:30: Operator OR expects 32 bits on the LHS, but LHS's VARREF 'prdata' generates 12 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_irq1_ints'
+  138 |     assign prdata32 = prdata | 32'h0;
+      |                              ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:85:30: Operator OR expects 32 bits on the LHS, but LHS's VARREF 'prdata' generates 12 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.sfr_irq1_intf'
+   85 |     assign prdata32 = prdata | 32'h0;
+      |                              ^
+%Warning-WIDTHEXPAND: deps/pio/rp_pio.sv:1259:30: Operator OR expects 32 bits on the LHS, but LHS's VARREF 'prdata' generates 16 bits.
+                                                : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_instr'
+ 1259 |     assign prdata32 = prdata | 32'h0;
+      |                              ^
+%Warning-WIDTHEXPAND: soc_oss/rtl/amba/apb_sfr_v0.1.sv:138:30: Operator OR expects 32 bits on the LHS, but LHS's VARREF 'prdata' generates 5 bits.
+                                                             : ... note: In instance 'pio_ahb.rp_pio.sfr_sm3_addr'
+  138 |     assign prdata32 = prdata | 32'h0;
+      |                              ^
+%Warning-WIDTHEXPAND: deps/pio/rp_pio.sv:1050:30: Operator OR expects 32 bits on the LHS, but LHS's VARREF 'prdata' generates 8 bits.
+                                                : ... note: In instance 'pio_ahb.rp_pio.sfr_irq_force'
+ 1050 |     assign prdata32 = prdata | 32'h0;
+      |                              ^
+%Warning-WIDTHEXPAND: deps/pio/rp_pio.sv:1259:30: Operator OR expects 32 bits on the LHS, but LHS's VARREF 'prdata' generates 8 bits.
+                                                : ... note: In instance 'pio_ahb.rp_pio.sfr_irq'
+ 1259 |     assign prdata32 = prdata | 32'h0;
+      |                              ^
+%Warning-WIDTHEXPAND: deps/pio/rp_pio.sv:1115:35: Operator OR expects 32 bits on the LHS, but LHS's SEL generates 4 bits.
+                                                : ... note: In instance 'pio_ahb.rp_pio.sfr_ctrl'
+ 1115 |     assign prdata32 = prdata[3:0] | 32'h0;
+      |                                   ^
+%Warning-WIDTHTRUNC: candidate/pio/rtl/pio_machine.v:230:14: Operator ASSIGN expects 5 bits on the Assign RHS, but Assign RHS's VARREF 'val' generates 32 bits.
+                                                           : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  230 |       new_pc = val;
+      |              ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:379:39: Operator ADD expects 32 bits on the LHS, but LHS's VARREF 'pins_set_base' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  379 |             output_pins[(pins_set_base+i) & 5'h1f] <= new_set_pins[i];
+      |                                       ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:379:43: Operator AND expects 32 bits on the RHS, but RHS's CONST '5'h1f' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  379 |             output_pins[(pins_set_base+i) & 5'h1f] <= new_set_pins[i];
+      |                                           ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:380:43: Operator ADD expects 32 bits on the LHS, but LHS's VARREF 'pins_set_base' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  380 |             output_pins_stb[(pins_set_base+i) & 5'h1f] <= 1;
+      |                                           ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:380:47: Operator AND expects 32 bits on the RHS, but RHS's CONST '5'h1f' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  380 |             output_pins_stb[(pins_set_base+i) & 5'h1f] <= 1;
+      |                                               ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:378:30: Operator GT expects 32 bits on the LHS, but LHS's VARREF 'pins_set_count' generates 3 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  378 |           if (pins_set_count > i) begin
+      |                              ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:385:42: Operator ADD expects 32 bits on the LHS, but LHS's VARREF 'pins_set_base' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  385 |             pin_directions[(pins_set_base+i) & 5'h1f] <= new_set_dirs[i];
+      |                                          ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:385:46: Operator AND expects 32 bits on the RHS, but RHS's CONST '5'h1f' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  385 |             pin_directions[(pins_set_base+i) & 5'h1f] <= new_set_dirs[i];
+      |                                              ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:386:43: Operator ADD expects 32 bits on the LHS, but LHS's VARREF 'pins_set_base' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  386 |             output_pins_stb[(pins_set_base+i) & 5'h1f] <= 1;
+      |                                           ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:386:47: Operator AND expects 32 bits on the RHS, but RHS's CONST '5'h1f' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  386 |             output_pins_stb[(pins_set_base+i) & 5'h1f] <= 1;
+      |                                               ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:384:30: Operator GT expects 32 bits on the LHS, but LHS's VARREF 'pins_set_count' generates 3 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  384 |           if (pins_set_count > i) begin
+      |                              ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:391:39: Operator ADD expects 32 bits on the LHS, but LHS's VARREF 'pins_out_base' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  391 |             output_pins[(pins_out_base+i) & 5'h1f] <= new_out_pins[i];
+      |                                       ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:391:43: Operator AND expects 32 bits on the RHS, but RHS's CONST '5'h1f' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  391 |             output_pins[(pins_out_base+i) & 5'h1f] <= new_out_pins[i];
+      |                                           ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:392:43: Operator ADD expects 32 bits on the LHS, but LHS's VARREF 'pins_out_base' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  392 |             output_pins_stb[(pins_out_base+i) & 5'h1f] <= 1;
+      |                                           ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:392:47: Operator AND expects 32 bits on the RHS, but RHS's CONST '5'h1f' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  392 |             output_pins_stb[(pins_out_base+i) & 5'h1f] <= 1;
+      |                                               ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:390:30: Operator GT expects 32 bits on the LHS, but LHS's VARREF 'pins_out_count' generates 6 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  390 |           if (pins_out_count > i) begin
+      |                              ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:397:42: Operator ADD expects 32 bits on the LHS, but LHS's VARREF 'pins_out_base' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  397 |             pin_directions[(pins_out_base+i) & 5'h1f] <= new_out_dirs[i];
+      |                                          ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:397:46: Operator AND expects 32 bits on the RHS, but RHS's CONST '5'h1f' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  397 |             pin_directions[(pins_out_base+i) & 5'h1f] <= new_out_dirs[i];
+      |                                              ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:398:43: Operator ADD expects 32 bits on the LHS, but LHS's VARREF 'pins_out_base' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  398 |             output_pins_stb[(pins_out_base+i) & 5'h1f] <= 1;
+      |                                           ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:398:47: Operator AND expects 32 bits on the RHS, but RHS's CONST '5'h1f' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  398 |             output_pins_stb[(pins_out_base+i) & 5'h1f] <= 1;
+      |                                               ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:396:30: Operator GT expects 32 bits on the LHS, but LHS's VARREF 'pins_out_count' generates 6 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  396 |           if (pins_out_count > i) begin
+      |                              ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:406:42: Operator ADD expects 32 bits on the LHS, but LHS's VARREF 'pins_side_base' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  406 |               output_pins[(pins_side_base+i) & 5'h1f] <= side_set[i];
+      |                                          ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:406:46: Operator AND expects 32 bits on the RHS, but RHS's CONST '5'h1f' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  406 |               output_pins[(pins_side_base+i) & 5'h1f] <= side_set[i];
+      |                                              ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:407:46: Operator ADD expects 32 bits on the LHS, but LHS's VARREF 'pins_side_base' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  407 |               output_pins_stb[(pins_side_base+i) & 5'h1f] <= 1;
+      |                                              ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:407:50: Operator AND expects 32 bits on the RHS, but RHS's CONST '5'h1f' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  407 |               output_pins_stb[(pins_side_base+i) & 5'h1f] <= 1;
+      |                                                  ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:405:38: Operator GT expects 32 bits on the LHS, but LHS's VARREF 'pins_side_count_real' generates 3 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  405 |             if (pins_side_count_real > i) begin
+      |                                      ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:412:45: Operator ADD expects 32 bits on the LHS, but LHS's VARREF 'pins_side_base' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  412 |               pin_directions[(pins_side_base+i) & 5'h1f] <= side_set[i];
+      |                                             ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:412:49: Operator AND expects 32 bits on the RHS, but RHS's CONST '5'h1f' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  412 |               pin_directions[(pins_side_base+i) & 5'h1f] <= side_set[i];
+      |                                                 ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:413:46: Operator ADD expects 32 bits on the LHS, but LHS's VARREF 'pins_side_base' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  413 |               output_pins_stb[(pins_side_base+i) & 5'h1f] <= 1;
+      |                                              ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:413:50: Operator AND expects 32 bits on the RHS, but RHS's CONST '5'h1f' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  413 |               output_pins_stb[(pins_side_base+i) & 5'h1f] <= 1;
+      |                                                  ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:411:38: Operator GT expects 32 bits on the LHS, but LHS's VARREF 'pins_side_count_real' generates 3 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  411 |             if (pins_side_count_real > i) begin
+      |                                      ^
+%Warning-WIDTHTRUNC: candidate/pio/rtl/pio_machine.v:477:26: Operator ASSIGN expects 1 bits on the Assign RHS, but Assign RHS's AND generates 32 bits.
+                                                           : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  477 |                   6: jmp = ((input_pins >> jmp_pin) & 1);
+      |                          ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:523:78: Operator ASSIGN expects 6 bits on the Assign RHS, but Assign RHS's VARREF 'op2' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  523 |                     6: begin do_out_shift = 1; set_isr(out_shift); bit_count = op2; end                     
+      |                                                                              ^
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:554:80: Operator ASSIGN expects 6 bits on the Assign RHS, but Assign RHS's VARREF 'op2' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  554 |                       6: begin do_out_shift = 1; set_isr(out_shift); bit_count = op2; end                     
+      |                                                                                ^
+%Warning-WIDTHTRUNC: candidate/pio/rtl/pio_machine.v:623:25: Operator TASKREF 'set_exec' expects 16 bits on the Function Argument, but Function Argument's FUNCREF 'bit_op' generates 32 bits.
+                                                           : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  623 |                      0: set_exec(bit_op(in_pins, mov_op));    
+      |                         ^~~~~~~~
+%Warning-WIDTHTRUNC: candidate/pio/rtl/pio_machine.v:624:25: Operator TASKREF 'set_exec' expects 16 bits on the Function Argument, but Function Argument's FUNCREF 'bit_op' generates 32 bits.
+                                                           : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  624 |                      1: set_exec(bit_op(x, mov_op));          
+      |                         ^~~~~~~~
+%Warning-WIDTHTRUNC: candidate/pio/rtl/pio_machine.v:625:25: Operator TASKREF 'set_exec' expects 16 bits on the Function Argument, but Function Argument's FUNCREF 'bit_op' generates 32 bits.
+                                                           : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  625 |                      2: set_exec(bit_op(y, mov_op));          
+      |                         ^~~~~~~~
+%Warning-WIDTHTRUNC: candidate/pio/rtl/pio_machine.v:626:25: Operator TASKREF 'set_exec' expects 16 bits on the Function Argument, but Function Argument's FUNCREF 'bit_op' generates 32 bits.
+                                                           : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  626 |                      3: set_exec(bit_op(null_src, mov_op));   
+      |                         ^~~~~~~~
+%Warning-WIDTHTRUNC: candidate/pio/rtl/pio_machine.v:627:25: Operator TASKREF 'set_exec' expects 16 bits on the Function Argument, but Function Argument's COND generates 32 bits.
+                                                           : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  627 |                      5: set_exec(status_sel ? (rx_level_joined < status_n ? 32'hffffffff : 32'h0) : (tx_level_joined < status_n ? 32'hffffffff : 32'h0));  
+      |                         ^~~~~~~~
+%Warning-WIDTHTRUNC: candidate/pio/rtl/pio_machine.v:628:25: Operator TASKREF 'set_exec' expects 16 bits on the Function Argument, but Function Argument's FUNCREF 'bit_op' generates 32 bits.
+                                                           : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  628 |                      6: set_exec(bit_op(in_shift, mov_op));   
+      |                         ^~~~~~~~
+%Warning-WIDTHTRUNC: candidate/pio/rtl/pio_machine.v:629:25: Operator TASKREF 'set_exec' expects 16 bits on the Function Argument, but Function Argument's FUNCREF 'bit_op' generates 32 bits.
+                                                           : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  629 |                      7: set_exec(bit_op(out_shift, mov_op));  
+      |                         ^~~~~~~~
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:675:20: Operator TASKREF 'pins_set' expects 32 bits on the Function Argument, but Function Argument's VARREF 'data' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  675 |                 0: pins_set(data);                            
+      |                    ^~~~~~~~
+%Warning-WIDTHEXPAND: candidate/pio/rtl/pio_machine.v:678:20: Operator TASKREF 'dirs_set' expects 32 bits on the Function Argument, but Function Argument's VARREF 'data' generates 5 bits.
+                                                            : ... note: In instance 'pio_ahb.rp_pio.mach[3].machine'
+  678 |                 4: dirs_set(data);                            
+      |                    ^~~~~~~~
+%Warning-WIDTHTRUNC: deps/pio/rp_pio.sv:369:26: Logical operator IF expects 1 bit on the If, but If's VARREF 'imm_sync' generates 4 bits.
+                                              : ... note: In instance 'pio_ahb.rp_pio'
+  369 |                 end else if (imm_sync) begin
+      |                          ^~
+%Warning-WIDTHEXPAND: deps/pio/rp_pio.sv:455:44: Operator ASSIGN expects 4 bits on the Assign RHS, but Assign RHS's ARRAYSEL generates 3 bits.
+                                               : ... note: In instance 'pio_ahb.rp_pio'
+  455 |                         tx_level_joined[j] = tx_level[j];
+      |                                            ^
+%Warning-WIDTHEXPAND: deps/pio/rp_pio.sv:456:44: Operator ASSIGN expects 4 bits on the Assign RHS, but Assign RHS's ARRAYSEL generates 3 bits.
+                                               : ... note: In instance 'pio_ahb.rp_pio'
+  456 |                         rx_level_joined[j] = rx_level[j];
+      |                                            ^
+%Warning-WIDTHTRUNC: deps/pio/rp_pio.sv:518:33: Logical operator COND expects 1 bit on the Conditional Test, but Conditional Test's VARREF 'join_rx' generates 4 bits.
+                                              : ... note: In instance 'pio_ahb.rp_pio'
+  518 |                 .margin(join_rx ? fifo_rx_margin[j]: fifo_tx_margin[j]),
+      |                                 ^
+%Warning-WIDTHTRUNC: deps/pio/rp_pio.sv:535:33: Logical operator COND expects 1 bit on the Conditional Test, but Conditional Test's VARREF 'join_tx' generates 4 bits.
+                                              : ... note: In instance 'pio_ahb.rp_pio'
+  535 |                 .margin(join_tx ? fifo_tx_margin[j] : fifo_rx_margin[j]),
+      |                                 ^
+%Warning-UNOPTFLAT: candidate/pio/rtl/pio_machine.v:84:15: Signal unoptimizable: Circular combinational logic: 'pio_ahb.rp_pio.mach[0].machine.do_out_shift'
+                                                         : ... note: In instance 'pio_ahb.rp_pio.mach[0].machine'
+   84 |   reg         do_out_shift;
+      |               ^~~~~~~~~~~~
+                    candidate/pio/rtl/pio_machine.v:84:15:      Example path: pio_ahb.rp_pio.mach[0].machine.do_out_shift
+                    candidate/pio/rtl/pio_osr.v:63:15:      Example path: ASSIGNW
+                    candidate/pio/rtl/pio_machine.v:124:15:      Example path: pio_ahb.rp_pio.mach[0].machine.out_shift
+                    candidate/pio/rtl/pio_machine.v:421:3:      Example path: ALWAYS
+                    candidate/pio/rtl/pio_machine.v:84:15:      Example path: pio_ahb.rp_pio.mach[0].machine.do_out_shift
+- V e r i l a t i o n   R e p o r t: Verilator 5.032 2025-01-01 rev (Debian 5.032-1)
+- Verilator: Built from 2.237 MB sources in 77 modules, into 7.912 MB in 20 C++ files needing 0.000 MB
+- Verilator: Walltime 2.556 s (elab=0.194, cvt=1.860, bld=0.000); cpu 2.295 s on 1 threads; alloced 81.312 MB

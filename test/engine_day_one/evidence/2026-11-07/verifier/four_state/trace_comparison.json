@@ -1,0 +1,18 @@
+{
+  "status": "PASS",
+  "cycles_compared": 2092,
+  "external_fields": [
+    "cycle",
+    "phase",
+    "resetn",
+    "gpio_in",
+    "gpio_out",
+    "gpio_oe",
+    "peer_low",
+    "psel",
+    "penable",
+    "paddr",
+    "prdata"
+  ],
+  "scope": "day-one stimulus from first settled reset clock through repeatable restart; excludes pre-reset state; not formal equivalence"
+}

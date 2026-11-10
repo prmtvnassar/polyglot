@@ -13,7 +13,13 @@ module pio_smoke_tb;
 
     logic clk = 0;
     always #10 clk = ~clk; // 50 MHz; pclk is this same wire.
+`ifdef PIO_TOP_WRAPPER
+    // Create a real external assertion edge in apply_reset; never assume the
+    // wrapper's reset-release flip-flops have a useful pre-reset power-up value.
+    logic resetn = 1;
+`else
     logic resetn = 0;
+`endif
     logic [11:0] PADDR = 0;
     logic PENABLE = 0, PWRITE = 0, PSEL = 0;
     logic [3:0] PSTRB = 0;
@@ -32,6 +38,16 @@ module pio_smoke_tb;
     wire [31:0] gpio_in = open_drain_mode ?
         {other_gpio[31:1], scl_bus} : other_gpio;
 
+`ifdef PIO_TOP_WRAPPER
+    pio_day_one_top dut (
+        .clk(clk), .resetn_ext(resetn),
+        .gpio_in(gpio_in), .gpio_out(gpio_out), .gpio_dir(gpio_dir),
+        .irq0(irq0), .irq1(irq1),
+        .PADDR(PADDR), .PENABLE(PENABLE), .PWRITE(PWRITE), .PSTRB(PSTRB),
+        .PWDATA(PWDATA), .PSEL(PSEL),
+        .PRDATA(PRDATA), .PREADY(PREADY), .PSLVERR(PSLVERR)
+    );
+`else
     pio_ahb dut (
         .clk(clk), .pclk(clk), .resetn(resetn), .cmatpg(1'b0), .cmbist(1'b0),
         .gpio_in(gpio_in), .gpio_out(gpio_out), .gpio_dir(gpio_dir),
@@ -40,6 +56,7 @@ module pio_smoke_tb;
         .PPROT(PPROT), .PWDATA(PWDATA), .PSEL(PSEL), .APBACTIVE(1'b1),
         .PRDATA(PRDATA), .PREADY(PREADY), .PSLVERR(PSLVERR)
     );
+`endif
 
     int clock_count = 0, checks = 0, transactions = 0;
     int max_apb_access_clocks = 0, last_apb_accept_cycle = 0;
@@ -424,7 +441,11 @@ module pio_smoke_tb;
         $fwrite(metrics_fd, "  \"instruction_slots_checked\": 32,\n  \"baseline_periods\": 16,\n  \"baseline_high_clocks\": 4,\n  \"baseline_low_clocks\": 4,\n  \"reload_periods\": 16,\n  \"reload_high_clocks\": 2,\n  \"reload_low_clocks\": 6,\n  \"restart_periods\": 16,\n");
         $fwrite(metrics_fd, "  \"open_drain_cases\": 4,\n  \"wait_hold_clocks_min\": 20,\n  \"wait_release_to_marker_clocks\": %0d,\n  \"disable_releases_oe\": false,\n  \"forced_release_after_apb_accept_clocks\": %0d,\n  \"reset_release_clocks\": %0d,\n", wait_release_clocks, forced_release_clocks, reset_release_clocks);
 `ifdef PIO_FOUR_STATE
+`ifdef PIO_MAPPED_GOWIN
+        $fwrite(metrics_fd, "  \"gpio_sync_bypass\": false,\n  \"native_watchdog_present\": false,\n  \"simulation\": \"Icarus four-state replay of mapped Gowin netlist with cells_sim.v; ideal digital pull-up\"\n}\n");
+`else
         $fwrite(metrics_fd, "  \"gpio_sync_bypass\": false,\n  \"native_watchdog_present\": false,\n  \"simulation\": \"Icarus four-state replay of generic Slang/Yosys export; ideal digital pull-up\"\n}\n");
+`endif
 `else
         $fwrite(metrics_fd, "  \"gpio_sync_bypass\": false,\n  \"native_watchdog_present\": false,\n  \"simulation\": \"digital only; Verilator two-state, unknown checks are not four-state proof\"\n}\n");
 `endif

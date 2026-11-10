@@ -30,16 +30,25 @@ SM0, and preserve registered instruction fetch. These are experimental starting
 conditions; memory sizing, a one-machine ASIC implementation, and the final ISA
 are not frozen. Check a task only when its stated evidence is saved.
 
+Two agents performed the implementation and independent verification on
+2026-11-07. Program loading, timing, open-drain, WAIT and reset smoke tests
+passed. **The adoption gate failed under the interface-only limit:** unmodified
+Gowin mapping failed on incompatible register startup and reset values. A
+separate, successful FPGA experiment changed internal startup values and
+requires external reset; that change exceeds today's permitted adaptation.
+See the [results and evidence](docs/engine-day-one-results.md). The FPGA revision
+is not yet known and no physical board test has been performed.
+
 | ID | Task | Due | Owner | Done |
 | --- | --- | --- | --- | --- |
-| DAY-01 | Agree the smoke-test interface, source pin, evidence locations and stop conditions; 10 miI nutes each. | 2026-11-07 | Nassar + Rohan | [ ] |
-| DAY-02 | Prepare a reproducible source manifest and record tool/device identity; 20 minutes. | 2026-11-07 | Nassar | [ ] |
-| DAY-03 | Build a bounded APB simulation driver and verify configuration/program-memory readback; 25 minutes. | 2026-11-07 | Rohan | [ ] |
-| DAY-04 | Reproduce elaboration, review warnings and try the intended synthesis frontend; save commands, exit codes and blockers; 30 minutes. | 2026-11-07 | Nassar | [ ] |
-| DAY-05 | Load and execute a two-instruction pin-toggle program on SM0; assert wrap and delay timing and save a trace; 30 minutes. | 2026-11-07 | Rohan | [ ] |
+| DAY-01 | Agree the smoke-test interface, source pin, evidence locations and stop conditions; 10 minutes each. | 2026-11-07 | Nassar + Rohan | [x] |
+| DAY-02 | Prepare a reproducible source manifest and record tool/device identity; 20 minutes. | 2026-11-07 | Nassar | [x] |
+| DAY-03 | Build a bounded APB simulation driver and verify configuration/program-memory readback; 25 minutes. | 2026-11-07 | Rohan | [x] |
+| DAY-04 | Reproduce elaboration, review warnings and try the intended synthesis frontend; save commands, exit codes and blockers; 30 minutes. | 2026-11-07 | Nassar | [x] |
+| DAY-05 | Load and execute a two-instruction pin-toggle program on SM0; assert wrap and delay timing and save a trace; 30 minutes. | 2026-11-07 | Rohan | [x] |
 | DAY-06 | Prove synthesis viability with one clock and a documented integration boundary; attempt only a bounded interface adaptation if needed; 45 minutes. | 2026-11-07 | Nassar | [ ] |
-| DAY-07 | Test drive-low/release, externally held-low input, WAIT, host control while stalled and reset; save expected/actual results; 40 minutes. | 2026-11-07 | Rohan | [ ] |
-| DAY-08 | Cross-review logs and traces; record PASS, FAIL or NOT RUN for each acceptance item and choose the next step; 15 minutes each. | 2026-11-07 | Nassar + Rohan | [ ] |
+| DAY-07 | Test drive-low/release, externally held-low input, WAIT, host control while stalled and reset; save expected/actual results; 40 minutes. | 2026-11-07 | Rohan | [x] |
+| DAY-08 | Cross-review logs and traces; record PASS, FAIL or NOT RUN for each acceptance item and choose the next step; 15 minutes each. | 2026-11-07 | Nassar + Rohan | [x] |
 
 At 60 elapsed minutes, require reproducible elaboration and a concrete synthesis
 frontend result. At 120 elapsed minutes, require a synthesis result and the

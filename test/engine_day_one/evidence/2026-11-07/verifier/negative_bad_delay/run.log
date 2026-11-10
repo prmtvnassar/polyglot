@@ -1,0 +1,5 @@
+PASS cycle=232: APB identity/config and all 32 instruction words read back correctly
+FAIL cycle=363 phase=2: TOGGLE_TIMING SET [3] baseline level=1 expected=4 actual=5
+[7252000] %Fatal: pio_smoke_tb.sv:59: Assertion failed in pio_smoke_tb.require: TOGGLE_TIMING SET [3] baseline level=1 expected=4 actual=5
+%Error: /mnt/d/protocol-emulator-asic/test/engine_day_one/pio_smoke_tb.sv:59: Verilog $stop
+Aborting...

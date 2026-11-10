@@ -1,0 +1,4 @@
+FAIL cycle=139 phase=1: READBACK instruction slot 0 addr=048 expected=0000a55a actual=0000a55b mask=ffffffff
+[2780000] %Fatal: pio_smoke_tb.sv:59: Assertion failed in pio_smoke_tb.require: READBACK instruction slot 0 addr=048 expected=0000a55a actual=0000a55b mask=ffffffff
+%Error: /mnt/d/protocol-emulator-asic/test/engine_day_one/pio_smoke_tb.sv:59: Verilog $stop
+Aborting...

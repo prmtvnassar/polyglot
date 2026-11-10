@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Summarize completed evidence and independently constrain the FPGA init diff."""
 from pathlib import Path
+import hashlib
 import json
 import re
 
@@ -58,4 +59,47 @@ summary = {
     "independent_normalization_diff": {"initializer_signals_only": 16, "bits_changed": 40, "reset_before_use_required": True},
     "limits": ["No physical board test", "No UART/I2C protocol implementation", "No routed FPGA timing or ASIC area", "No watchdog or two-clock safe-abort guarantee", "No pre-reset or general formal equivalence", "SET/WAIT smoke does not prove FIFO/OUT/IN instruction correctness"],
 }
+if (evidence / "wrapper/positive/metrics.json").exists():
+    wrapper_metrics = read_json(evidence / "wrapper/positive/metrics.json")
+    wrapper_four_state = read_json(evidence / "wrapper_normalized_four_state/metrics.json")
+    for data in (wrapper_metrics, wrapper_four_state):
+        assert all(data[key] == metrics["positive"][key] for key in keys)
+    for path in (evidence / "wrapper/suite.json", evidence / "wrapper_normalized_four_state/suite.json"):
+        assert all(value == "PASS" for value in read_json(path).values())
+    comparison = read_json(evidence / "wrapper_normalized_four_state/trace_comparison.json")
+    assert comparison["status"] == "PASS" and comparison["first_cycle_compared"] == 2
+    summary["external_reset_wrapper"] = {
+        "rtl": "PASS", "four_state_normalized": "PASS",
+        "negative_checker_cases_per_run": 4,
+        "first_cycle_compared": 2, "cycles_compared": comparison["cycles_compared"],
+        "contract": "explicit external reset assertion before use; first clock sample is pre-reset and excluded",
+        "normalized_input_json_sha256": hashlib.sha256((evidence / "wrapper_normalized_input.json").read_bytes()).hexdigest(),
+        "normalized_top_verilog_sha256": hashlib.sha256((evidence / "wrapper_normalized_top.v").read_bytes()).hexdigest(),
+    }
+if (evidence / "gowin_mapped_four_state/metrics.json").exists():
+    mapped_path = evidence / "gowin_mapped_four_state"
+    mapped = read_json(mapped_path / "metrics.json")
+    assert all(mapped[key] == metrics["positive"][key] for key in keys)
+    assert "mapped Gowin netlist" in mapped["simulation"]
+    assert all(value == "PASS" for value in read_json(mapped_path / "suite.json").values())
+    comparison = read_json(mapped_path / "trace_comparison.json")
+    assert comparison["status"] == "PASS" and comparison["first_cycle_compared"] == 2
+    review = read_json(evidence / "synthesis_crossreview.json")
+    assert review["status"] == "PASS" and review["generic_cell_count"] == 0
+    assert review["netlist_verilog_sha256"] == hashlib.sha256((builder / "synth.v").read_bytes()).hexdigest()
+    hashes = {}
+    for line in (mapped_path / "environment.log").read_text().splitlines():
+        match = re.fullmatch(r"([0-9a-f]{64})\s+(.+)", line)
+        if match:
+            hashes[match.group(2)] = match.group(1)
+    libraries = {name: digest for name, digest in hashes.items() if name.endswith("/simlib.v") or name.endswith("/gowin/cells_sim.v")}
+    assert len(libraries) == 2 and review["netlist_verilog_sha256"] in hashes.values()
+    summary["gowin_mapped_replay"] = {
+        "status": "PASS", "assertions": mapped["checks"],
+        "negative_checker_cases": 4,
+        "first_cycle_compared": 2, "cycles_compared": comparison["cycles_compared"],
+        "netlist_verilog_sha256": review["netlist_verilog_sha256"],
+        "simulation_libraries_sha256": libraries,
+        "scope": "functional four-state simulation of mapped wrapper; no routed delays or physical board test",
+    }
 print(json.dumps(summary, indent=2))

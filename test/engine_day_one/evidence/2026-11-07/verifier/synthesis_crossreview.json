@@ -1,0 +1,55 @@
+{
+  "status": "PASS",
+  "top": "pio_day_one_top",
+  "mapped_cells": 43486,
+  "cell_types": {
+    "ALU": 1982,
+    "DFF": 242,
+    "DFFCE": 1450,
+    "DFFPE": 40,
+    "DFFRE": 1562,
+    "DFFSE": 9,
+    "GND": 1,
+    "IBUF": 85,
+    "LUT1": 60,
+    "LUT2": 7103,
+    "LUT3": 12838,
+    "LUT4": 17949,
+    "OBUF": 100,
+    "RAM16SDP4": 64,
+    "VCC": 1
+  },
+  "generic_cell_count": 0,
+  "luts": 37950,
+  "flip_flops": 3303,
+  "abstract_io_buffers": 185,
+  "all_four_machines_retained": {
+    "sm0": {
+      "named_nets": 4204,
+      "nonconstant_net_bits": 8636
+    },
+    "sm1": {
+      "named_nets": 3998,
+      "nonconstant_net_bits": 8350
+    },
+    "sm2": {
+      "named_nets": 3999,
+      "nonconstant_net_bits": 8209
+    },
+    "sm3": {
+      "named_nets": 3889,
+      "nonconstant_net_bits": 8126
+    }
+  },
+  "warnings": [
+    "ABC: Warning: AIG with boxes has internal fanout in 0 complex flops and 406 carries.",
+    "ABC: Warning: AIG with boxes has internal fanout in 0 complex flops and 870 carries.",
+    "ABC: Warning: The network is combinational.",
+    "Warning: Feature 'write_xaiger2' is experimental."
+  ],
+  "netlist_json_sha256": "cfefe7cb93a253fa9085afb1a910e11e41e560e6608f7fdde8428d4213266ad6",
+  "netlist_verilog_sha256": "b2de0ebac6bd83566735038729841f0d10b527b77e0d1153824361f9a8b9dc98",
+  "synthesis_script_sha256": "2468e28c5bd02a5c608479af90b38fa624962d732c365f3ab1c33519c4512322",
+  "netlist_modified_utc": "2026-11-08T00:59:00.884521+00:00",
+  "limits": "Synthesis only; these are abstract pad buffers, not a board pin assignment. No routing, frequency closure, physical board test or ASIC-area evidence."
+}

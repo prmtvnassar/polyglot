@@ -4,8 +4,18 @@ set -euo pipefail
 # Run from WSL/Linux. Default source is the isolated pinned import, not the SoC.
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 source_root=${PIO_SOURCE_ROOT:-"$repo_root/third_party/cramium_pio"}
-evidence_root=${PIO_TEST_OUTPUT:-"$repo_root/test/output/pio_day_one/verifier"}
-build_root=${PIO_TEST_BUILD:-"/tmp/protocol-emulator-pio-day-one-verilator"}
+wrapper_mode=${PIO_TEST_WRAPPER:-0}
+if [[ "$wrapper_mode" == 1 ]]; then
+    default_evidence="$repo_root/test/output/pio_day_one/verifier/wrapper"
+    default_build="/tmp/protocol-emulator-pio-day-one-wrapper-verilator"
+    trace_defines=(-DPIO_TOP_WRAPPER)
+else
+    default_evidence="$repo_root/test/output/pio_day_one/verifier"
+    default_build="/tmp/protocol-emulator-pio-day-one-verilator"
+    trace_defines=(-DPIO_INTERNAL_TRACE)
+fi
+evidence_root=${PIO_TEST_OUTPUT:-"$default_evidence"}
+build_root=${PIO_TEST_BUILD:-"$default_build"}
 mkdir -p "$evidence_root" "$build_root"
 
 if [[ -f "$source_root/sources.f" ]]; then
@@ -32,17 +42,20 @@ sources=()
 for source in "${relative_sources[@]}"; do
     sources+=("$source_root/$source")
 done
+if [[ "$wrapper_mode" == 1 ]]; then
+    sources+=("$repo_root/src/engine_day_one/pio_day_one_top.sv")
+fi
 
 {
     printf 'source_root=%s\nbuild_root=%s\nevidence_root=%s\n' "$source_root" "$build_root" "$evidence_root"
     verilator --version
     g++ --version | head -n 1
-    printf 'verilator --binary --timing --trace --assert --Wno-fatal -Wno-TIMESCALEMOD -Wno-WIDTH -DFPGA -DPIO_INTERNAL_TRACE --top-module pio_smoke_tb\n'
+    printf 'verilator --binary --timing --trace --assert --Wno-fatal -Wno-TIMESCALEMOD -Wno-WIDTH -DFPGA %s --top-module pio_smoke_tb\n' "${trace_defines[*]}"
     printf 'source=%s\n' "${sources[@]}"
 } > "$evidence_root/environment.log"
 
 verilator --binary --timing --trace --assert \
-    --Wno-fatal -Wno-TIMESCALEMOD -Wno-WIDTH -DFPGA -DPIO_INTERNAL_TRACE \
+    --Wno-fatal -Wno-TIMESCALEMOD -Wno-WIDTH -DFPGA "${trace_defines[@]}" \
     --top-module pio_smoke_tb \
     -I"$source_root/soc_oss/rtl/common" \
     --Mdir "$build_root" -j 2 \
