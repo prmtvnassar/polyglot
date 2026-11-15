@@ -1,0 +1,1153 @@
+<title>TE-16 Protocol Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: one reading column for the concepts, a wide bench (editor, listing, waveform) for the lab. */
+:root {
+  --bg: #f4f6f8; --panel: #ffffff; --ink: #18202b; --muted: #5a6676; --line: #d5dbe3; --grid: #e7ebf0;
+  --engine: #3d4fd6; --world: #c9600a; --pull: #8a97a8; --bad: #c62f3d; --good: #1f8a4c; --hl: #fff2c4; --stall: #e9edf3;
+  --code-bg: #eef1f5;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11161d; --panel: #18202a; --ink: #e3e8ef; --muted: #98a4b4; --line: #2c3746; --grid: #222c39;
+  --engine: #8d9bff; --world: #f2a04c; --pull: #6f7d90; --bad: #ff6b78; --good: #4fcf86; --hl: #3a3420; --stall: #222b37;
+  --code-bg: #121921; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #11161d; --panel: #18202a; --ink: #e3e8ef; --muted: #98a4b4; --line: #2c3746; --grid: #222c39;
+  --engine: #8d9bff; --world: #f2a04c; --pull: #6f7d90; --bad: #ff6b78; --good: #4fcf86; --hl: #3a3420; --stall: #222b37;
+  --code-bg: #121921; color-scheme: dark; }
+
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; }
+.wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px; }
+.read { max-width: 70ch; }
+h1, h2, h3 { font-family: var(--f-display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(30px, 5vw, 44px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 26px; font-weight: 600; }
+h3 { font-size: 18px; font-weight: 600; }
+p { margin: 0; }
+section { display: flex; flex-direction: column; gap: 14px; }
+.eyebrow { font: 600 12px/1 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: 17px; color: var(--ink); }
+.note { color: var(--muted); font-size: 14px; }
+code, kbd, .mono { font-family: var(--f-mono); font-size: 0.92em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+a { color: var(--engine); }
+.tablebox { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { font: 600 12px var(--f-mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td.mono, td code { white-space: nowrap; }
+
+/* encoding diagram */
+.enc { display: grid; grid-template-columns: 3fr 5fr 8fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); max-width: 640px; }
+.enc div { padding: 10px 12px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+.enc div:last-child { border-right: 0; }
+.enc b { font: 600 13px var(--f-mono); }
+.enc span { font-size: 13px; color: var(--muted); }
+.idea { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.idea > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.idea h3 { font-size: 16px; }
+
+/* lab */
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+.tabs button { font: 600 15px var(--f-display); background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted); padding: 8px 14px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--engine); }
+.tabs button:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--engine); outline-offset: 2px; }
+.explain { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; }
+.explain ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.facts { border-left: 3px solid var(--line); padding-left: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.controls { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: flex-end; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.controls label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.controls input[type=text] { font: 14px var(--f-mono); padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); width: 150px; }
+.controls output { font: 13px var(--f-mono); color: var(--ink); }
+.btn { font: 600 14px var(--f-body); border: 1px solid var(--engine); background: var(--engine); color: var(--panel); padding: 7px 14px; border-radius: 6px; cursor: pointer; }
+.btn.ghost { background: transparent; color: var(--engine); }
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.pane { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-width: 0; }
+.pane > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); font: 600 12px var(--f-mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+textarea { font: 13px/1.55 var(--f-mono); border: 0; padding: 10px 12px; background: transparent; color: var(--ink); resize: vertical; min-height: 360px; tab-size: 8; white-space: pre; overflow: auto; }
+.listing { overflow: auto; max-height: 420px; font: 13px/1.55 var(--f-mono); }
+.listing table td { padding: 1px 10px; border: 0; white-space: pre; }
+.listing tr.cur td { background: var(--hl); }
+.listing td.a, .listing td.h { color: var(--muted); }
+.errors { color: var(--bad); font: 13px var(--f-mono); padding: 8px 12px; white-space: pre-wrap; }
+.verdict { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); font-size: 15px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.pill { font: 600 12px var(--f-mono); padding: 2px 8px; border-radius: 99px; color: var(--panel); }
+.pill.ok { background: var(--good); } .pill.fail { background: var(--bad); }
+.wave { display: flex; flex-direction: column; gap: 8px; }
+.wavebox { display: grid; grid-template-columns: 74px minmax(0, 1fr); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.wlabels { border-right: 1px solid var(--line); font: 600 12px var(--f-mono); color: var(--muted); }
+.wlabels div { display: flex; align-items: center; padding: 0 10px; }
+.wscroll { overflow-x: auto; }
+.wscroll svg { display: block; cursor: crosshair; }
+.scrub { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.scrub input[type=range] { flex: 1 1 260px; accent-color: var(--engine); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 22px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 6px; }
+.state { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.state div { background: var(--panel); padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.state span { font: 600 11px var(--f-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.state b { font: 500 14px var(--f-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+pre.src { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px; overflow: auto; max-height: 560px; font: 12.5px/1.5 var(--f-mono); }
+details summary { cursor: pointer; font-weight: 600; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.stats div { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.stats b { font: 600 24px var(--f-display); font-variant-numeric: tabular-nums; }
+.stats span { font-size: 13px; color: var(--muted); }
+ol.ex { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; max-width: 76ch; }
+ol.ex details { margin-top: 4px; font-size: 14px; color: var(--muted); }
+ol.ex details summary { font-weight: 500; color: var(--engine); }
+.gloss { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px 28px; margin: 0; }
+.gloss div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.gloss dt { font-weight: 600; }
+.gloss dd { margin: 0; font-size: 14px; }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.box h3 { font-size: 16px; }
+.calc { font: 14px/1.8 var(--f-mono); margin: 0; padding-left: 20px; }
+.enc.bits div b { font-size: 15px; letter-spacing: 0.08em; }
+.walk { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 16px; }
+.walk summary { font-family: var(--f-display); font-size: 16px; padding: 2px 0; }
+.walk ol { margin: 10px 0 4px; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; max-width: 86ch; }
+.walk li code:first-child { font-weight: 600; }
+.lead { max-width: 76ch; }
+@media (max-width: 820px) { .explain, .bench { grid-template-columns: minmax(0, 1fr); } textarea { min-height: 260px; } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+<header class="read" style="display:flex;flex-direction:column;gap:12px">
+  <div class="eyebrow">Protocol engine study · teaching ISA</div>
+  <h1>TE-16 Protocol Lab</h1>
+  <p class="lede">UART, SPI and I2C are schedules of pin changes. A protocol engine runs a short program that produces that schedule, with every instruction taking an exact, known number of clock ticks. Below are a small 16-bit instruction set, a program for each protocol, and a cycle-exact simulator in which you can edit and run them.</p>
+  <p class="note">TE-16 is a teaching ISA built for this page. It is not our frozen ISA (ISA-03 and ISA-09 are still open), but it is a complete design that works: the programs pass against independent protocol models, and a 100-line Verilog core of the same ISA matches the simulator tick for tick.</p>
+  <p class="note"><b>What this page assumes:</b> you know registers, counters, multiplexers and finite state machines (DDCA Ch. 1–5). It does not assume you have used UART, SPI or I2C before, or written assembly. Read sections 0–2 once, then spend your time in the lab.</p>
+</header>
+
+<section>
+  <div class="eyebrow">0 · Words used on this page</div>
+  <h2>A short vocabulary</h2>
+  <dl class="gloss">
+    <div><dt>Pin, line, bus</dt><dd>A pin is one wire leaving the chip. "Line" means the same wire seen from the protocol's side. "Bus" here means the value every device sees on the wires at that moment.</dd></div>
+    <div><dt>Drive vs. release</dt><dd>Driving a pin means our output buffer forces it to 0 or 1. Releasing it (output enable = 0, written <code>z</code>) means we stop forcing it, so someone else, or a resistor, decides its level.</dd></div>
+    <div><dt>Pull-up and open drain</dt><dd>A pull-up is a resistor to the supply: a line nobody pulls low reads as 1. On an open-drain line, devices may only pull low or let go. Two devices can then never fight, one driving 1 while the other drives 0.</dd></div>
+    <div><dt>Host and FIFO</dt><dd>The host is whatever feeds the engine bytes, in practice the chip's control interface. A FIFO is the first-in, first-out queue between them: <code>pull</code> takes the next byte, <code>push</code> adds one in the other direction.</dd></div>
+    <div><dt>Shift register (OSR, ISR)</dt><dd>A register that moves its bits one place per step. To send a byte one bit at a time, take bit 0 and shift right. To receive, shift each new bit in. OSR is the output one, ISR the input one.</dd></div>
+    <div><dt>LSB / MSB first</dt><dd>The order of bits on the wire. UART sends bit 0 first (least significant). SPI and I2C usually send bit 7 first (most significant).</dd></div>
+    <div><dt>Baud and bit time</dt><dd>Baud is bits per second on the wire. At 115,200 baud a bit lasts 1 / 115,200 s = 8.68 µs. All protocol timing reduces to how long each level must be held.</dd></div>
+    <div><dt>Controller, peripheral, target</dt><dd>The side that starts transfers and (in SPI and I2C) makes the clock is the controller. The other side is the peripheral (SPI) or target (I2C). Here our engine is always the controller.</dd></div>
+  </dl>
+</section>
+
+<section>
+  <div class="eyebrow">1 · The idea</div>
+  <h2>Three ideas make a protocol engine</h2>
+  <p class="read">You could build a UART as a fixed state machine, then build an SPI block, then an I2C block. A protocol engine is one small processor whose program <em>is</em> that state machine, so the same hardware becomes any of the three after you load a different program. Think of it as an FSM whose state table lives in RAM: the PC is the state, and each instruction says what to output and where to go next.</p>
+  <div class="idea">
+    <div><h3>Ticks, not instructions per second</h3><p>A divider turns the 50 MHz clock into ticks: <code>.div 31</code> gives one tick every 31 clocks. The engine does one thing per tick, so you work out timing in ticks.</p></div>
+    <div><h3>Every instruction costs 1 + delay</h3><p>Each word has a 5-bit delay field. <code>set tx, 0 [13]</code> drives the pin and then holds for 13 more ticks: 14 in total. Program timing is the sum of these, with no caches and no pipeline surprises.</p></div>
+    <div><h3>Stalls are how you listen</h3><p><code>wait 1, scl</code> repeats the same tick until the pin reads 1, and <code>pull</code> waits for the host. That is how one engine handles clock stretching, start bits and an empty FIFO.</p></div>
+  </div>
+  <div class="box read">
+    <h3>Worked example: from 115,200 baud to a program</h3>
+    <ol class="calc">
+      <li>One bit lasts 50,000,000 / 115,200 ≈ 434 clocks.</li>
+      <li>One instruction can last at most 1 + 31 = 32 ticks, so a tick must be longer than one clock.</li>
+      <li>434 = 31 × 14. So <code>.div 31</code>, and every bit is 14 ticks.</li>
+      <li>Check: 50 MHz / 31 / 14 = 115,207 baud, 0.006% fast. UART tolerates a few percent, so that is fine.</li>
+    </ol>
+    <p>The program then only has to make every bit add up to 14 ticks. The UART TX tab shows how: one instruction with a delay of 12 (13 ticks) plus a 1-tick loop jump.</p>
+  </div>
+</section>
+
+<section>
+  <div class="eyebrow">2 · The instruction set</div>
+  <h2>TE-16 in one screen</h2>
+  <p class="read">An ISA (instruction set architecture) is the contract between programs and hardware: which registers exist, which instructions exist, and how each one is encoded as bits. The assembler turns each text line into one 16-bit word, and the hardware decodes those bits, much as DDCA Ch. 6 does for RISC-V with 32-bit words.</p>
+  <p class="read">State the programmer can see: <code>PC</code> (6 bits, 64 words of program RAM), counters <code>X</code> and <code>Y</code>, the output shift register <code>OSR</code> (filled by <code>pull</code>), the input shift register <code>ISR</code> (emptied by <code>push</code>), the flag <code>B</code> (the last bit read by <code>in</code>), and for each of 8 pins an output value and an output enable. A released pin (enable 0) reads as 1 through a pull-up unless something outside pulls it low.</p>
+  <div class="enc" aria-label="Instruction word layout">
+    <div><b>15–13 op</b><span>8 opcodes</span></div>
+    <div><b>12–8 delay</b><span>0–31 extra ticks</span></div>
+    <div><b>7–0 operand</b><span>pin, level, label, value</span></div>
+  </div>
+  <div class="tablebox"><table>
+    <thead><tr><th>op</th><th>Assembly</th><th>Operand bits</th><th>What it does</th><th>Ticks</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">0</td><td><code>jmp [x-- | y-- | b,] label</code></td><td class="mono">7–6 cond, 5–0 addr</td><td>Always; or if X≠0 then X−1 and jump; same for Y; or jump if B=1</td><td>1+d</td></tr>
+      <tr><td class="mono">1</td><td><code>wait 0|1, pin</code></td><td class="mono">3 level, 2–0 pin</td><td>Stall until the pin reads that level</td><td>stall, then 1+d</td></tr>
+      <tr><td class="mono">2</td><td><code>set pin, 0|1|z</code></td><td class="mono">4–3 mode, 2–0 pin</td><td>Drive 0, drive 1, or release (open drain)</td><td>1+d</td></tr>
+      <tr><td class="mono">3</td><td><code>out pin, lsb|msb [, od]</code></td><td class="mono">4 od, 3 msb, 2–0 pin</td><td>Shift one bit out of OSR onto the pin. With <code>od</code>, 0 pulls low and 1 releases</td><td>1+d</td></tr>
+      <tr><td class="mono">4</td><td><code>in pin, lsb|msb</code></td><td class="mono">3 msb, 2–0 pin</td><td>Shift the pin into ISR; copy it to B</td><td>1+d</td></tr>
+      <tr><td class="mono">5</td><td><code>ld x|y, 0..127</code></td><td class="mono">7 reg, 6–0 value</td><td>Load a counter</td><td>1+d</td></tr>
+      <tr><td class="mono">6</td><td><code>pull</code> / <code>push</code></td><td class="mono">0 = pull, 1 = push</td><td>Pull: host byte → OSR (stalls if none). Push: ISR → host, clear ISR</td><td>1+d</td></tr>
+      <tr><td class="mono">7</td><td>reserved</td><td class="mono">—</td><td>Halts the engine. Kept free for our differentiator (CRC, capture…)</td><td>—</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note read">Directives: <code>.div N</code> sets the tick divider and <code>.pin name 0-7</code> names a pin. Inputs are read as the pin stood on the previous tick, which is what a registered input gives you. Unused memory holds <code>0x0000</code>, which decodes as <code>jmp 0</code>. In assembly, <code>[n]</code> after an instruction is its delay and <code>;</code> starts a comment.</p>
+
+  <div class="box read">
+    <h3>Encoding one instruction by hand</h3>
+    <p><code>set tx, 0 [13]</code> with <code>tx</code> on pin 0: opcode 2 is <code>010</code>, delay 13 is <code>01101</code>, and the operand holds mode 0 (drive 0) in bits 4–3 and pin 0 in bits 2–0.</p>
+    <div class="enc bits" aria-label="Encoding of set tx, 0 [13]">
+      <div><b>010</b><span>op 2 = set</span></div>
+      <div><b>01101</b><span>delay 13</span></div>
+      <div><b>000 00 000</b><span>unused, mode 0, pin 0</span></div>
+    </div>
+    <p>Together that is <code>0100 1101 0000 0000</code> = <code>0x4D00</code>, which is the word you will find at address 03 in the UART TX listing. Changing the delay to 12 and the opcode to 3 (<code>out</code>) gives <code>0x6C00</code> at address 04.</p>
+  </div>
+
+  <div class="box read">
+    <h3>Three things to get right when reading a program</h3>
+    <p><b>Each tick is one of three kinds.</b> An <i>execute</i> tick does the instruction's work. A <i>delay</i> tick does nothing while the delay counter runs down; pins keep their values. A <i>stall</i> tick repeats a <code>wait</code> or <code>pull</code> that cannot finish yet. The register panel under each waveform names the kind.</p>
+    <p><b>Loops run one more time than the number you load.</b> <code>jmp x--, bit</code> means "if X is not 0, subtract 1 and jump". After <code>ld x, 7</code> it jumps for X = 7, 6, … 1 and falls through when X is 0, so the loop body runs 8 times.</p>
+    <p><b>Shifting decides the bit order.</b> <code>out pin, lsb</code> puts OSR bit 0 on the pin and shifts OSR right, so the next bit moves into place. For 0x48 (<code>01001000</code>) the pin sees 0, 0, 0, 1, 0, 0, 1, 0. With <code>msb</code> it takes bit 7 and shifts left. <code>in</code> works the same way in reverse.</p>
+  </div>
+</section>
+
+<section id="lab">
+  <div class="eyebrow">3 · The lab</div>
+  <h2>Run each protocol</h2>
+  <div class="read" style="display:flex;flex-direction:column;gap:8px">
+    <p>Each tab has the same bench. Read the explanation and the walkthrough, then change the program or the inputs and press <b>Assemble and run</b> (or Ctrl+Enter in the editor).</p>
+    <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
+      <li><b>Machine code</b> shows each word the assembler produced, with its address and the decoded instruction.</li>
+      <li><b>Waveform</b>: one row per named pin, high or low over time. The line colour says who is setting the level. Below the pins, <b>instr</b> shows which instruction ran on each tick (a wide block is a delay or a stall), and <b>checker</b> shows what the independent model of the other device saw.</li>
+      <li><b>Click the waveform</b> or drag the tick slider to move the cursor. The panel below it shows the registers at that tick, and the listing highlights the instruction.</li>
+      <li>The <b>verdict</b> line compares what the other device received with what should have been sent.</li>
+    </ul>
+  </div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div id="panel" style="display:flex;flex-direction:column;gap:16px"></div>
+</section>
+
+<section>
+  <div class="eyebrow">4 · From ISA to hardware</div>
+  <h2>The same ISA as a Verilog core</h2>
+  <div class="read" style="display:flex;flex-direction:column;gap:10px">
+    <p>The simulator above is a loop: fetch, decode, act, once per tick. The hardware is the same loop as a register-transfer design in the single-cycle style of DDCA 7.3. <code>PC</code> addresses the program RAM. The word's fields drive a small decoder. One clocked block updates <code>PC</code>, the delay counter, <code>X</code>/<code>Y</code>, the shift registers and the pin registers. A stall (<code>wait</code> not met, or <code>pull</code> with no byte) just withholds the update.</p>
+    <p>Reading <code>te16_core.v</code> (open it below), the pieces map like this:</p>
+    <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
+      <li><b>Program RAM</b> (<code>reg [15:0] mem [0:63]</code>): written by the host through <code>prog_we</code>, read with no clock (<code>w = mem[pc]</code>), so an instruction is fetched and executed in the same cycle.</li>
+      <li><b>Divider</b> (<code>divcnt</code>, <code>tick</code>): a counter that pulses <code>tick</code> once every <code>div</code> clocks. Every register update is gated by <code>tick</code>, so the engine runs slower without needing a slower clock.</li>
+      <li><b>Decoder</b>: plain wires that slice the word into <code>op</code>, <code>d</code>, <code>a</code>, <code>pin</code> and <code>msb</code>, as in the RISC-V decoder of DDCA 7.3.</li>
+      <li><b>Stall and execute</b>: <code>stall</code> is true for an unmet <code>wait</code>, a <code>pull</code> with an empty FIFO, or opcode 7. <code>exec</code> is a tick with no delay left and no stall. A stalled tick changes nothing, so the same instruction is tried again next tick.</li>
+      <li><b>State update</b>: one <code>always @(posedge clk)</code> block. A delay tick only counts <code>dly</code> down. An execute tick reloads <code>dly</code>, advances <code>pc</code>, and then the <code>case (op)</code> does that instruction's work.</li>
+      <li><b>Pins</b>: <code>pin_out</code> and <code>pin_oe</code> leave the core separately. At the chip boundary a tri-state pad drives <code>pin_out</code> when <code>pin_oe</code> is 1 and floats otherwise.</li>
+    </ul>
+    <p>"Lockstep" means running the Verilog and the JavaScript model side by side on the same inputs and comparing their state after every tick, so the first difference points to the exact tick and register that went wrong. The core was simulated with Icarus Verilog against this page's model: the four programs plus a NACK case, with identical inputs per tick and the full state (PC, delay, X, Y, OSR, ISR, B, pin enables and outputs) compared after every tick. All five runs match, 1,201 ticks in total. A deliberately broken copy (<code>x != 0</code> changed to <code>x &gt; 1</code>) fails the comparison, so the check can catch bugs. The lockstep runs used <code>div = 1</code>; the divider itself was not part of that comparison.</p>
+  </div>
+  <div class="stats">
+    <div><b>3,121</b><span>generic Yosys cells for the whole core</span></div>
+    <div><b>1,024 / 1,106</b><span>flip-flops that are program memory (64 × 16)</span></div>
+    <div><b>842</b><span>muxes, most of them the 64-to-1 read path</span></div>
+  </div>
+  <p class="note read">Where the area goes: 64 words × 16 bits is 1,024 bits, and stored in flip-flops each bit is one flip-flop. Reading one word out of 64 needs a 64-to-1 multiplexer for each of the 16 bits. The instruction logic itself is small by comparison. These are generic cells from Yosys <code>synth -flatten</code>, not IHP SG13CMOS5L cells, and nothing has been timed. They show that memory, not instruction logic, sets the area. That is the trade DEC-02 has to measure: latches or an SRAM macro instead of flip-flops, and fewer words or narrower ones.</p>
+  <details><summary>te16_core.v</summary><pre class="src" id="vsrc">// TE-16 teaching engine core: one instruction per tick, 1 + delay ticks each.
+// 16-bit words: [15:13] op  [12:8] delay  [7:0] operand.  64-word program RAM.
+`default_nettype none
+module te16_core (
+    input  wire        clk,
+    input  wire        rst_n,
+    input  wire [15:0] div,        // one tick every div clocks (0 behaves like 1)
+    input  wire        run,        // 0 = hold, so the host can load the program
+    input  wire        prog_we,
+    input  wire [5:0]  prog_addr,
+    input  wire [15:0] prog_data,
+    input  wire [7:0]  pin_in,     // already synchronized pin levels
+    output reg  [7:0]  pin_out,
+    output reg  [7:0]  pin_oe,     // 1 = drive pin_out, 0 = release (Hi-Z)
+    input  wire        tx_valid,   // host -&gt; engine byte available (PULL)
+    input  wire [7:0]  tx_data,
+    output wire        tx_pop,
+    output wire        rx_push,    // engine -&gt; host byte (PUSH)
+    output wire [7:0]  rx_data
+);
+  reg [15:0] mem [0:63];
+  always @(posedge clk) if (prog_we) mem[prog_addr] &lt;= prog_data;
+
+  // clock divider: the whole engine advances on tick
+  reg [15:0] divcnt;
+  wire tick = run &amp;&amp; (divcnt + 16'd1 &gt;= div);
+  always @(posedge clk)
+    if (!rst_n || !run) divcnt &lt;= 0;
+    else divcnt &lt;= tick ? 16'd0 : divcnt + 16'd1;
+
+  reg [5:0] pc;
+  reg [4:0] dly;
+  reg [7:0] x, y, osr, isr;
+  reg       b;
+
+  wire [15:0] w   = mem[pc];       // combinational read: flip-flop RAM
+  wire [2:0]  op  = w[15:13];
+  wire [4:0]  d   = w[12:8];
+  wire [7:0]  a   = w[7:0];
+  wire [2:0]  pin = a[2:0];
+  wire        msb = a[3];
+  wire        inbit = pin_in[pin];
+  wire        outbit = msb ? osr[7] : osr[0];
+
+  wire stall = (op == 3'd1 &amp;&amp; inbit != a[3])            // WAIT not satisfied
+             || (op == 3'd6 &amp;&amp; !a[0] &amp;&amp; !tx_valid)       // PULL with nothing to pull
+             || (op == 3'd7);                            // reserved: halt
+  wire exec  = tick &amp;&amp; dly == 0 &amp;&amp; !stall;
+
+  reg take;
+  always @* case (a[7:6])
+    2'd0: take = 1'b1;
+    2'd1: take = x != 0;
+    2'd2: take = y != 0;
+    default: take = b;
+  endcase
+
+  assign tx_pop  = exec &amp;&amp; op == 3'd6 &amp;&amp; !a[0];
+  assign rx_push = exec &amp;&amp; op == 3'd6 &amp;&amp;  a[0];
+  assign rx_data = isr;
+
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      pc &lt;= 0; dly &lt;= 0; x &lt;= 0; y &lt;= 0; osr &lt;= 0; isr &lt;= 0; b &lt;= 0;
+      pin_out &lt;= 0; pin_oe &lt;= 0;
+    end else if (tick &amp;&amp; dly != 0) begin
+      dly &lt;= dly - 5'd1;
+    end else if (exec) begin
+      dly &lt;= d;
+      pc  &lt;= pc + 6'd1;
+      case (op)
+        3'd0: if (take) begin                                        // JMP
+                pc &lt;= a[5:0];
+                if (a[7:6] == 2'd1) x &lt;= x - 8'd1;
+                if (a[7:6] == 2'd2) y &lt;= y - 8'd1;
+              end
+        3'd2: case (a[4:3])                                          // SET
+                2'd0: begin pin_oe[pin] &lt;= 1'b1; pin_out[pin] &lt;= 1'b0; end
+                2'd1: begin pin_oe[pin] &lt;= 1'b1; pin_out[pin] &lt;= 1'b1; end
+                2'd2: pin_oe[pin] &lt;= 1'b0;
+                default: ;
+              endcase
+        3'd3: begin                                                  // OUT
+                osr &lt;= msb ? {osr[6:0], 1'b0} : {1'b0, osr[7:1]};
+                if (a[4]) begin pin_out[pin] &lt;= 1'b0; pin_oe[pin] &lt;= ~outbit; end
+                else      begin pin_out[pin] &lt;= outbit; pin_oe[pin] &lt;= 1'b1; end
+              end
+        3'd4: begin                                                  // IN
+                isr &lt;= msb ? {isr[6:0], inbit} : {inbit, isr[7:1]};
+                b   &lt;= inbit;
+              end
+        3'd5: if (a[7]) y &lt;= {1'b0, a[6:0]}; else x &lt;= {1'b0, a[6:0]};  // LD
+        3'd6: if (a[0]) isr &lt;= 8'd0; else osr &lt;= tx_data;            // PUSH / PULL
+        default: ;                                                   // WAIT: nothing to do
+      endcase
+    end
+  end
+endmodule
+</pre></details>
+</section>
+
+<section>
+  <div class="eyebrow">5 · Exercises</div>
+  <h2>Change the programs</h2>
+  <ol class="ex">
+    <li><b>Two stop bits.</b> Make UART TX send 8N2. Which single number changes, and what happens to the gap between frames?
+      <details><summary>Hint</summary>Two stop bits means the line stays high for at least 28 ticks before the next start bit. Only the stop bit's delay has to change. Remember that the <code>jmp</code>, <code>pull</code> and <code>ld</code> after it already add 3 high ticks.</details></li>
+    <li><b>Framing error.</b> In UART RX, sample the stop bit with <code>in</code> and use <code>jmp b, …</code> to skip <code>push</code> when it reads 0. Watch out: an extra <code>in</code> shifts ISR one more place.
+      <details><summary>Hint</summary>After the bit loop you are in the middle of data bit 7, so the stop bit's middle is 14 ticks later. <code>jmp b</code> jumps when B is 1, so use it to jump <em>to</em> the <code>push</code> and let a 0 fall through to an error path. The catch: the extra <code>in</code> shifts the stop bit into ISR bit 7 and pushes data bit 0 out. TE-16 has no way to read a pin into B without shifting, so this exercise is really an ISA question: which small change fixes it (a <code>jmp pin</code> condition, or an <code>in</code> that only sets B)?</details></li>
+    <li><b>Find the receive margin.</b> Move the mismatch slider until RX fails. This program has a window of about −5.75% to +5.25%. Why is it asymmetric? (Hint: how late after the real edge does <code>wait</code> notice it?)
+      <details><summary>Hint</summary><code>wait</code> can only notice the edge late, never early, so every sample already sits slightly after the true middle. A slow far side (bits longer) drifts away from that offset, a fast one drifts towards it. Change <code>[19]</code> to <code>[18]</code> and measure again.</details></li>
+    <li><b>SPI mode 1.</b> CPHA=1 shifts data on the rising edge and samples on the falling edge. Rewrite the bit loop. The peripheral model here is mode 0, so expect its received byte to change.
+      <details><summary>Hint</summary>Move <code>out mosi</code> to just after <code>set sck, 1</code>, and <code>in miso</code> to just after <code>set sck, 0</code>. Keep the high and low times at 4 ticks each by moving the delays around.</details></li>
+    <li><b>Side-set.</b> The SPI loop spends whole instructions on SCK. Take 2 bits from the delay field for "also set pin 0 to this value". How many instructions does the loop need now, and what does that do to the maximum SCK?
+      <details><summary>Hint</summary>With side-set, <code>out mosi</code> can also drive SCK low and <code>in miso</code> can drive it high. The loop becomes <code>out</code>, <code>in</code>, <code>jmp</code>. What is the cost? The delay field shrinks to 3 bits, so long delays (UART's 13) no longer fit in one instruction.</details></li>
+    <li><b>The NACK leftover.</b> In I2C, send <code>A2 42</code> (address 0x51, which nobody answers). The data byte stays in the FIFO and becomes the next transfer's address. Fix this in the program or the host protocol.
+      <details><summary>Hint</summary>In the program: on a NACK, <code>pull</code> the remaining bytes and throw them away before STOP (Y tells you how many are left). In the host protocol: have the host send one byte at a time and read the ACK bits before sending more. Which is easier to explain in a datasheet?</details></li>
+    <li><b>400 kHz.</b> Change <code>.div 50</code> to 13. Check the spec: fast mode needs SCL low for at least 1.3 µs and high for at least 0.6 µs. Rebalance the ticks so the low time has margin.
+      <details><summary>Hint</summary>At <code>.div 13</code> a tick is 0.26 µs, so 10 ticks per bit gives 385 kHz. Low 5 ticks is 1.30 µs, exactly the minimum, with no margin. Try low 6 and high 4: 1.56 µs and 1.04 µs.</details></li>
+    <li><b>Hold CS for a whole command.</b> Change the SPI program so CS stays low for two bytes in a row, like the I2C program uses <code>Y</code> to send an address and a data byte.
+      <details><summary>Hint</summary>Put <code>ld y, 1</code> before <code>set cs, 0</code>, add a <code>byte:</code> label on <code>ld x, 7</code>, and after <code>push</code> use <code>jmp y--, more</code> with <code>more: pull</code> / <code>jmp byte</code>. The peripheral model then receives 9F 00 in one select. It only loads a new reply when CS falls, so the checker will flag the second reply byte (FF): that is the model's limit, not your program's.</details></li>
+  </ol>
+</section>
+</div>
+
+<script>
+// TE-16 teaching engine: assembler, cycle model, and independent protocol models.
+// The same file runs in the browser (lab.html) and in node (test_engine.js).
+(function (root) {
+  'use strict';
+  const CLK_HZ = 50e6;
+  const MEM = 64;
+  const OP = { jmp: 0, wait: 1, set: 2, out: 3, in: 4, ld: 5, fifo: 6 };
+  const COND = { '': 0, 'x--': 1, 'y--': 2, b: 3 };
+  const NAMES = ['jmp', 'wait', 'set', 'out', 'in', 'ld', 'fifo', 'resv'];
+
+  // ---------- assembler: two passes, like DDCA 6.5.4 ----------
+  function assemble(src) {
+    const labels = {}, pins = {}, items = [], errors = [];
+    let div = 1;
+    const lines = src.split('\n');
+    lines.forEach((raw, i) => {
+      let line = raw.replace(/;.*$/, '').trim();
+      let m;
+      while ((m = line.match(/^([A-Za-z_]\w*):\s*/))) {
+        if (m[1] in labels) errors.push(`line ${i + 1}: label "${m[1]}" defined twice`);
+        labels[m[1]] = items.length;
+        line = line.slice(m[0].length);
+      }
+      if (!line) return;
+      if (line[0] === '.') {
+        const p = line.split(/\s+/);
+        if (p[0] === '.div' && /^\d+$/.test(p[1]) && +p[1] >= 1 && +p[1] <= 65535) div = +p[1];
+        else if (p[0] === '.pin' && /^[A-Za-z_]\w*$/.test(p[1] || '') && /^[0-7]$/.test(p[2] || '')) pins[p[1]] = +p[2];
+        else errors.push(`line ${i + 1}: bad directive "${line}" (use .div N or .pin name 0-7)`);
+        return;
+      }
+      let delay = 0;
+      m = line.match(/\[\s*(\d+)\s*\]\s*$/);
+      if (m) { delay = +m[1]; line = line.slice(0, m.index).trim(); }
+      const sp = line.search(/\s/);
+      const mnem = (sp < 0 ? line : line.slice(0, sp)).toLowerCase();
+      const args = sp < 0 ? [] : line.slice(sp).split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+      items.push({ line: i, mnem, args, delay });
+    });
+    if (items.length > MEM) errors.push(`program has ${items.length} instructions; memory holds ${MEM}`);
+
+    const words = [];
+    const pinOf = (s, it) => {
+      if (s in pins) return pins[s];
+      if (/^[0-7]$/.test(s)) return +s;
+      throw `unknown pin "${s}" (declare it with .pin ${s} N)`;
+    };
+    const dir = s => { if (s === 'lsb') return 0; if (s === 'msb') return 1; throw `expected lsb or msb, got "${s}"`; };
+    const want = (it, n) => { if (it.args.length !== n) throw `${it.mnem} takes ${n} operand${n === 1 ? '' : 's'}`; };
+    for (const it of items) {
+      try {
+        if (it.delay > 31) throw `delay [${it.delay}] too large; the field holds 0-31`;
+        let op, a;
+        switch (it.mnem) {
+          case 'jmp': {
+            let cond = '', target;
+            if (it.args.length === 1) target = it.args[0];
+            else { want(it, 2); cond = it.args[0]; target = it.args[1]; }
+            if (!(cond in COND)) throw `unknown condition "${cond}" (use x--, y-- or b)`;
+            if (!(target in labels)) throw `unknown label "${target}"`;
+            op = OP.jmp; a = (COND[cond] << 6) | labels[target]; break;
+          }
+          case 'wait': {
+            want(it, 2);
+            if (!/^[01]$/.test(it.args[0])) throw 'wait level must be 0 or 1';
+            op = OP.wait; a = (+it.args[0] << 3) | pinOf(it.args[1]); break;
+          }
+          case 'set': {
+            want(it, 2);
+            const mode = { '0': 0, '1': 1, z: 2 }[it.args[1]];
+            if (mode === undefined) throw 'set value must be 0, 1 or z';
+            op = OP.set; a = (mode << 3) | pinOf(it.args[0]); break;
+          }
+          case 'out': {
+            if (it.args.length !== 2 && it.args.length !== 3) throw 'out takes pin, lsb|msb [, od]';
+            const od = it.args[2] === undefined ? 0 : (it.args[2] === 'od' ? 1 : (() => { throw 'third operand must be od'; })());
+            op = OP.out; a = (od << 4) | (dir(it.args[1]) << 3) | pinOf(it.args[0]); break;
+          }
+          case 'in': {
+            want(it, 2);
+            op = OP.in; a = (dir(it.args[1]) << 3) | pinOf(it.args[0]); break;
+          }
+          case 'ld': {
+            want(it, 2);
+            const reg = { x: 0, y: 1 }[it.args[0]];
+            if (reg === undefined) throw 'ld register must be x or y';
+            if (!/^\d+$/.test(it.args[1]) || +it.args[1] > 127) throw 'ld value must be 0-127';
+            op = OP.ld; a = (reg << 7) | +it.args[1]; break;
+          }
+          case 'pull': want(it, 0); op = OP.fifo; a = 0; break;
+          case 'push': want(it, 0); op = OP.fifo; a = 1; break;
+          default: throw `unknown instruction "${it.mnem}"`;
+        }
+        words.push((op << 13) | (it.delay << 8) | a);
+      } catch (e) {
+        errors.push(`line ${it.line + 1}: ${e}`);
+        words.push(0);
+      }
+    }
+    const lineOfAddr = items.map(it => it.line);
+    return { words, errors, labels, pins, div, lineOfAddr, count: items.length };
+  }
+
+  function disasm(w, pinNames) {
+    const op = w >> 13, d = (w >> 8) & 31, a = w & 255;
+    const pn = p => (pinNames && pinNames[p]) || String(p);
+    const dl = d ? ` [${d}]` : '';
+    switch (op) {
+      case 0: return `jmp ${['', 'x--, ', 'y--, ', 'b, '][a >> 6]}${a & 63}${dl}`;
+      case 1: return `wait ${(a >> 3) & 1}, ${pn(a & 7)}${dl}`;
+      case 2: return `set ${pn(a & 7)}, ${['0', '1', 'z', '?'][(a >> 3) & 3]}${dl}`;
+      case 3: return `out ${pn(a & 7)}, ${(a >> 3) & 1 ? 'msb' : 'lsb'}${(a >> 4) & 1 ? ', od' : ''}${dl}`;
+      case 4: return `in ${pn(a & 7)}, ${(a >> 3) & 1 ? 'msb' : 'lsb'}${dl}`;
+      case 5: return `ld ${a >> 7 ? 'y' : 'x'}, ${a & 127}${dl}`;
+      case 6: return (a & 1 ? 'push' : 'pull') + dl;
+      default: return 'reserved';
+    }
+  }
+
+  // ---------- cycle model ----------
+  // One loop iteration = one tick (clk / div). Every executed instruction takes
+  // 1 + delay ticks. WAIT and PULL stall (repeat the same tick) until ready.
+  // Inputs read at tick t see the bus as resolved at tick t-1 (a registered input).
+  function simulate(prog, world, hostBytes, maxTicks) {
+    const mem = new Array(MEM).fill(0);
+    prog.words.forEach((w, i) => { mem[i] = w; });
+    const st = { pc: 0, dly: 0, x: 0, y: 0, osr: 0, isr: 0, b: 0, out: 0, oe: 0, last: 0 };
+    const txq = hostBytes.slice(), rx = [];
+    let bus = 0xff;                       // everything pulled up before tick 0
+    const trace = [];
+    let idle = 0, halted = false;
+    for (let t = 0; t < maxTicks; t++) {
+      const seen = bus;
+      const rec = { t, seen, txValid: txq.length > 0 };
+      if (st.dly > 0) { st.dly--; rec.kind = 'delay'; rec.pc = st.last; }
+      else {
+        const pc = st.pc, w = mem[pc], op = w >> 13, d = (w >> 8) & 31, a = w & 255;
+        const pin = a & 7, inbit = (seen >> pin) & 1;
+        let next = (pc + 1) % MEM, stall = false;
+        switch (op) {
+          case 0: {
+            const c = a >> 6;
+            let take = c === 0 || (c === 1 && st.x !== 0) || (c === 2 && st.y !== 0) || (c === 3 && st.b === 1);
+            if (take && c === 1) st.x--;
+            if (take && c === 2) st.y--;
+            if (take) next = a & 63;
+            break;
+          }
+          case 1: if (inbit !== ((a >> 3) & 1)) stall = true; break;
+          case 2: {
+            const mode = (a >> 3) & 3;
+            if (mode === 2) st.oe &= ~(1 << pin);
+            else if (mode < 2) { st.oe |= 1 << pin; st.out = (st.out & ~(1 << pin)) | (mode << pin); }
+            break;
+          }
+          case 3: {
+            const msb = (a >> 3) & 1, od = (a >> 4) & 1;
+            const bit = msb ? (st.osr >> 7) & 1 : st.osr & 1;
+            st.osr = msb ? (st.osr << 1) & 255 : st.osr >> 1;
+            if (od) { st.out &= ~(1 << pin); if (bit) st.oe &= ~(1 << pin); else st.oe |= 1 << pin; }
+            else { st.oe |= 1 << pin; st.out = (st.out & ~(1 << pin)) | (bit << pin); }
+            break;
+          }
+          case 4: {
+            st.isr = (a >> 3) & 1 ? ((st.isr << 1) | inbit) & 255 : (st.isr >> 1) | (inbit << 7);
+            st.b = inbit; break;
+          }
+          case 5: if (a >> 7) st.y = a & 127; else st.x = a & 127; break;
+          case 6:
+            if (a & 1) { rx.push(st.isr); rec.pushed = st.isr; st.isr = 0; }
+            else if (txq.length) { st.osr = txq.shift(); rec.pulled = st.osr; }
+            else stall = true;
+            break;
+          default: stall = true; halted = true;
+        }
+        rec.pc = pc;
+        if (stall) rec.kind = 'stall';
+        else { rec.kind = 'exec'; st.dly = d; st.pc = next; st.last = pc; }
+      }
+      // resolve the bus: the engine's drive plus whatever the outside world drives
+      const ext = world.drive(t);
+      let v = 0;
+      rec.who = [];
+      for (let p = 0; p < 8; p++) {
+        const eng = (st.oe >> p) & 1 ? ((st.out >> p) & 1) : null;
+        const e = ext[p];                 // undefined, 'low', 0 or 1
+        let val, who;
+        if (eng !== null && e !== undefined) {
+          val = (eng === 0 || e === 'low' || e === 0) ? 0 : 1;
+          who = (eng === 0 && (e === 'low' || e === 0)) ? 'both' : (eng === 0 ? 'engine' : (val === 0 ? 'conflict' : 'engine'));
+        } else if (eng !== null) { val = eng; who = 'engine'; }
+        else if (e !== undefined) { val = e === 'low' ? 0 : e; who = 'world'; }
+        else { val = 1; who = 'pullup'; }
+        v |= val << p;
+        rec.who.push(who);
+      }
+      bus = v;
+      world.observe(t, bus);
+      Object.assign(rec, { bus, x: st.x, y: st.y, osr: st.osr, isr: st.isr, b: st.b, out: st.out, oe: st.oe, nextPc: st.pc, dly: st.dly });
+      trace.push(rec);
+      if (halted) { rec.halt = true; break; }
+      idle = (rec.kind === 'stall' && txq.length === 0 && world.quiet(t)) ? idle + 1 : 0;
+      if (idle > 24) break;
+    }
+    return { trace, rx, halted };
+  }
+
+  // ---------- independent protocol models (written from the protocol rules, not from the programs) ----------
+  const bitOf = (bus, p) => (bus >> p) & 1;
+
+  // UART receiver used as a checker for TX: find the start edge, sample mid-bit.
+  function decodeUart(trace, pin, div, baud) {
+    const bitClk = CLK_HZ / baud, frames = [];
+    let t = 1;
+    while (t < trace.length) {
+      if (bitOf(trace[t - 1].bus, pin) === 1 && bitOf(trace[t].bus, pin) === 0) {
+        const edge = t * div, bits = [], ticks = [];
+        let ok = true;
+        for (let k = 0; k < 10; k++) {
+          const st = Math.floor((edge + (k + 0.5) * bitClk) / div);
+          if (st >= trace.length) { ok = false; break; }
+          bits.push(bitOf(trace[st].bus, pin)); ticks.push(st);
+        }
+        if (!ok) break;
+        let byte = 0;
+        for (let k = 0; k < 8; k++) byte |= bits[k + 1] << k;
+        frames.push({ start: t, byte, startOk: bits[0] === 0, stopOk: bits[9] === 1, ticks, bits });
+        t = ticks[9] + 1;
+      } else t++;
+    }
+    return frames;
+  }
+
+  function uartTxWorld() {
+    return { drive: () => [], observe() {}, quiet: () => true };
+  }
+
+  // A UART transmitter with its own clock, possibly mismatched by errPct.
+  function uartRxWorld(pin, div, baud, bytes, errPct, startClk) {
+    const bitClk = (CLK_HZ / baud) / (1 + errPct / 100);
+    const frameClk = 11 * bitClk;            // 10 bits + one idle bit between frames
+    const end = startClk + bytes.length * frameClk;
+    return {
+      bitClk,
+      level(c) {
+        if (c < startClk || c >= end) return 1;
+        const f = Math.floor((c - startClk) / frameClk);
+        const k = Math.floor((c - startClk - f * frameClk) / bitClk);
+        if (k === 0) return 0;
+        if (k >= 1 && k <= 8) return (bytes[f] >> (k - 1)) & 1;
+        return 1;
+      },
+      drive(t) { const e = []; e[pin] = this.level(t * div); return e; },
+      observe() {},
+      quiet(t) { return t * div > end; },
+    };
+  }
+
+  // SPI mode 0 peripheral: MISO changes after SCK falls (and when CS falls), MOSI is sampled when SCK rises.
+  function spiWorld(pins, responses) {
+    const m = { cs: 1, sck: 0, byteIdx: 0, cur: 0, outIdx: 0, rxBits: 0, rxCount: 0, received: [], events: [] };
+    return {
+      model: m,
+      drive() { const e = []; if (m.cs === 0) e[pins.miso] = (m.cur >> (7 - Math.min(m.outIdx, 7))) & 1; return e; },
+      observe(t, bus) {
+        const cs = bitOf(bus, pins.cs), sck = bitOf(bus, pins.sck);
+        if (m.cs === 1 && cs === 0) {
+          m.cur = responses.length ? responses[m.byteIdx % responses.length] : 0xff;
+          m.byteIdx++; m.outIdx = 0; m.rxBits = 0; m.rxCount = 0;
+          m.events.push({ t, label: 'CS low' });
+        }
+        if (cs === 0 && m.sck === 0 && sck === 1) {
+          m.rxBits = ((m.rxBits << 1) | bitOf(bus, pins.mosi)) & 255;
+          m.events.push({ t, label: String(bitOf(bus, pins.mosi)), kind: 'bit' });
+          if (++m.rxCount === 8) { m.received.push(m.rxBits); m.events.push({ t, label: 'got 0x' + hex2(m.rxBits), kind: 'byte' }); m.rxCount = 0; }
+        }
+        if (cs === 0 && m.sck === 1 && sck === 0) m.outIdx++;
+        if (m.cs === 0 && cs === 1) m.events.push({ t, label: 'CS high' });
+        m.cs = cs; m.sck = sck;
+      },
+      quiet: () => m.cs === 1,
+    };
+  }
+
+  // I2C target (peripheral) at address addr7: ACKs its address and every data byte,
+  // optionally stretches SCL after acknowledging the address.
+  function i2cWorld(pins, addr7, stretchTicks) {
+    const m = { scl: 1, sda: 1, state: 'idle', n: 0, sh: 0, ackPhase: false, matched: false, isAddr: false,
+      sdaLow: false, holdUntil: -1, received: [], events: [] };
+    return {
+      model: m,
+      drive(t) {
+        const e = [];
+        if (m.sdaLow) e[pins.sda] = 'low';
+        if (t <= m.holdUntil) e[pins.scl] = 'low';
+        return e;
+      },
+      observe(t, bus) {
+        const scl = bitOf(bus, pins.scl), sda = bitOf(bus, pins.sda);
+        if (m.scl === 1 && scl === 1 && m.sda !== sda) {
+          if (sda === 0) { m.state = 'addr'; m.n = 0; m.sh = 0; m.ackPhase = false; m.events.push({ t, label: 'START', kind: 'cond' }); }
+          else { m.state = 'idle'; m.sdaLow = false; m.events.push({ t, label: 'STOP', kind: 'cond' }); }
+        }
+        if (m.scl === 0 && scl === 1 && (m.state === 'addr' || m.state === 'data' || m.state === 'ignore')) {
+          if (!m.ackPhase) { m.sh = ((m.sh << 1) | sda) & 255; m.n++; m.events.push({ t, label: String(sda), kind: 'bit' }); }
+          else m.events.push({ t, label: sda ? 'NACK' : 'ACK', kind: sda ? 'nack' : 'ack' });
+        }
+        if (m.scl === 1 && scl === 0 && m.state !== 'idle') {
+          if (!m.ackPhase && m.n === 8) {
+            m.ackPhase = true; m.n = 0;
+            if (m.state === 'addr') {
+              m.isAddr = true;
+              m.matched = (m.sh >> 1) === addr7 && (m.sh & 1) === 0;
+              m.events.push({ t, label: `addr 0x${hex2(m.sh >> 1)} ${m.sh & 1 ? 'R' : 'W'}`, kind: 'byte' });
+              m.sdaLow = m.matched;
+            } else if (m.state === 'data') {
+              m.isAddr = false; m.received.push(m.sh); m.sdaLow = true;
+              m.events.push({ t, label: 'data 0x' + hex2(m.sh), kind: 'byte' });
+            }
+          } else if (m.ackPhase) {
+            m.ackPhase = false; m.sdaLow = false;
+            if (m.state === 'addr') {
+              m.state = m.matched ? 'data' : 'ignore';
+              if (m.matched && stretchTicks > 0) { m.holdUntil = t + stretchTicks; m.events.push({ t, label: `stretch ${stretchTicks}`, kind: 'cond' }); }
+            }
+          }
+        }
+        m.scl = scl; m.sda = sda;
+      },
+      quiet: () => m.state === 'idle',
+    };
+  }
+
+  const hex2 = n => n.toString(16).toUpperCase().padStart(2, '0');
+
+  // ---------- the example programs ----------
+  const PROGRAMS = {
+    uart_tx: `; UART transmitter, 8N1, LSB first, 115200 baud
+; 50 MHz / 31 = one tick every 0.62 us.  14 ticks = 434 clocks = 1 bit.
+.div 31
+.pin tx 0
+
+        set tx, 1               ; idle line is high
+start:  pull                    ; wait for a byte from the host -> OSR
+        ld x, 7                 ; 8 data bits: loop runs while x-- != 0
+        set tx, 0       [13]    ; start bit: 1 + 13 = 14 ticks
+bit:    out tx, lsb     [12]    ; data bit: 13 ticks here...
+        jmp x--, bit            ; ...+ 1 tick here = 14
+        set tx, 1       [13]    ; stop bit (the line stays high until the next start)
+        jmp start
+`,
+    uart_rx: `; UART receiver, 8N1, LSB first, 115200 baud
+.div 31
+.pin rx 0
+
+start:  wait 0, rx              ; stall until the start bit pulls the line low
+        ld x, 7         [19]    ; wait 1.5 bits so we sample in the middle of bit 0
+bit:    in rx, lsb      [12]    ; shift the line into ISR (13 ticks)...
+        jmp x--, bit            ; ...+ 1 = 14 ticks per bit
+        push                    ; hand the byte to the host, clear ISR
+        wait 1, rx              ; stop bit must be high before looking for a new start
+        jmp start
+`,
+    spi: `; SPI controller, mode 0 (CPOL=0, CPHA=0), MSB first, full duplex
+; 50 MHz / 2 = 25 MHz ticks; SCK period 8 ticks = 3.125 MHz
+.div 2
+.pin sck 0
+.pin mosi 1
+.pin miso 2
+.pin cs 3
+
+        set sck, 0
+        set cs, 1
+start:  pull                    ; byte to send -> OSR
+        set cs, 0               ; select the peripheral
+        ld x, 7
+bit:    out mosi, msb   [1]     ; SCK low: change MOSI       (2 ticks)
+        set sck, 1      [1]     ; rising edge: both sides sample (2 ticks)
+        in miso, msb    [1]     ; we sample MISO while SCK is high (2 ticks)
+        set sck, 0              ; falling edge: peripheral changes MISO
+        jmp x--, bit            ; low time = 1 + 1 + 2 = 4 ticks
+        push                    ; received byte -> host
+        set cs, 1
+        jmp start
+`,
+    i2c: `; I2C controller: START, address byte, data byte, STOP, 100 kHz
+; Open drain: "0" pulls the line low, "z" releases it and the pull-up makes it 1.
+; 50 MHz / 50 = 1 MHz ticks. SCL low 5 ticks + high 5 ticks = 10 us = 100 kHz.
+.div 50
+.pin scl 0
+.pin sda 1
+
+        set scl, z
+        set sda, z
+start:  ld y, 1                 ; two bytes per transfer: address, then data
+        pull                    ; first byte from the host: (address << 1) | R/W
+        set sda, 0      [4]     ; START: SDA falls while SCL is high
+        set scl, 0
+byte:   ld x, 7
+bit:    out sda, msb, od [2]    ; SCL low: put the bit on SDA (0 = pull, 1 = release)
+        set scl, z              ; release SCL
+        wait 1, scl     [3]     ; clock stretching: wait until SCL really is high
+        set scl, 0
+        jmp x--, bit
+        set sda, z      [2]     ; 9th clock: let go of SDA so the target can ACK
+        set scl, z
+        wait 1, scl     [2]
+        in sda, msb             ; sample ACK (0) or NACK (1); also sets flag b
+        set scl, 0
+        jmp b, stop             ; NACK: give up
+        jmp y--, more
+        jmp stop
+more:   pull                    ; next byte from the host
+        jmp byte
+stop:   set sda, 0      [2]     ; SDA low while SCL is low...
+        set scl, z
+        wait 1, scl     [3]
+        set sda, z      [4]     ; STOP: SDA rises while SCL is high
+        push                    ; ACK bits -> host (0 = all acknowledged)
+        jmp start
+`,
+  };
+
+  const api = { CLK_HZ, MEM, NAMES, assemble, disasm, simulate, decodeUart, uartTxWorld, uartRxWorld, spiWorld, i2cWorld, PROGRAMS, hex2 };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TE16 = api;
+})(this);
+
+</script>
+<script>
+(function () {
+  'use strict';
+  const E = TE16;
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const hex = n => '0x' + E.hex2(n);
+  const bin8 = n => n.toString(2).padStart(8, '0');
+  const parseBytes = s => {
+    const parts = s.trim().split(/[\s,]+/).filter(Boolean);
+    if (!parts.length) throw 'enter at least one byte';
+    return parts.map(p => { const v = parseInt(p.replace(/^0x/i, ''), 16); if (!/^(0x)?[0-9a-f]{1,2}$/i.test(p) || isNaN(v)) throw `"${p}" is not a hex byte`; return v; });
+  };
+  const usPerTick = div => div / E.CLK_HZ * 1e6;
+  const fmtTime = (t, div) => { const us = t * usPerTick(div); return us >= 1 ? us.toFixed(2) + ' µs' : (us * 1000).toFixed(0) + ' ns'; };
+  const printable = b => (b >= 32 && b < 127) ? ` '${String.fromCharCode(b)}'` : '';
+
+  const LABS = {
+    uart_tx: {
+      tab: 'UART TX',
+      lead: `UART (universal asynchronous receiver-transmitter) links two devices with one wire per direction and no shared clock. Each side has its own oscillator set to the same nominal rate, such as 115,200 baud. It is what debug consoles, GPS modules and most USB-to-serial cables use.`,
+      walk: `<li><code>set tx, 1</code> runs once at reset. An idle UART line sits high.</li>
+        <li><code>pull</code> takes the next byte from the host into OSR. If the host has nothing yet, it stalls; that is the shaded <code>stall</code> block at the start of the instr row.</li>
+        <li><code>ld x, 7</code> sets up the bit counter for 8 data bits (see "loops run one more time" above). It takes 1 tick, while the line is still idle.</li>
+        <li><code>set tx, 0 [13]</code> is the start bit: the line goes low for 1 + 13 = 14 ticks. The receiver's clock starts from this falling edge.</li>
+        <li><code>out tx, lsb [12]</code> puts OSR bit 0 on the line and shifts OSR right (13 ticks). <code>jmp x--, bit</code> adds 1 tick, so each data bit is exactly 14 ticks. This pair runs 8 times.</li>
+        <li><code>set tx, 1 [13]</code> is the stop bit: 14 ticks high.</li>
+        <li><code>jmp start</code> goes back for the next byte. The jump, the <code>pull</code> and the <code>ld</code> add 3 more high ticks, so the stop bit really lasts 17 ticks. A longer stop bit is legal; the receiver only needs at least one bit time of high before the next start.</li>
+        <li><b>Try:</b> click a tick inside the start bit and look at OSR: it holds <code>01001000</code>, the "H". Then step through the data bits and watch it shift right.</li>`,
+      explain: `<h3>UART: no clock wire, so both sides agree on the bit time</h3>
+        <ul>
+          <li>The line idles high. A frame is a <b>start bit (0)</b>, <b>8 data bits, LSB first</b>, and a <b>stop bit (1)</b>.</li>
+          <li>The receiver sees the start bit's falling edge, then samples each bit in its middle.</li>
+          <li>In TE-16: <code>set</code> makes the start and stop bits, <code>out tx, lsb</code> shifts each data bit out of OSR, and <code>jmp x--</code> counts 8 bits.</li>
+          <li>Every bit has to last exactly 14 ticks. Count them in the listing: <code>out … [12]</code> is 13 ticks and the <code>jmp</code> adds 1.</li>
+        </ul>`,
+      facts: `<div><b>Rate:</b> 50 MHz ÷ 31 ÷ 14 = 115,207 baud (+0.006%).</div>
+        <div><b>Checker:</b> an independent UART receiver that finds each falling edge and samples at mid-bit.</div>
+        <div><b>Watch:</b> the instruction row. Long blocks are delays; the shaded <code>stall</code> block is <code>pull</code> waiting for the host.</div>`,
+      controls: [{ id: 'text', label: 'Text the host sends', value: 'Hi', type: 'text' }],
+      build(v, p) {
+        const s = v.text;
+        if (!s.length || s.length > 8) throw 'enter 1 to 8 characters';
+        return { world: E.uartTxWorld(), host: [...s].map(c => c.charCodeAt(0) & 255) };
+      },
+      check(r, p, run) {
+        const pin = p.pins.tx ?? 0;
+        const f = E.decodeUart(r.trace, pin, p.div, 115200);
+        run.marks = f.flatMap(fr => fr.ticks.map((t, k) => ({ t, row: pin, label: k === 0 ? 'S' : k === 9 ? 'P' : String(fr.bits[k]) })));
+        run.events = f.map(fr => ({ t: fr.start, label: hex(fr.byte) + printable(fr.byte), kind: 'byte' }));
+        const want = run.host;
+        const ok = f.length === want.length && f.every((fr, i) => fr.byte === want[i] && fr.startOk && fr.stopOk);
+        return [ok, `Receiver decoded ${f.length ? f.map(fr => hex(fr.byte) + printable(fr.byte)).join(', ') : 'nothing'}; the host sent ${want.map(hex).join(', ')}.`];
+      },
+    },
+    uart_rx: {
+      tab: 'UART RX',
+      lead: `Receiving is harder than sending, because the far side decides when a byte starts and its clock is never exactly ours. The receiver has to find the start of each frame and then sample at the right moments using only its own clock.`,
+      walk: `<li><code>wait 0, rx</code> stalls while the line is idle high. It finishes on the first tick that sees the start bit's falling edge. Because inputs are seen one tick late, that is up to about a tick after the real edge.</li>
+        <li><code>ld x, 7 [19]</code> loads the bit counter and then holds for 19 more ticks. Together with the <code>wait</code>'s own tick, the first sample lands 22 ticks after the edge, just past 1.5 bits (21 ticks): the middle of data bit 0. Sampling in the middle leaves the most room for error on both sides.</li>
+        <li><code>in rx, lsb [12]</code> samples the line (the red marks on the RX row) and shifts it into the top of ISR. <code>jmp x--, bit</code> makes it 14 ticks per bit again. After 8 samples, the first bit received has moved down to bit 0, which is where UART's LSB-first order needs it.</li>
+        <li><code>push</code> hands ISR to the host and clears it.</li>
+        <li><code>wait 1, rx</code> waits for the stop bit. The last sample was in the middle of data bit 7. If that bit was 0, jumping straight back to <code>wait 0</code> would mistake it for a new start bit.</li>
+        <li><b>Why about ±5%:</b> the last sample is 8.5 bit times after the edge. If the far side's clock is off by e, that sample moves by 8.5 × e bit times and must stay within half a bit, so e must be under 0.5 / 8.5 ≈ 5.9%. The 1-tick uncertainty in finding the edge takes a little more off, and it is lopsided, which is why the measured window is −5.75% to +5.25%.</li>`,
+      explain: `<h3>Receiving: find the edge, then sample in the middle</h3>
+        <ul>
+          <li><code>wait 0, rx</code> stalls until the start bit arrives.</li>
+          <li><code>ld x, 7 [19]</code> waits about 1.5 bits, so the first <code>in</code> lands in the middle of data bit 0. After that, each sample comes exactly one bit later.</li>
+          <li><code>in rx, lsb</code> shifts each bit into ISR from the top, so after 8 shifts the first bit sits in bit 0. <code>push</code> hands the byte to the host.</li>
+          <li>The other side's clock is never exactly ours. The error adds up over the frame, and the samples drift towards the bit edges.</li>
+        </ul>`,
+      facts: `<div><b>Try:</b> drag the mismatch slider. The red marks on the RX row show where the engine sampled.</div>
+        <div><b>Measured margin for this program:</b> about −5.75% to +5.25%. Tick resolution is 1/14 of a bit.</div>
+        <div><b>Real hardware</b> also needs a 2-flop synchronizer on the pin (DDCA 3.5.5), which adds a fixed delay.</div>`,
+      controls: [
+        { id: 'bytes', label: 'Bytes the far side sends (hex)', value: '5A C3', type: 'text' },
+        { id: 'err', label: 'Far-side clock error', value: 0, type: 'range', min: -8, max: 8, step: 0.25, unit: '%' },
+        { id: 'phase', label: 'Start phase (clocks)', value: 0, type: 'range', min: 0, max: 30, step: 1, unit: '' },
+      ],
+      build(v, p) {
+        const bytes = parseBytes(v.bytes);
+        if (bytes.length > 4) throw 'enter at most 4 bytes';
+        return { world: E.uartRxWorld(p.pins.rx ?? 0, p.div, 115200, bytes, +v.err, 300 + +v.phase), host: [], sent: bytes };
+      },
+      check(r, p, run) {
+        const pin = p.pins.rx ?? 0;
+        run.marks = r.trace.filter(x => x.kind === 'exec' && (p.words[x.pc] >> 13) === 4).map(x => ({ t: x.t, row: pin, label: String((x.seen >> pin) & 1), sample: true }));
+        run.events = r.trace.filter(x => x.pushed !== undefined).map(x => ({ t: x.t, label: 'push ' + hex(x.pushed), kind: 'byte' }));
+        const ok = JSON.stringify(r.rx) === JSON.stringify(run.sent);
+        return [ok, `Engine pushed ${r.rx.length ? r.rx.map(hex).join(', ') : 'nothing'}; the far side sent ${run.sent.map(hex).join(', ')}.`];
+      },
+    },
+    spi: {
+      tab: 'SPI',
+      lead: `SPI (serial peripheral interface) sends the clock on its own wire, so the receiver never has to guess the timing: it samples when the clock edge tells it to. That makes SPI simple and fast (tens of MHz), and it is used for flash memory, displays and ADCs. The costs are more wires, one chip-select line per peripheral, and no acknowledgement that anything was received.`,
+      walk: `<li><code>set sck, 0</code> and <code>set cs, 1</code> set the idle state: clock low, no peripheral selected.</li>
+        <li><code>pull</code> loads the byte to send into OSR. <code>set cs, 0</code> selects the peripheral. A mode-0 peripheral puts the MSB of its reply on MISO as soon as CS falls, so it is ready before the first rising edge.</li>
+        <li><code>ld x, 7</code> sets up 8 bits.</li>
+        <li><code>out mosi, msb [1]</code> puts OSR bit 7 on MOSI and shifts OSR left, while SCK is low (2 ticks).</li>
+        <li><code>set sck, 1 [1]</code> is the rising edge. At this edge the peripheral samples MOSI.</li>
+        <li><code>in miso, msb [1]</code> samples MISO and shifts it into the bottom of ISR. MISO last changed at the previous falling edge, so it has been stable for several ticks.</li>
+        <li><code>set sck, 0</code> is the falling edge. The peripheral now moves its next bit onto MISO. <code>jmp x--, bit</code> repeats. High time: 2 + 2 = 4 ticks. Low time: 1 + 1 + 2 = 4 ticks.</li>
+        <li><code>push</code> sends the received byte to the host, <code>set cs, 1</code> deselects, and <code>jmp start</code> waits for the next byte.</li>
+        <li><b>Caveat:</b> this program raises CS after every byte. A real flash chip treats a CS rise as the end of the command, so <code>9F</code> (read ID) followed by a separate <code>00</code> would not return its ID. Exercise 8 fixes that.</li>`,
+      explain: `<h3>SPI: the controller owns the clock</h3>
+        <ul>
+          <li>Four wires: <b>SCK</b> (clock), <b>MOSI</b> (controller out), <b>MISO</b> (peripheral out), <b>CS</b> (active-low select).</li>
+          <li><b>Mode 0</b> (CPOL=0, CPHA=0): SCK idles low, both sides <b>sample on the rising edge</b> and <b>change data on the falling edge</b>.</li>
+          <li>It is full duplex: each SCK pulse moves one bit each way. In TE-16 that is <code>out mosi</code>, <code>set sck, 1</code>, <code>in miso</code>, <code>set sck, 0</code>.</li>
+          <li>Modes 1–3 move the sampling edge (CPHA) or the idle level (CPOL). On this engine, each mode is the same loop with the lines in a different order.</li>
+        </ul>`,
+      facts: `<div><b>Rate:</b> 50 MHz ÷ 2 ÷ 8 ticks = 3.125 MHz SCK, with high and low both 4 ticks.</div>
+        <div><b>Checker:</b> a mode-0 peripheral model that records what it saw on MOSI and answers on MISO.</div>
+        <div><b>Watch:</b> MISO (orange) changes just after SCK falls; MOSI (blue) changes while SCK is low.</div>`,
+      controls: [
+        { id: 'send', label: 'Controller sends (hex)', value: '9F 00', type: 'text' },
+        { id: 'resp', label: 'Peripheral answers (hex)', value: 'A5 3C', type: 'text' },
+      ],
+      build(v, p) {
+        const send = parseBytes(v.send), resp = parseBytes(v.resp);
+        if (send.length > 4) throw 'send at most 4 bytes';
+        const pins = { sck: p.pins.sck ?? 0, mosi: p.pins.mosi ?? 1, miso: p.pins.miso ?? 2, cs: p.pins.cs ?? 3 };
+        const world = E.spiWorld(pins, resp);
+        return { world, host: send, resp };
+      },
+      check(r, p, run) {
+        const m = run.world.model;
+        run.events = m.events.filter(e => e.kind !== 'bit').map(e => ({ t: e.t, label: e.label, kind: e.kind || 'cond' }));
+        run.marks = m.events.filter(e => e.kind === 'bit').map(e => ({ t: e.t, row: p.pins.mosi ?? 1, label: e.label }));
+        const expectRx = run.host.map((_, i) => run.resp[i % run.resp.length]);
+        const ok = JSON.stringify(m.received) === JSON.stringify(run.host) && JSON.stringify(r.rx) === JSON.stringify(expectRx);
+        return [ok, `Peripheral received ${m.received.map(hex).join(', ') || 'nothing'}; engine pushed ${r.rx.map(hex).join(', ') || 'nothing'}.`];
+      },
+    },
+    i2c: {
+      tab: 'I2C',
+      lead: `I2C (inter-integrated circuit) puts many devices on just two shared wires. Each target has a 7-bit address, and every byte is acknowledged by the receiver, so the controller knows whether anyone is listening. It is slower than SPI (100 or 400 kHz is typical) and is used for sensors, EEPROMs and power-management chips.`,
+      walk: `<li><code>set scl, z</code> and <code>set sda, z</code> release both lines, and the pull-ups make them 1. That is the idle bus.</li>
+        <li><code>ld y, 1</code> counts bytes: the <code>jmp y--</code> near the end lets the byte loop run twice, once for the address and once for the data.</li>
+        <li><code>pull</code> loads the first byte, <code>(address &lt;&lt; 1) | R/W</code>. For address 0x50 and a write (R/W = 0) that is <code>A0</code>.</li>
+        <li><code>set sda, 0 [4]</code> pulls SDA low while SCL is still high. That is the START condition, the only time other than STOP that SDA may change while SCL is high. <code>set scl, 0</code> then starts the first clock.</li>
+        <li>The bit loop: <code>out sda, msb, od [2]</code> sets SDA while SCL is low (a 0 bit pulls the line, a 1 bit releases it). <code>set scl, z</code> releases SCL. <code>wait 1, scl [3]</code> waits until SCL has really gone high, then holds it high. <code>set scl, 0</code> ends the clock. Low 5 ticks, high 5 ticks.</li>
+        <li>Why <code>wait 1, scl</code>: SCL is open drain too, so a busy target can keep holding it low after we release it. That is clock stretching. Without the wait, the engine would count the high time while the line was still low. Drag the stretch slider and watch the stall grow.</li>
+        <li>The 9th clock is the ACK: <code>set sda, z [2]</code> lets go of SDA so the target can pull it low. <code>in sda, msb</code> samples it (0 = ACK, 1 = NACK) and copies it into B. <code>jmp b, stop</code> gives up on a NACK.</li>
+        <li><code>jmp y--, more</code> goes to <code>more: pull</code> for the data byte; after the second byte it falls through to <code>jmp stop</code>.</li>
+        <li>STOP: <code>set sda, 0 [2]</code> first pulls SDA low while SCL is low (so this is not a START), releases SCL, waits for it to go high, then <code>set sda, z [4]</code> lets SDA rise while SCL is high. <code>push</code> hands the collected ACK bits to the host: 0 means every byte was acknowledged.</li>`,
+      explain: `<h3>I2C: two shared wires that nobody drives high</h3>
+        <ul>
+          <li><b>SCL</b> and <b>SDA</b> are open drain. A device either pulls a line low or lets go, and a pull-up resistor makes it 1. In TE-16 that is <code>set pin, 0</code>, <code>set pin, z</code> and <code>out sda, msb, od</code>.</li>
+          <li>SDA changes only while SCL is low. The two exceptions are the markers: <b>START</b> (SDA falls while SCL is high) and <b>STOP</b> (SDA rises while SCL is high).</li>
+          <li>A byte takes 9 clocks: 8 bits MSB first, then the receiver pulls SDA low to <b>ACK</b>. The first byte is <code>(address &lt;&lt; 1) | R/W</code>.</li>
+          <li><b>Clock stretching:</b> a busy target holds SCL low. After releasing SCL, the controller must <code>wait 1, scl</code> before counting the high time.</li>
+        </ul>`,
+      facts: `<div><b>Rate:</b> 50 MHz ÷ 50 = 1 µs ticks; low 5 + high 5 = 10 µs, which is 100 kHz. The spec minimums are low 4.7 µs and high 4.0 µs.</div>
+        <div><b>Checker:</b> a target model at address 0x50 that detects START/STOP, ACKs, and can stretch.</div>
+        <div><b>Colours:</b> blue low = the engine pulls, orange low = the target pulls, grey dashed = released (pull-up).</div>`,
+      controls: [
+        { id: 'bytes', label: 'Host bytes: address, data (hex)', value: 'A0 42', type: 'text' },
+        { id: 'stretch', label: 'Target stretches SCL after address ACK', value: 16, type: 'range', min: 0, max: 40, step: 1, unit: ' ticks' },
+      ],
+      build(v, p) {
+        const bytes = parseBytes(v.bytes);
+        if (bytes.length > 4) throw 'enter at most 4 bytes';
+        const world = E.i2cWorld({ scl: p.pins.scl ?? 0, sda: p.pins.sda ?? 1 }, 0x50, +v.stretch);
+        return { world, host: bytes };
+      },
+      check(r, p, run) {
+        const m = run.world.model;
+        run.events = m.events.filter(e => e.kind !== 'bit').map(e => ({ t: e.t, label: e.label, kind: e.kind }));
+        run.marks = m.events.filter(e => e.kind === 'bit').map(e => ({ t: e.t, row: p.pins.sda ?? 1, label: e.label }));
+        const acked = r.rx.length && r.rx.every(v => v === 0);
+        const addrOk = (run.host[0] >> 1) === 0x50 && (run.host[0] & 1) === 0;
+        const ok = addrOk ? (acked && m.received.join() === run.host.slice(1, 2).join()) : !acked;
+        const what = addrOk ? `Target stored ${m.received.map(hex).join(', ') || 'nothing'}` : `Address 0x${E.hex2(run.host[0] >> 1)} ${run.host[0] & 1 ? 'read' : 'write'}: no target answers, so a NACK is the correct result`;
+        return [ok, `${what}. Engine pushed ACK bits ${r.rx.map(v => bin8(v).slice(-2)).join(', ') || 'none'} (0 = ACK).`];
+      },
+    },
+  };
+
+  const state = { lab: 'uart_tx', src: {}, values: {}, run: null, cursor: 0, px: 6 };
+  for (const k in LABS) { state.src[k] = E.PROGRAMS[k]; state.values[k] = Object.fromEntries(LABS[k].controls.map(c => [c.id, c.value])); }
+  try { const saved = localStorage.getItem('te16-tab'); if (saved && LABS[saved]) state.lab = saved; } catch (e) {}
+
+  const tabs = $('#tabs');
+  for (const k in LABS) {
+    const b = document.createElement('button');
+    b.role = 'tab'; b.id = 'tab-' + k; b.textContent = LABS[k].tab;
+    b.addEventListener('click', () => { state.lab = k; try { localStorage.setItem('te16-tab', k); } catch (e) {} renderPanel(); });
+    tabs.appendChild(b);
+  }
+
+  function renderPanel() {
+    const L = LABS[state.lab];
+    tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.id === 'tab-' + state.lab)));
+    const ctl = L.controls.map(c => c.type === 'range'
+      ? `<label for="c-${c.id}">${esc(c.label)} <output id="o-${c.id}">${state.values[state.lab][c.id]}${c.unit}</output><input type="range" id="c-${c.id}" min="${c.min}" max="${c.max}" step="${c.step}" value="${state.values[state.lab][c.id]}"></label>`
+      : `<label for="c-${c.id}">${esc(c.label)}<input type="text" id="c-${c.id}" value="${esc(state.values[state.lab][c.id])}" spellcheck="false"></label>`).join('');
+    $('#panel').innerHTML = `
+      <p class="lead">${L.lead}</p>
+      <div class="explain"><div style="display:flex;flex-direction:column;gap:10px">${L.explain}</div><div class="facts">${L.facts}</div></div>
+      <details class="walk" open><summary>Walk through the example program</summary><ol>${L.walk}</ol></details>
+      <div class="controls">${ctl}<button class="btn" id="run">Assemble and run</button><button class="btn ghost" id="reset">Restore example program</button></div>
+      <div id="verdict" class="verdict" aria-live="polite"></div>
+      <div class="bench">
+        <div class="pane"><header><span>Program (editable)</span><span id="count"></span></header><textarea id="ed" spellcheck="false" aria-label="Program source"></textarea><div id="errs" class="errors" hidden></div></div>
+        <div class="pane"><header><span>Machine code</span><span>addr · word · decoded</span></header><div class="listing" id="list"></div></div>
+      </div>
+      <div class="wave">
+        <div class="legend"><span><i style="border-color:var(--engine)"></i>engine drives</span><span><i style="border-color:var(--world)"></i>other side drives</span><span><i style="border-color:var(--pull);border-top-style:dashed"></i>released, pulled up</span><span><i style="border-color:var(--bad)"></i>sample point / decoded bit</span></div>
+        <div class="wavebox"><div class="wlabels" id="wl"></div><div class="wscroll" id="ws"></div></div>
+        <div class="scrub"><label for="cur">Tick</label><input type="range" id="cur" min="0" max="0" value="0"><span id="curtxt" class="mono"></span>
+          <label for="zoom">Zoom</label><input type="range" id="zoom" min="2" max="16" value="${state.px}" style="flex:0 1 120px"></div>
+        <div class="state" id="st"></div>
+      </div>`;
+    const ed = $('#ed'); ed.value = state.src[state.lab];
+    ed.addEventListener('input', () => { state.src[state.lab] = ed.value; });
+    ed.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } });
+    L.controls.forEach(c => {
+      const el = $('#c-' + c.id);
+      el.addEventListener('input', () => {
+        state.values[state.lab][c.id] = el.value;
+        if (c.type === 'range') { $('#o-' + c.id).textContent = el.value + c.unit; go(); }
+      });
+      if (c.type === 'text') el.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    });
+    $('#run').addEventListener('click', go);
+    $('#reset').addEventListener('click', () => { state.src[state.lab] = E.PROGRAMS[state.lab]; ed.value = state.src[state.lab]; go(); });
+    $('#cur').addEventListener('input', e => setCursor(+e.target.value));
+    $('#zoom').addEventListener('input', e => { state.px = +e.target.value; drawWave(); setCursor(state.cursor); });
+    go();
+  }
+
+  function go() {
+    const L = LABS[state.lab], src = state.src[state.lab];
+    const p = E.assemble(src);
+    $('#count').textContent = `${p.count} / ${E.MEM} words`;
+    const errs = $('#errs');
+    errs.hidden = !p.errors.length; errs.textContent = p.errors.join('\n');
+    renderListing(p);
+    const v = $('#verdict');
+    if (p.errors.length) { v.innerHTML = `<span class="pill fail">ASSEMBLY ERROR</span><span>Fix the lines listed under the program.</span>`; return; }
+    let cfg;
+    try { cfg = L.build(state.values[state.lab], p); }
+    catch (e) { v.innerHTML = `<span class="pill fail">INPUT</span><span>${esc(e)}</span>`; return; }
+    const r = E.simulate(p, cfg.world, cfg.host.slice(), 4000);
+    const run = Object.assign({ p, r, src, marks: [], events: [] }, cfg);
+    const [ok, msg] = L.check(r, p, run);
+    state.run = run;
+    v.innerHTML = `<span class="pill ${ok ? 'ok' : 'fail'}">${ok ? 'CHECK PASSED' : 'CHECK FAILED'}</span><span>${esc(msg)}</span>${r.halted ? '<span class="pill fail">HALTED on reserved opcode</span>' : ''}<span class="note">${r.trace.length} ticks = ${fmtTime(r.trace.length, p.div)}</span>`;
+    drawWave();
+    const cur = $('#cur'); cur.max = r.trace.length - 1;
+    setCursor(Math.min(state.cursor, r.trace.length - 1));
+  }
+
+  function renderListing(p) {
+    const names = {}; for (const k in p.pins) names[p.pins[k]] = k;
+    const srcLines = state.src[state.lab].split('\n');
+    const rows = p.words.map((w, a) => {
+      const line = srcLines[p.lineOfAddr[a]] || '';
+      const label = (line.match(/^\s*([A-Za-z_]\w*):/) || [])[1];
+      return `<tr data-a="${a}"><td class="a">${String(a).padStart(2, '0')}</td><td class="h">${w.toString(16).padStart(4, '0')}</td><td>${label ? esc(label + ':') : ''}</td><td>${esc(E.disasm(w, names))}</td></tr>`;
+    }).join('');
+    $('#list').innerHTML = `<table>${rows}</table>`;
+  }
+
+  function drawWave() {
+    const run = state.run; if (!run) return;
+    const { p, r } = run, T = r.trace.length, px = state.px;
+    const pinRows = Object.entries(p.pins).sort((a, b) => a[1] - b[1]);
+    const pinNames = {}; for (const [n, i] of pinRows) pinNames[i] = n;
+    const RH = 40, rows = [...pinRows.map(([n, i]) => ({ name: n, pin: i })), { name: 'instr', instr: true }, { name: 'checker', ev: true }];
+    const H = rows.length * RH + 22, W = Math.max(T * px, 200);
+    const col = { engine: 'var(--engine)', world: 'var(--world)', both: 'var(--engine)', pullup: 'var(--pull)', conflict: 'var(--bad)' };
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" id="svg" role="img" aria-label="Waveform of every pin, per tick">`;
+    s += `<rect id="cursor" x="0" y="0" width="${Math.max(px, 2)}" height="${H - 22}" fill="var(--hl)"/>`;
+    const step = px >= 8 ? 10 : px >= 4 ? 20 : 50;
+    for (let t = 0; t < T; t += step) s += `<line x1="${t * px}" y1="0" x2="${t * px}" y2="${H - 22}" stroke="var(--grid)" stroke-width="1"/><text x="${t * px + 2}" y="${H - 7}" font-size="10" font-family="var(--f-mono)" fill="var(--muted)">${t}</text>`;
+    rows.forEach((row, ri) => {
+      const y0 = ri * RH, hi = y0 + 9, lo = y0 + RH - 9;
+      if (row.pin !== undefined) {
+        let start = 0;
+        const val = t => (r.trace[t].bus >> row.pin) & 1;
+        const who = t => r.trace[t].who[row.pin];
+        for (let t = 1; t <= T; t++) {
+          if (t === T || val(t) !== val(start) || who(t) !== who(start)) {
+            const v = val(start), w = r.trace[start].who[row.pin], y = v ? hi : lo;
+            const c = col[w] || 'var(--engine)';
+            s += `<line x1="${start * px}" y1="${y}" x2="${t * px}" y2="${y}" stroke="${c}" stroke-width="2.5"${w === 'pullup' ? ' stroke-dasharray="4 3"' : ''}/>`;
+            if (t < T && val(t) !== v) s += `<line x1="${t * px}" y1="${hi}" x2="${t * px}" y2="${lo}" stroke="var(--muted)" stroke-width="1.2"/>`;
+            start = t;
+          }
+        }
+        for (const m of run.marks.filter(m => m.row === row.pin)) {
+          const x = (m.t + 0.5) * px;
+          s += `<circle cx="${x}" cy="${y0 + RH / 2}" r="2.6" fill="var(--bad)"/>`;
+          if (px >= 5) s += `<text x="${x}" y="${y0 + RH / 2 - 4}" font-size="9" text-anchor="middle" font-family="var(--f-mono)" fill="var(--bad)">${esc(m.label)}</text>`;
+        }
+      } else if (row.instr) {
+        let t = 0;
+        while (t < T) {
+          const a = r.trace[t];
+          let e = t + 1;
+          if (a.kind === 'stall') while (e < T && r.trace[e].kind === 'stall' && r.trace[e].pc === a.pc) e++;
+          else while (e < T && r.trace[e].kind === 'delay' && r.trace[e].pc === a.pc) e++;
+          const w = (e - t) * px, word = p.words[a.pc] ?? 0;
+          const label = a.kind === 'stall' ? 'stall' : E.disasm(word, pinNames).split(' [')[0];
+          s += `<rect x="${t * px + 0.5}" y="${y0 + 6}" width="${Math.max(w - 1, 1)}" height="${RH - 12}" rx="2" fill="${a.kind === 'stall' ? 'var(--stall)' : 'var(--bg)'}" stroke="var(--line)"/>`;
+          if (w > label.length * 6.2 + 6) s += `<text x="${t * px + 4}" y="${y0 + RH / 2 + 4}" font-size="10" font-family="var(--f-mono)" fill="${a.kind === 'stall' ? 'var(--muted)' : 'var(--ink)'}">${esc(label)}</text>`;
+          t = e;
+        }
+      } else {
+        let lastX = -1e9, lane = 0;
+        for (const ev of run.events) {
+          const x = (ev.t + 0.5) * px;
+          lane = x - lastX < ev.label.length * 6.5 + 8 ? 1 - lane : 0; lastX = x;
+          const c = ev.kind === 'nack' ? 'var(--bad)' : ev.kind === 'ack' ? 'var(--good)' : ev.kind === 'byte' ? 'var(--world)' : 'var(--ink)';
+          s += `<line x1="${x}" y1="${y0 + 4}" x2="${x}" y2="${y0 + RH - 4}" stroke="${c}" stroke-width="1"/><text x="${x + 3}" y="${y0 + 15 + lane * 14}" font-size="10.5" font-family="var(--f-mono)" font-weight="600" fill="${c}">${esc(ev.label)}</text>`;
+        }
+      }
+      s += `<line x1="0" y1="${y0 + RH}" x2="${W}" y2="${y0 + RH}" stroke="var(--grid)"/>`;
+    });
+    s += '</svg>';
+    $('#ws').innerHTML = s;
+    $('#wl').innerHTML = rows.map(rw => `<div style="height:${RH}px">${esc(rw.name)}</div>`).join('') + `<div style="height:22px;font-weight:400">tick</div>`;
+    const svg = $('#svg');
+    svg.addEventListener('click', e => { const b = svg.getBoundingClientRect(); setCursor(Math.max(0, Math.min(T - 1, Math.floor((e.clientX - b.left) / px)))); });
+  }
+
+  function setCursor(t) {
+    const run = state.run; if (!run) return;
+    state.cursor = t;
+    const { p, r } = run, x = r.trace[t];
+    $('#cur').value = t;
+    const c = $('#cursor'); if (c) c.setAttribute('x', t * state.px);
+    $('#curtxt').textContent = `${t} · ${fmtTime(t, p.div)}`;
+    const names = {}; for (const k in p.pins) names[p.pins[k]] = k;
+    const pulls = r.trace.slice(0, t + 1).filter(z => z.pulled !== undefined).length;
+    const kind = { exec: 'executes', delay: 'delay tick', stall: 'stalled' }[x.kind];
+    const pins = Object.entries(p.pins).map(([n, i]) => `${n}=${(x.bus >> i) & 1}`).join(' ');
+    $('#st').innerHTML = [
+      ['tick', `${t} (${kind})`], ['instruction', `${String(x.pc).padStart(2, '0')}: ${E.disasm(p.words[x.pc] ?? 0, names)}`],
+      ['X / Y', `${x.x} / ${x.y}`], ['OSR', bin8(x.osr)], ['ISR', bin8(x.isr)], ['B', x.b],
+      ['pins (bus)', pins], ['host FIFO left', `${run.host.length - pulls} byte(s)`], ['delay left', x.dly],
+    ].map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
+    document.querySelectorAll('#list tr').forEach(tr => tr.classList.toggle('cur', +tr.dataset.a === x.pc));
+  }
+
+  renderPanel();
+})();
+</script>
