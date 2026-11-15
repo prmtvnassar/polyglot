@@ -1,6 +1,6 @@
 # Protocol Emulator ASIC
 
-Entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/): a reprogrammable protocol engine (UART, SPI, I2C, plus a timestamped-capture feature) for Tiny Tapeout on IHP SG13CMOS5L, 6x4 tiles (8x4 if the template lands and we need it).
+Entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/): a reprogrammable protocol engine (UART, SPI, I2C) for Tiny Tapeout on IHP SG13CMOS5L, 6x4 tiles.
 
 **Hard deadline: Jan 18, 2027. Team target: Jan 11.** Submission needs a public repo, RTL, tests, a passing GDS/precheck, ISA and toolchain docs, a verification write-up and an AI-use note.
 
@@ -8,26 +8,23 @@ Entry for the [Jane Street protocol emulator ASIC competition](https://blog.jane
 
 | Path | What |
 | --- | --- |
-| `docs/SETUP.md` | **New teammate? Start here.** Step-by-step environment setup and the CI rules |
-| `TASKS.md` | The working task list. Pick a task, put your name in the Owner column, tick it when done |
-| `Roadmap.md` | Strategy: constraints, novelty angles, organiser FAQ, schedule |
+| `docs/SETUP.md` | Environment setup and the CI jobs |
+| `TASKS.md` | The task list |
+| `Roadmap.md` | Competition rules, judging, and the chip's hard limits |
 | `src/` | RTL (top module `tt_um_prmtvnassar_protocol_emulator` in `project.v`) |
-| `test/` | cocotb tests and protocol slave models |
-| `firmware/` | Assembly programs for the engine |
-| `tools/` | Assembler and waveform decoder |
-| `formal/` | SymbiYosys properties |
-| `docs/` | `info.md`, `isa.md`, `architecture.md`, `verification.md`, `area.md`, `design-rationale.md` |
-
-Most files are empty placeholders for now. `TASKS.md` says who fills what.
+| `test/` | cocotb test for the chip top; `test/engine/` holds the engine tests (`bash test/engine/run.sh`) |
+| `firmware/` | Assembly programs for the engine. `firmware/reference/` holds the five tested ones |
+| `tools/` | Lint script |
+| `isa-trial-0/` | Reference engine: Verilog, assembler, simulator, and browser pages to run programs |
+| `docs/` | `isa.md` (the engine spec: start here for the design), `info.md`, `area.md`, `submission.md`, `ai-use.md` |
 
 ## Working together
 
 - One task = one branch (`ID-short-name`, e.g. `ISA-03-encoding`) = one PR into `main`. Small PRs, reviewed by the other person before merge.
 - Commit messages start with the task ID: `ISA-03: encode delay and side-set fields`.
-- Never merge a PR that breaks the cocotb suite or the GDS action. Keep `main` hardenable.
-- Rules for RTL: every declared output must be driven (synthesis deletes the rest), reset everything with `rst_n`, no latches by accident, no large flop arrays without checking `docs/area.md`.
-- Record decisions in `docs/design-rationale.md` as you make them. They are the raw material for the write-up.
-- AI tools are allowed by the rules. Keep a short note in `docs/ai-use.md` of what was AI-assisted, since the submission must describe it.
+- Never merge a PR that breaks the tests or the chip build.
+- Verilog rules: drive every declared output (synthesis deletes the rest), reset everything with `rst_n`, no accidental latches.
+- Log AI-assisted work in `docs/ai-use.md`; the submission must describe it.
 
 ## Local-only files
 

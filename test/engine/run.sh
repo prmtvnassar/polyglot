@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Runs every engine test. Needs node and iverilog on the PATH (verilator is used if present).
+#   bash test/engine/run.sh            test the known-good reference
+#   FIRMWARE=firmware bash test/engine/run.sh                    test your own programs
+#   ENGINE_V="src/engine.v src/imem.v" bash test/engine/run.sh   test your own Verilog
+#   ENGINE_JS=tools/engine.js bash test/engine/run.sh            use your own assembler and model
+set -euo pipefail
+cd "$(dirname "$0")"
+root=$(cd ../.. && pwd)
+core=${ENGINE_V:-$root/isa-trial-0/lab/te16_core.v}
+core=$(for f in $core; do case $f in /*) echo "$f";; *) echo "$root/$f";; esac; done)
+export ENGINE_V="$core"
+[ -n "${FIRMWARE:-}" ] && case $FIRMWARE in /*) ;; *) export FIRMWARE="$root/$FIRMWARE";; esac
+[ -n "${ENGINE_JS:-}" ] && case $ENGINE_JS in /*) ;; *) export ENGINE_JS="$root/$ENGINE_JS";; esac
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+
+echo "== 1. programs against independent protocol models"
+node programs.test.js
+echo "== 2. Verilog against the software model, tick by tick"
+node lockstep.js "${RANDOM_PROGRAMS:-400}"
+echo "== 3. reset, stop and start, loading, divider"
+# shellcheck disable=SC2086
+iverilog -g2012 -o "$tmp/control.vvp" tb_control.v $core
+vvp -n "$tmp/control.vvp" | grep -v '\$finish' | tee "$tmp/control.log"
+grep -q '^CONTROL PASS$' "$tmp/control.log"
+if command -v verilator >/dev/null; then
+  echo "== 4. lint"
+  # shellcheck disable=SC2086
+  verilator --lint-only -Wall --top-module te16_core $core
+  echo "lint clean"
+fi
+echo "ALL ENGINE TESTS PASS"
