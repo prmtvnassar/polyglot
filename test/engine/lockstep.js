@@ -56,34 +56,39 @@ cases.push(makeCase('i2c_read', assemble(source('i2c_read').replace(/ld y, 1 /, 
 cases.push(makeCase('i2c_read refused', load('i2c_read'), i2cTarget({ scl: 0, sda: 1 }, 0x50, [0], 0, 'read'), [0xA0, 0x10, 0xA1], 3000));
 const nProgramCases = cases.length;
 
+// A random case is rebuilt from its seed each time it is needed instead of being kept,
+// so thousands of them fit in memory. The same seed always gives the same case.
 const nFuzz = +process.argv[2] || 400;
-const count = new Array(8).fill(0); let fuzzTicks = 0;
-for (let seed = 1; seed <= nFuzz; seed++) {
+const fuzzDiv = seed => [1, 1, 2, 3, 5, 0][(nProgramCases + seed - 1) % 6];
+function fuzzCase(seed) {
   const r = rng(seed), pick = n => Math.floor(r() * n);
   const words = [];
   for (let i = 0; i < 64; i++) {
     let w;
     if (r() < 0.35) { w = pick(65536); if ((w >> 13) === 7 && r() < 0.9) w &= 0x1FFF | (pick(7) << 13); }
     else { const d = r() < 0.7 ? pick(4) : pick(32); w = (pick(7) << 13) | (d << 8) | pick(256); }
-    words.push(w); count[w >> 13]++;
+    words.push(w);
   }
   const lv = new Array(8).fill(undefined), change = 0.02 + r() * 0.3;
   const world = { drive() { for (let p = 0; p < 8; p++) if (r() < change) lv[p] = [undefined, 'low', 0, 1][pick(4)]; return lv.slice(); }, observe() {}, quiet: () => false };
   const tx = Array.from({ length: seed % 5 === 0 ? pick(4) : 50 + pick(400) }, () => pick(256));
-  const c = makeCase('random ' + seed, { words }, world, tx, 700);
-  fuzzTicks += c.ticks; cases.push(c);
+  return Object.assign(makeCase('random ' + seed, { words }, world, tx, 700), { words });
 }
 
 // ---- 1 and 2: the real Verilog must match on every case ----
 const good = compile(CORE, 'good');
 let fail = 0;
-cases.forEach((c, i) => {
-  const divs = i < nProgramCases ? [1, 2, 3, 7, 0] : [[1, 1, 2, 3, 5, 0][i % 6]];
-  for (const div of divs) {
-    const d = runCase(good, c, div);
-    if (d) { fail++; if (fail <= 5) console.log(`MISMATCH ${c.name} div ${div}: ${d}`); }
-  }
-});
+const check = (c, div) => {
+  const d = runCase(good, c, div);
+  if (d) { fail++; if (fail <= 5) console.log(`MISMATCH ${c.name} div ${div}: ${d}`); }
+};
+cases.forEach(c => [1, 2, 3, 7, 0].forEach(div => check(c, div)));
+const count = new Array(8).fill(0); let fuzzTicks = 0;
+for (let seed = 1; seed <= nFuzz; seed++) {
+  const c = fuzzCase(seed);
+  c.words.forEach(w => count[w >> 13]++); fuzzTicks += c.ticks;
+  check(c, fuzzDiv(seed));
+}
 console.log(`programs    ${nProgramCases} cases x 5 divider settings, ${cases.slice(0, nProgramCases).reduce((a, c) => a + c.ticks, 0)} ticks each pass`);
 console.log(`random      ${nFuzz} programs, ${fuzzTicks} ticks, instruction mix ${count.map((n, i) => E.NAMES[i] + ' ' + n).join(', ')}`);
 
@@ -132,7 +137,8 @@ if (isRef) breaks.forEach(([what, from, to], k) => {
   fs.writeFileSync(file, src.replace(from, to));
   let vvp;
   try { vvp = compile([file], 'broken' + k); } catch (e) { console.log(`SETUP ERROR: "${what}" does not compile`); fail++; return; }
-  const hit = cases.some((c, i) => runCase(vvp, c, i < nProgramCases ? 1 : [1, 1, 2, 3, 5, 0][i % 6]));
+  let hit = cases.some(c => runCase(vvp, c, 1));
+  for (let seed = 1; !hit && seed <= nFuzz; seed++) hit = !!runCase(vvp, fuzzCase(seed), fuzzDiv(seed));
   if (hit) caught++; else missed.push(what);
 });
 if (isRef) console.log(`broken      ${caught} of ${breaks.length} deliberately broken copies caught` + (missed.length ? '; MISSED: ' + missed.join(', ') : ''));

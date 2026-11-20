@@ -15,3 +15,4 @@ module te16_imem (
   always @(posedge clk) if (we) mem[waddr] <= wdata;
   assign rdata = mem[raddr];
 endmodule
+`default_nettype wire

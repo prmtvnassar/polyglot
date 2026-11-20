@@ -38,7 +38,7 @@
 | R-04 | Bring a shortlist of two twists (`docs/isa.md` section 10) | R | [ ] |
 | Y-01 | Write your own engine in `src/`, memory in its own file; `ENGINE_V=...` passes | Y | [x] |
 | Y-02 | Pin cleaning: two flip-flops on each input pin | Y | [x] |
-| Y-03 | Bring a shortlist of two twists | Y | [ ] |
+| Y-03 | Bring a shortlist of two twists | Y | [x] |
 | B-01 | Create `docs/results.md` | Both | [ ] |
 
 ## Friday meeting (Nov 20): decide

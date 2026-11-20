@@ -72,7 +72,8 @@ module te16_core (
   wire stall = (op == OP_WAIT && pin_now != level)
             || (op == OP_FIFO && !is_push && !tx_valid)
             || (op == OP_HALT);
-  wire exec  = tick && dly == 5'd0 && !stall;
+  // rst_n here too: with run high during reset, pull/push must not reach the host queues.
+  wire exec  = rst_n && tick && dly == 5'd0 && !stall;
 
   assign tx_pop  = exec && op == OP_FIFO && !is_push;
   assign rx_push = exec && op == OP_FIFO &&  is_push;
@@ -116,3 +117,4 @@ module te16_core (
     end
   end
 endmodule
+`default_nettype wire
