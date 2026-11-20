@@ -3,9 +3,9 @@ sandbox/
 .claude/
 
 # build / sim artifacts
-a.out
 *.vcd
 *.fst
+*.gtkw
 *.out
 sim_build/
 results.xml
@@ -23,9 +23,10 @@ gds/
 tt_submission
 src/user_config.json
 src/config_merged.json
-test/sim_build
 test/gate_level_netlist.v
 
 # local-only notes and editor state (not for the team repo)
 .obsidian/
+.nvim/
+.vscode/
 Questions.md

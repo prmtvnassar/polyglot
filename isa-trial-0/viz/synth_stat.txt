@@ -1,0 +1,29 @@
+
+3. Printing statistics.
+
+=== te16_core ===
+
+        +----------Local Count, excluding submodules.
+        | 
+     2054 wires
+     3216 wire bits
+       98 public wires
+     1210 public wire bits
+       15 ports
+       85 port bits
+     3121 cells
+       46   $_ANDNOT_
+      351   $_AND_
+     1024   $_DFFE_PP_
+      842   $_MUX_
+      319   $_NAND_
+       51   $_NOR_
+       42   $_NOT_
+      160   $_ORNOT_
+      168   $_OR_
+       60   $_SDFFE_PN0P_
+        6   $_SDFF_PN0_
+       16   $_SDFF_PP0_
+       29   $_XNOR_
+        7   $_XOR_
+
