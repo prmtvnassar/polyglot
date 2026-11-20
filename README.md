@@ -8,15 +8,14 @@ Entry for the [Jane Street protocol emulator ASIC competition](https://blog.jane
 
 | Path | What |
 | --- | --- |
-| `docs/SETUP.md` | Environment setup and the CI jobs |
 | `TASKS.md` | The task list |
-| `Roadmap.md` | Competition rules, judging, and the chip's hard limits |
+| `Roadmap.md` | Competition rules, judging, the chip's hard limits, and what to submit |
 | `src/` | RTL (top module `tt_um_prmtvnassar_protocol_emulator` in `project.v`) |
 | `test/` | cocotb test for the chip top; `test/engine/` holds the engine tests (`bash test/engine/run.sh`) |
 | `firmware/` | Assembly programs for the engine. `firmware/reference/` holds the five tested ones |
 | `tools/` | Lint script |
 | `isa-trial-0/` | Reference engine: Verilog, assembler, simulator, and browser pages to run programs |
-| `docs/` | `isa.md` (the engine spec: start here for the design), `info.md`, `area.md`, `submission.md`, `ai-use.md` |
+| `docs/` | `isa.md` (the engine spec: start here for the design), `info.md`, `area.md`, `ai-use.md`, `rohan-updates.md` |
 
 ## Working together
 

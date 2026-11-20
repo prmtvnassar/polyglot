@@ -27,8 +27,7 @@ We are sprinting. Prefer the simplest thing that passes the tests.
 
 - `TASKS.md`: what is done, what is next, who does it
 - `docs/isa.md`: the instruction set and everything around it
-- @context/decisions.md
-- @context/notes.md
+- @context/context.md
 
 ## The reference pages
 
@@ -37,7 +36,7 @@ Open these in a browser. They are the best explanation of the trial engine.
 | Page | What it is |
 | --- | --- |
 | `isa-trial-0/lab/lab.html` | Edit and run programs, see the waveforms. Nothing to install |
-| `isa-trial-0/viz/core.html` | The Verilog engine one clock at a time. Section 6 lists what must be built around the engine |
+| `isa-trial-0/core.html` | The Verilog engine one clock at a time. Section 6 lists what must be built around the engine |
 | `isa-trial-0/choices/choices.html` | Every design choice, bit by bit, and the decisions still open. Source for our twist |
 
 ## How to work here
@@ -52,7 +51,7 @@ Open these in a browser. They are the best explanation of the trial engine.
 
 ## Keeping this shared memory current
 
-- A decision the two of us made: add one line to `context/decisions.md`.
-- Something learned the hard way that the other person's assistant should know: add one line to `context/notes.md`.
+- Assistants: add to `context/context.md` as you work, without being asked. A decision we made goes under Decisions; something learned the hard way goes in the matching section. One line each.
+- Each person logs their own work in `docs/<name>-updates.md`.
 - Do not put personal details, secrets or chat logs here. The repo becomes public before submission.
 - Personal preferences stay in your own local memory, not here.

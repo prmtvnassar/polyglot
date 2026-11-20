@@ -1,0 +1,54 @@
+# Shared context
+
+What both assistants must know. One line each. Assistants add to this as they work; people can too.
+
+## Decisions
+
+Newest last. Date, what was decided, why.
+
+- 2026-11-07: Dropped the borrowed Cramium engine. It failed chip-style synthesis unless changed, and carried four engines where we use one.
+- 2026-11-15: The trial engine (TE-16, in `isa-trial-0/`) is version 0 of our instruction set, kept exactly as it is.
+- 2026-11-15: Seven instructions are enough for UART, SPI and I2C. Shown by five reference programs that pass every byte value.
+- 2026-11-15: Split: Rohan writes programs, Youssef writes Verilog. Each tests alone against the reference.
+- 2026-11-15: The instruction set changes only from test findings. Freeze on December 13.
+- 2026-11-15: Work happens on the `stage-1-revamp` branch.
+- 2026-11-20: One shared context file (this one) instead of separate decisions and notes files. Each person keeps a work log in `docs/<name>-updates.md`.
+
+Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host link, one engine or two, memory size, JavaScript or Python tools, extra protocols, what to drop first, how to check in over the break).
+
+## Tools
+
+- The tests need `node`. The OSS CAD Suite does not include it; install it separately (`sudo apt install nodejs`).
+- `bash test/engine/run.sh` tests the reference. Set `FIRMWARE=`, `ENGINE_V=` or `ENGINE_JS=` to test our own files.
+- `lab.html` contains a copy of `engine.js`. After changing `engine.js`, rebuild it: `node build.js` in `isa-trial-0/lab/`.
+- `isa-trial-0/core.html` can no longer be rebuilt: its build scripts were deleted on 2026-11-20. It shows the reference engine only.
+- `docs/SETUP.md` was deleted on 2026-11-20. Tools needed: `node`, `iverilog`, the OSS CAD Suite (optional `verilator` for lint).
+
+## The engine
+
+- One engine runs one program at a time. UART cannot send and receive at once.
+- I2C read uses 51 of the 64 instruction slots. A 32-slot memory would not fit it.
+- Loops run one more time than the number loaded: `ld x, 7` gives 8 passes.
+- `push` never waits. If the host is not ready, the byte is lost.
+- `wait` has no timeout. A stuck line hangs the program until reset.
+- Reset does not clear program memory. The host must load all 64 slots.
+- The engine expects cleaned inputs. Two flip-flops per input pin must sit outside it; not built yet.
+
+## The programs
+
+- The byte count of an I2C transfer is written in the program (`ld y`).
+- After an I2C target refuses, the program starts a new transfer with the next host byte. The host must not send ahead.
+- I2C clock low time must be at least 5 ticks at 100 kHz. An early draft of I2C read had 4 before the stop; the tests caught it.
+- UART speed is set by the divider and ticks per bit, not by instruction count. Fastest send loop is 2 ticks per bit; the receive side's tolerance to clock error is the real limit (task R-06).
+- Reference UART send takes 143 ticks per byte back to back, not 140: `jmp`, `pull` and `ld` add 3 ticks after the 14-tick stop bit. A stop bit of `[10]` makes it exactly 14.
+
+## The tests
+
+- The Verilog under test must be a module named `te16_core` with the reference's connections and registers named `pc`, `dly`, `x`, `y`, `osr`, `isr`, `b`, `mem`.
+- `lab.html`'s built-in I2C target only accepts writes. Use the tests to check I2C read.
+- The "broken copies" step only runs on the reference Verilog.
+
+## Not done
+
+- Nothing has run on real hardware.
+- No host link, byte queues or pin wiring yet.

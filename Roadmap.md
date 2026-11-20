@@ -20,9 +20,14 @@ Source: the organisers' email of October 9, 2026 and the Tiny Tapeout docs. Ques
 - **Flow:** use the Tiny Tapeout flow. GitHub Actions has a 6-hour limit that a nearly full design can hit; then run the [local hardening flow](https://tinytapeout.com/guides/local-hardening/).
 - **Repo** can stay private until submission.
 
-## Submission checklist
+## Submission
 
-Public repo link with RTL, tests, and a **passing GDS/precheck**; architecture + ISA docs; assembler/toolchain with example programs; verification write-up; AI-use description. Video optional.
+Checked Oct 28, 2026 against the competition page.
+
+- **What we hand in:** public repo link with RTL, tests, and a **passing GDS/precheck**; architecture + ISA docs; assembler/toolchain with example programs; verification write-up; AI-use description (`docs/ai-use.md`). Video optional.
+- **Rules stated on the page:** open source, start from the CMOS5L Verilog template, `tiles: "6x4"` in `info.yaml`.
+- **Form:** not published yet; it will be added closer to the deadline. The page's sign-up form emails the link.
+- **To do:** make the repo public before submitting, and re-check the page for the form around mid-December.
 
 ## Timeline
 
