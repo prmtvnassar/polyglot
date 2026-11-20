@@ -36,9 +36,9 @@
 | R-02 | Run the five programs in `sim.html` until the timing makes sense | R | [ ] |
 | R-03 | Make UART send and UART receive your own in `firmware/`; `bash test/engine/run.sh` passes for both | R | [ ] |
 | R-04 | Bring a shortlist of two twists (`docs/isa.md` section 10) | R | [ ] |
-| Y-01 | Write your own engine in `src/`, memory in its own file; `ENGINE_V=...` passes | Y | [ ] |
-| Y-02 | Pin cleaning: two flip-flops on each input pin | Y | [ ] |
-| Y-03 | Bring a shortlist of two twists | Y | [ ] |
+| Y-01 | Write your own engine in `src/`, memory in its own file; `ENGINE_V=...` passes | Y | [x] |
+| Y-02 | Pin cleaning: two flip-flops on each input pin | Y | [x] |
+| Y-03 | Bring a shortlist of two twists | Y | [x] |
 | B-01 | Create `docs/results.md` | Both | [ ] |
 
 ## Friday meeting (Nov 20): decide

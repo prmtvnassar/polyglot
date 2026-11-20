@@ -12,7 +12,8 @@ Newest last. Date, what was decided, why.
 - 2026-11-15: Split: Rohan writes programs, Youssef writes Verilog. Each tests alone against the reference.
 - 2026-11-15: The instruction set changes only from test findings. Freeze on December 13.
 - 2026-11-15: Work happens on the `stage-1-revamp` branch.
-- 2026-11-20: Reference engine files live in `tools/`. All the JavaScript and HTML (simulator, its tests, browser pages) is in `tools/soft_sim/`. `lab.html` was renamed `sim.html`. `test/engine/` keeps only `run.sh` and the two Verilog test wrappers.
+- 2026-11-20: Branches: `stage-1-revamp` is the shared branch, and Youssef pushes there (his engine `src/te16_core.v`, `src/te16_imem.v`, `src/pin_sync.v` landed on 2026-11-20). Rohan works on `week1_tasks_rohan`, which split off `stage-1-revamp` at commit `784b0dc` and holds the folder restructure. Youssef's work up to `5ad2726` was merged into `week1_tasks_rohan` on 2026-11-20. `main` and `REF-01-uart-tx` are older.
+- 2026-11-20: Reference engine files live in `tools/`. All the JavaScript and HTML (simulator, its tests, browser pages) is in `tools/soft_sim/`. `lab.html` was renamed `sim.html`. `test/engine/` keeps only `run.sh` and the Verilog test wrappers (`tb_control.v`, `tb_lockstep.v`, `tb_pinsync.v`).
 - 2026-11-20: One shared context file (this one) instead of separate decisions and notes files. Each person keeps a work log in `docs/<name>-updates.md`.
 
 Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host link, one engine or two, memory size, JavaScript or Python tools, extra protocols, what to drop first, how to check in over the break).
@@ -20,6 +21,8 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 ## Tools
 
 - The tests need `node`. The OSS CAD Suite does not include it; install it separately (`sudo apt install nodejs`).
+- Files must have LF line endings (`.gitattributes` does this). Windows line endings break the assembler.
+- cocotb 2.0.1 refuses Python 3.14. Install it with `COCOTB_IGNORE_PYTHON_REQUIRES=1`; the chip test then passes.
 - `tools/soft_sim/engine.js` is the one and only assembler and simulator (moved out of the old `isa-trial-0/lab/` on 2026-11-20). Edit it directly; the tests and `sim.html` use it.
 - `bash test/engine/run.sh` tests the programs in `firmware/` with `tools/soft_sim/engine.js` and the reference Verilog. Set `ENGINE_V=` to test our own Verilog, `ENGINE_JS=` for a different simulator; `FIRMWARE=` points at a different program folder.
 - `firmware/reference/` was removed on 2026-11-20. The five programs live directly in `firmware/` and are edited in place. Originals: commit `784b0dc`, and the examples built into `sim.html`.
@@ -37,7 +40,7 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - `push` never waits. If the host is not ready, the byte is lost.
 - `wait` has no timeout. A stuck line hangs the program until reset.
 - Reset does not clear program memory. The host must load all 64 slots.
-- The engine expects cleaned inputs. Two flip-flops per input pin must sit outside it; not built yet.
+- The engine expects cleaned inputs: `src/pin_sync.v`, two flip-flops per pin, outside the engine. The chip `rst_n` needs one too (`pin_sync #(.W(1))`). Not wired to the pins yet (Y-04).
 
 ## The programs
 
@@ -52,6 +55,10 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - The Verilog under test must be a module named `te16_core` with the reference's connections and registers named `pc`, `dly`, `x`, `y`, `osr`, `isr`, `b`, `mem`.
 - `sim.html`'s built-in I2C target only accepts writes. Use the tests to check I2C read.
 - The "broken copies" step only runs on the reference Verilog.
+- Verilator lint needs each file named after its module (`te16_core.v` holds `te16_core`).
+- With memory in its own module, `dut.mem` no longer exists, so `src/te16_core.v` keeps an iverilog-only copy for `tb_control.v`.
+- `RANDOM_PROGRAMS=5000` takes about 1 minute and 200 MB.
+- Two files are named `te16_core.v`: `tools/te16_core.v` is the reference, `src/te16_core.v` is Youssef's engine. The tests use the reference unless `ENGINE_V=` is set.
 
 ## Not done
 

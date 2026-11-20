@@ -4,6 +4,7 @@ A running log of what I did, added and changed. Newest first.
 
 ## 2026-11-20
 
+- Merged Youssef's `stage-1-revamp` work (up to `5ad2726`: his engine in `src/`, pin cleaning and its test, faster `lockstep.js`, `.gitattributes`) into `week1_tasks_rohan`. Resolved 4 conflicts; his notes moved into `context/context.md`. Program tests pass; Verilog steps not run yet (no `iverilog` here).
 - Renamed `tools/lab/` to `tools/soft_sim/` and `lab.html` to `sim.html`. Moved `engine.js` and the test scripts (`common.js`, `lockstep.js`, `programs.test.js`) in there too, so all the JavaScript and HTML is in one place. `bash test/engine/run.sh` still runs everything.
 - Moved the reference Verilog (`te16_core.v`) and the browser pages (`lab/`) out of `test/` into `tools/`, so `test/` holds only tests.
 - Removed `isa-trial-0/`: reference Verilog moved to `test/engine/te16_core.v`; `lab.html`, `core.html`, `choices.html` and the lab build files moved to `test/lab/`. Tests and the lab build updated; program tests pass.
