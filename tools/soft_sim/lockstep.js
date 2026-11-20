@@ -12,7 +12,7 @@ const h = (n, w) => n.toString(16).padStart(w, '0');
 
 function compile(coreFiles, tag) {
   const out = path.join(WORK, tag + '.vvp');
-  execFileSync('iverilog', ['-g2012', '-o', out, path.join(__dirname, 'tb_lockstep.v'), ...coreFiles]);
+  execFileSync('iverilog', ['-g2012', '-o', out, path.join(__dirname, '..', '..', 'test', 'engine', 'tb_lockstep.v'), ...coreFiles]);
   return out;
 }
 

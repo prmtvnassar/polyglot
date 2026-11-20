@@ -7,11 +7,12 @@ What both assistants must know. One line each. Assistants add to this as they wo
 Newest last. Date, what was decided, why.
 
 - 2026-11-07: Dropped the borrowed Cramium engine. It failed chip-style synthesis unless changed, and carried four engines where we use one.
-- 2026-11-15: The trial engine (TE-16, in `isa-trial-0/`) is version 0 of our instruction set, kept exactly as it is.
+- 2026-11-15: The trial engine (TE-16, first in `isa-trial-0/`, now in `tools/` and `firmware/`) is version 0 of our instruction set, kept exactly as it is.
 - 2026-11-15: Seven instructions are enough for UART, SPI and I2C. Shown by five reference programs that pass every byte value.
 - 2026-11-15: Split: Rohan writes programs, Youssef writes Verilog. Each tests alone against the reference.
 - 2026-11-15: The instruction set changes only from test findings. Freeze on December 13.
 - 2026-11-15: Work happens on the `stage-1-revamp` branch.
+- 2026-11-20: Reference engine files live in `tools/`. All the JavaScript and HTML (simulator, its tests, browser pages) is in `tools/soft_sim/`. `lab.html` was renamed `sim.html`. `test/engine/` keeps only `run.sh` and the two Verilog test wrappers.
 - 2026-11-20: One shared context file (this one) instead of separate decisions and notes files. Each person keeps a work log in `docs/<name>-updates.md`.
 
 Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host link, one engine or two, memory size, JavaScript or Python tools, extra protocols, what to drop first, how to check in over the break).
@@ -19,9 +20,13 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 ## Tools
 
 - The tests need `node`. The OSS CAD Suite does not include it; install it separately (`sudo apt install nodejs`).
-- `bash test/engine/run.sh` tests the reference. Set `FIRMWARE=`, `ENGINE_V=` or `ENGINE_JS=` to test our own files.
-- `lab.html` contains a copy of `engine.js`. After changing `engine.js`, rebuild it: `node build.js` in `isa-trial-0/lab/`.
-- `isa-trial-0/core.html` can no longer be rebuilt: its build scripts were deleted on 2026-11-20. It shows the reference engine only.
+- `tools/soft_sim/engine.js` is the one and only assembler and simulator (moved out of the old `isa-trial-0/lab/` on 2026-11-20). Edit it directly; the tests and `sim.html` use it.
+- `bash test/engine/run.sh` tests the programs in `firmware/` with `tools/soft_sim/engine.js` and the reference Verilog. Set `ENGINE_V=` to test our own Verilog, `ENGINE_JS=` for a different simulator; `FIRMWARE=` points at a different program folder.
+- `firmware/reference/` was removed on 2026-11-20. The five programs live directly in `firmware/` and are edited in place. Originals: commit `784b0dc`, and the examples built into `sim.html`.
+- `sim.html` contains a copy of `tools/soft_sim/engine.js`. After changing it, rebuild: `node build.js` in `tools/soft_sim/`.
+- Changing what an instruction does in `tools/soft_sim/engine.js` makes the Verilog step of the tests fail until the Verilog does the same. That is expected.
+- `isa-trial-0/` was removed on 2026-11-20. Reference Verilog: `tools/te16_core.v`. Browser pages (`sim.html`, `core.html`, `choices.html`): `tools/soft_sim/`.
+- `tools/soft_sim/core.html` can no longer be rebuilt: its build scripts were deleted on 2026-11-20. It shows the reference engine only.
 - `docs/SETUP.md` was deleted on 2026-11-20. Tools needed: `node`, `iverilog`, the OSS CAD Suite (optional `verilator` for lint).
 
 ## The engine
@@ -45,7 +50,7 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 ## The tests
 
 - The Verilog under test must be a module named `te16_core` with the reference's connections and registers named `pc`, `dly`, `x`, `y`, `osr`, `isr`, `b`, `mem`.
-- `lab.html`'s built-in I2C target only accepts writes. Use the tests to check I2C read.
+- `sim.html`'s built-in I2C target only accepts writes. Use the tests to check I2C read.
 - The "broken copies" step only runs on the reference Verilog.
 
 ## Not done

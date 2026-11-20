@@ -10,7 +10,7 @@
 | Youssef (Y) | The Verilog (`src/`), the chip build, the board |
 | Both | The instruction set, the twist, the host link |
 
-**What is ours.** `isa-trial-0/` and `firmware/reference/` are the tested starting point. What we submit is our own programs, our own Verilog and our own twist, built on top.
+**What is ours.** The trial engine is the tested starting point: reference Verilog in `tools/te16_core.v`, assembler and simulator in `tools/`, five programs in `firmware/`. What we submit is our own programs, our own Verilog and our own twist, built on top.
 
 **Rules**
 
@@ -33,8 +33,8 @@
 | ID | Task | Who | Done |
 | --- | --- | --- | --- |
 | R-01 | Install the tools; all tests pass on your machine | R | [ ] |
-| R-02 | Run the five reference programs in `lab.html` until the timing makes sense | R | [ ] |
-| R-03 | Write your own UART send and UART receive in `firmware/`; `FIRMWARE=firmware` passes for both | R | [ ] |
+| R-02 | Run the five programs in `sim.html` until the timing makes sense | R | [ ] |
+| R-03 | Make UART send and UART receive your own in `firmware/`; `bash test/engine/run.sh` passes for both | R | [ ] |
 | R-04 | Bring a shortlist of two twists (`docs/isa.md` section 10) | R | [ ] |
 | Y-01 | Write your own engine in `src/`, memory in its own file; `ENGINE_V=...` passes | Y | [ ] |
 | Y-02 | Pin cleaning: two flip-flops on each input pin | Y | [ ] |
@@ -60,7 +60,7 @@ Rohan is home with no board: simulation only. Youssef has the board.
 
 | ID | Task | Who | Done |
 | --- | --- | --- | --- |
-| R-05 | Own SPI, I2C write and I2C read; `FIRMWARE=firmware` passes for all five | R | [ ] |
+| R-05 | Own SPI, I2C write and I2C read; `bash test/engine/run.sh` passes for all five | R | [ ] |
 | R-06 | UART stress: speeds from 9,600 up to the fastest that works; sender clock off by up to 8%; short glitches; host byte arriving late | R | [ ] |
 | R-07 | SPI stress: all four clock modes; both bit orders; fastest clock; several bytes in one transfer; 16-bit words | R | [ ] |
 | R-08 | I2C stress: timing rules at 100 kHz and 400 kHz; clock held low for a long time; clock stuck low forever (expect a hang) | R | [ ] |

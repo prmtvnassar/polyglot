@@ -35,14 +35,16 @@ Open these in a browser. They are the best explanation of the trial engine.
 
 | Page | What it is |
 | --- | --- |
-| `isa-trial-0/lab/lab.html` | Edit and run programs, see the waveforms. Nothing to install |
-| `isa-trial-0/core.html` | The Verilog engine one clock at a time. Section 6 lists what must be built around the engine |
-| `isa-trial-0/choices/choices.html` | Every design choice, bit by bit, and the decisions still open. Source for our twist |
+| `tools/soft_sim/sim.html` | Edit and run programs, see the waveforms. Nothing to install |
+| `tools/soft_sim/core.html` | The Verilog engine one clock at a time. Section 6 lists what must be built around the engine |
+| `tools/soft_sim/choices.html` | Every design choice, bit by bit, and the decisions still open. Source for our twist |
 
 ## How to work here
 
 - Write in plain words and short bullets. No unexplained abbreviations.
-- `isa-trial-0/` and `firmware/reference/` are the tested reference. Copy from them; do not edit them.
+- `tools/te16_core.v` is the tested reference Verilog, and `tools/soft_sim/` holds the browser pages. Do not edit them by hand (`sim.html` is rebuilt with `node build.js` in `tools/soft_sim/`).
+- `tools/soft_sim/engine.js` is the assembler and simulator. Edit it directly; tests and `sim.html` use it.
+- `firmware/` started as the five tested programs (commit `784b0dc` has the originals). Edit them in place; the tests check every change.
 - Our own work goes in `firmware/`, `src/` and `tools/`.
 - The instruction set only changes when a test shows a need. Record the finding in `docs/results.md` first.
 - Run `bash test/engine/run.sh` before every push. It needs `node` and `iverilog`.

@@ -1,5 +1,5 @@
 // TE-16 teaching engine: assembler, cycle model, and independent protocol models.
-// The same file runs in the browser (lab.html) and in node (test_engine.js).
+// The same file runs in the browser (sim.html, via build.js) and in node (the tests in this folder).
 (function (root) {
   'use strict';
   const CLK_HZ = 50e6;

@@ -7,7 +7,7 @@ This page is the contract between the two of us:
 - **Rohan** writes the programs (assembly) for UART send, UART receive, SPI and I2C.
 - **Youssef** writes the Verilog that runs them.
 
-The starting point is the trial engine in `isa-trial-0/`. Sections 1 to 7 describe it exactly as it is, and it is fully tested (section 8). Your own versions and your own twist go on top of it (sections 9 and 10).
+The starting point is the trial engine (reference Verilog in `tools/te16_core.v`, assembler and simulator in `tools/soft_sim/engine.js`). Sections 1 to 7 describe it exactly as it is, and it is fully tested (section 8). Your own versions and your own twist go on top of it (sections 9 and 10).
 
 ## 1. What the engine has
 
@@ -134,11 +134,11 @@ The reference is the known-good version. Do not edit it; copy from it.
 
 | What | Where |
 | --- | --- |
-| Engine Verilog | `isa-trial-0/lab/te16_core.v` |
-| Assembler and software copy of the engine | `isa-trial-0/lab/engine.js` |
-| Five programs | `firmware/reference/` |
+| Engine Verilog | `tools/te16_core.v` |
+| Assembler and software copy of the engine | `tools/soft_sim/engine.js` (edited directly; moved out of this folder on 2026-11-20) |
+| Five programs | `firmware/` (the tested originals are in commit `784b0dc`) |
 | Tests | `test/engine/` |
-| Run and edit programs in a browser, nothing to install | `isa-trial-0/lab/lab.html` |
+| Run and edit programs in a browser, nothing to install | `tools/soft_sim/sim.html` |
 
 | Program | Does | Instructions |
 | --- | --- | --- |
@@ -170,7 +170,7 @@ Known limits:
 
 - The number of bytes in an I2C transfer is written into the program (`ld y`). A different count means a changed program.
 - If an I2C target does not answer, the program stops that transfer and starts the next one with whatever byte the host sends next. The host must not send the next transfer's bytes early.
-- `lab.html`'s built-in I2C target only accepts writes, so it cannot show `i2c_read.asm` working. The tests can.
+- `sim.html`'s built-in I2C target only accepts writes, so it cannot show `i2c_read.asm` working. The tests can.
 - UART cannot send and receive at the same time with one engine.
 - Nothing here has run on real hardware. Section 6 is not built.
 
@@ -178,23 +178,23 @@ Known limits:
 
 | Yours | Folder | Start from |
 | --- | --- | --- |
-| Programs (Rohan) | `firmware/` | `firmware/reference/` |
-| Engine Verilog (Youssef) | `src/` | `isa-trial-0/lab/te16_core.v` |
-| Assembler and software copy, only if you change the instructions | `tools/` | `isa-trial-0/lab/engine.js` |
+| Programs (Rohan) | `firmware/` | The five programs already there; edit them in place |
+| Engine Verilog (Youssef) | `src/` | `tools/te16_core.v` |
+| Assembler and software copy, only if you change the instructions | `tools/soft_sim/engine.js` | Edit it in place |
 
 The same tests run on your versions. Point them at your files:
 
 ```
-FIRMWARE=firmware                    bash test/engine/run.sh
+bash test/engine/run.sh                                      # programs in firmware/
 ENGINE_V="src/engine.v src/imem.v"   bash test/engine/run.sh
-ENGINE_JS=tools/engine.js            bash test/engine/run.sh
+ENGINE_JS=other/engine.js            bash test/engine/run.sh   # default is tools/soft_sim/engine.js
 ```
 
-They can be combined. Anything not set uses the reference, so each of you can test alone before the other is finished.
+They can be combined. Programs always come from `firmware/` (or `FIRMWARE=` another folder); an engine not set uses the reference, so each of you can test alone before the other is finished.
 
 Rules the tests rely on:
 
-- **Programs** keep the five file names and pin numbers of the reference. `i2c_read.asm` keeps one `ld y, 1 ` line for the byte count.
+- **Programs** keep the five file names and pin numbers of the originals. `i2c_read.asm` keeps one `ld y, 1 ` line for the byte count.
 - **Verilog** has a top module named `te16_core` with the same connections as the reference, and registers named `pc`, `dly`, `x`, `y`, `osr`, `isr`, `b` and `mem`. Splitting it into several files is fine.
 - **Assembler and software copy** keep the same function names as `engine.js`.
 
@@ -202,7 +202,7 @@ Order of work:
 
 | Step | Rohan | Youssef |
 | --- | --- | --- |
-| 1 | Write your own five programs in `firmware/`, until `FIRMWARE=firmware` passes | Write your own engine in `src/`, until `ENGINE_V=...` passes |
+| 1 | Make the five programs in `firmware/` your own, keeping `bash test/engine/run.sh` passing | Write your own engine in `src/`, until `ENGINE_V=...` passes |
 | 2 | Pick the twist together (section 10) | Pick the twist together |
 | 3 | Add the twist to the assembler and software copy; write a program that uses it | Add the twist to the Verilog; build section 6 |
 | 4 | Run all tests with all three settings | Run all tests with all three settings |
@@ -212,7 +212,7 @@ Fastest way to see real pins move on the board: build one program into the FPGA 
 
 ## 10. Your own twist
 
-`isa-trial-0/choices/choices.html` lists every open design choice in detail. This is the short version: what room is left, and what each twist costs.
+`tools/soft_sim/choices.html` lists every open design choice in detail. This is the short version: what room is left, and what each twist costs.
 
 ### Room left in the instruction word
 
@@ -266,7 +266,7 @@ No change to programs or instructions.
 
 ### How to add a twist
 
-1. Copy `isa-trial-0/lab/engine.js` to `tools/` and add the new behaviour to the assembler and the software copy.
+1. Add the new behaviour to the assembler and the software copy in `tools/soft_sim/engine.js`, then rebuild `sim.html` (`node build.js` in `tools/soft_sim/`).
 2. Add the same behaviour to your Verilog in `src/`.
 3. Write a program in `firmware/` that uses it.
 4. Run the tests with all three settings.

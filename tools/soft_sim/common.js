@@ -3,14 +3,14 @@
 // rules, not from the programs it checks.
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
-// What is under test. By default the known-good reference; set these to test your own work:
-//   FIRMWARE   folder of .asm programs            (default firmware/reference)
-//   ENGINE_V   Verilog file(s), space separated   (default isa-trial-0/lab/te16_core.v)
-//   ENGINE_JS  assembler + software model         (default isa-trial-0/lab/engine.js)
+// What is under test. Programs default to firmware/; the engine defaults to the known-good reference:
+//   FIRMWARE   folder of .asm programs            (default firmware)
+//   ENGINE_V   Verilog file(s), space separated   (default tools/te16_core.v)
+//   ENGINE_JS  assembler + software model         (default tools/soft_sim/engine.js)
 const from = (v, dflt) => v ? path.resolve(v) : path.join(ROOT, dflt);
-const REF_CORE = path.join(ROOT, 'isa-trial-0', 'lab', 'te16_core.v');
-const FIRMWARE = from(process.env.FIRMWARE, 'firmware/reference');
-const MODEL = from(process.env.ENGINE_JS, 'isa-trial-0/lab/engine.js');
+const REF_CORE = path.join(ROOT, 'tools', 'te16_core.v');
+const FIRMWARE = from(process.env.FIRMWARE, 'firmware');
+const MODEL = from(process.env.ENGINE_JS, 'tools/soft_sim/engine.js');
 const CORE = process.env.ENGINE_V ? process.env.ENGINE_V.trim().split(/\s+/).map(f => path.resolve(f)) : [REF_CORE];
 const E = require(MODEL);
 const bit = (bus, p) => (bus >> p) & 1;
