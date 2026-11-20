@@ -2,7 +2,7 @@
 # Runs every engine test. Needs node and iverilog on the PATH (verilator is used if present).
 #   bash test/engine/run.sh            test the known-good reference
 #   FIRMWARE=firmware bash test/engine/run.sh                    test your own programs
-#   ENGINE_V="src/engine.v src/imem.v" bash test/engine/run.sh   test your own Verilog
+#   ENGINE_V="src/te16_core.v src/te16_imem.v" bash test/engine/run.sh   test your own Verilog
 #   ENGINE_JS=tools/engine.js bash test/engine/run.sh            use your own assembler and model
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -23,10 +23,15 @@ echo "== 3. reset, stop and start, loading, divider"
 iverilog -g2012 -o "$tmp/control.vvp" tb_control.v $core
 vvp -n "$tmp/control.vvp" | grep -v '\$finish' | tee "$tmp/control.log"
 grep -q '^CONTROL PASS$' "$tmp/control.log"
+echo "== 4. pin cleaning (src/pin_sync.v)"
+iverilog -g2012 -o "$tmp/pinsync.vvp" tb_pinsync.v "$root/src/pin_sync.v"
+vvp -n "$tmp/pinsync.vvp" | grep -v '\$finish' | tee "$tmp/pinsync.log"
+grep -q '^PINSYNC PASS$' "$tmp/pinsync.log"
 if command -v verilator >/dev/null; then
-  echo "== 4. lint"
+  echo "== 5. lint"
   # shellcheck disable=SC2086
   verilator --lint-only -Wall --top-module te16_core $core
+  verilator --lint-only -Wall "$root/src/pin_sync.v"
   echo "lint clean"
 fi
 echo "ALL ENGINE TESTS PASS"

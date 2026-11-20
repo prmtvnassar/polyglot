@@ -186,7 +186,7 @@ The same tests run on your versions. Point them at your files:
 
 ```
 FIRMWARE=firmware                    bash test/engine/run.sh
-ENGINE_V="src/engine.v src/imem.v"   bash test/engine/run.sh
+ENGINE_V="src/te16_core.v src/te16_imem.v" bash test/engine/run.sh
 ENGINE_JS=tools/engine.js            bash test/engine/run.sh
 ```
 

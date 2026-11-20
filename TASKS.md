@@ -36,8 +36,8 @@
 | R-02 | Run the five reference programs in `lab.html` until the timing makes sense | R | [ ] |
 | R-03 | Write your own UART send and UART receive in `firmware/`; `FIRMWARE=firmware` passes for both | R | [ ] |
 | R-04 | Bring a shortlist of two twists (`docs/isa.md` section 10) | R | [ ] |
-| Y-01 | Write your own engine in `src/`, memory in its own file; `ENGINE_V=...` passes | Y | [ ] |
-| Y-02 | Pin cleaning: two flip-flops on each input pin | Y | [ ] |
+| Y-01 | Write your own engine in `src/`, memory in its own file; `ENGINE_V=...` passes | Y | [x] |
+| Y-02 | Pin cleaning: two flip-flops on each input pin | Y | [x] |
 | Y-03 | Bring a shortlist of two twists | Y | [ ] |
 | B-01 | Create `docs/results.md` | Both | [ ] |
 
