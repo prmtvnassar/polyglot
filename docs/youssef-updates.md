@@ -4,6 +4,7 @@ A running log of what I did, added and changed. Newest first.
 
 ## 2026-11-22
 
+- Y-09 started (branch `youssef/y-09-fpga`): `fpga/tang_mega_138k/build.tcl` builds the chip design for the FPGA. It meets 50 MHz (fastest 83.7 MHz); 250 logic cells, 189 flip-flops, 1 block RAM. The board was not on USB, so nothing was loaded. Task list and results: `docs/results.md` (B-01).
 - Y-04: the engine is on the chip pins in `src/project.v`: pin cleaning on `rst_n`, the host pins and the 8 engine pins; a temporary SPI loader on `ui[2:0]`/`uo[0]` (load, divider, run, a byte each way); status on `uo[3:1]`. `info.yaml` and `test/Makefile` list all four files.
 - `test/test.py` replaces the template test: UART send and UART receive through the loader, using only the chip pins, so it also runs on the gate-level netlist. Two planted loader bugs: both caught (the first only after the test bytes stopped being bit palindromes).
 - Branch `youssef-slop-box` renamed `youssef/y-04-chip-pins`; learning material moved to `docs/youssef-learning/`.

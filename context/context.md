@@ -31,6 +31,8 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - Changing what an instruction does in `tools/soft_sim/engine.js` makes the Verilog step of the tests fail until the Verilog does the same. That is expected.
 - `isa-trial-0/` was removed on 2026-11-20. Reference Verilog: `tools/te16_core.v`. Browser pages (`sim.html`, `core.html`, `choices.html`): `tools/soft_sim/`.
 - `tools/soft_sim/core.html` can no longer be rebuilt: its build scripts were deleted on 2026-11-20. It shows the reference engine only.
+- FPGA: Gowin EDA 1.9.12.04 is on Youssef's laptop (`C:\Gowin\...\IDE\bin\gw_sh.exe`). `cd fpga/tang_mega_138k && gw_sh build.tcl` gives size and timing with no board. No pin file yet, so never load that bitstream. FPGA board tasks and results: `docs/results.md`.
+- On the FPGA, program memory becomes a block RAM, so FPGA size does not predict chip size. Use the chip build.
 - `docs/SETUP.md` was deleted on 2026-11-20. Tools needed: `node`, `iverilog`, the OSS CAD Suite (optional `verilator` for lint).
 
 ## The engine

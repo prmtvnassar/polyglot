@@ -30,3 +30,6 @@ test/gate_level_netlist.v
 .nvim/
 .vscode/
 Questions.md
+
+# FPGA build output
+fpga/**/impl/
