@@ -2,6 +2,18 @@
 
 A running log of what I did, added and changed. Newest first.
 
+## 2026-11-22
+
+- Restructured the repo for good (map and rules in `README.md`, "Where things are"):
+  - Deleted `isa-trial-0/` again: Youssef's commit `7b4e6eb` had re-added 46 generated trace files from old scripts. `.gitignore` now blocks generated output (`*.vvp`, `run/`, `isa-trial-0/`).
+  - `learning/`: `sim.html`, `core.html`, `choices.html`. `sim.html` now loads `tools/engine.js` directly, so `build.js` and `sim.src.html` are gone.
+  - `tools/`: `engine.js` (assembler and simulator) and `lint.sh`.
+  - `test/engine/`: `run.sh` and the JavaScript tests, plus `reference/te16_core.v`. `test/testbenches/`: `tb_control.v`, `tb_lockstep.v`, `tb_pinsync.v`. cocotb (`Makefile`, `test.py`, `tb.v`) stays at the top of `test/` for Tiny Tapeout.
+  - Deleted the unused template picture `docs/images/template-6x4-gds.png`.
+  - Renamed `learning/` to `ref-only-learning/`: reference pages only, not where our work goes.
+  - Renamed `test/test.py` to `test/cocotb_test.py` (the Makefile names it). The cocotb chip test passes: 1 of 1.
+  - Full engine tests pass on the reference and on Youssef's engine. `sim.html` checked in headless Chrome.
+
 ## 2026-11-20
 
 - Merged Youssef's `stage-1-revamp` work (up to `5ad2726`: his engine in `src/`, pin cleaning and its test, faster `lockstep.js`, `.gitattributes`) into `week1_tasks_rohan`. Resolved 4 conflicts; his notes moved into `context/context.md`. Program tests pass; Verilog steps not run yet (no `iverilog` here).

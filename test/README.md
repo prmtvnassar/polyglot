@@ -1,21 +1,12 @@
 # Tests
 
-## Engine tests
+| Where | What | Run |
+| --- | --- | --- |
+| `engine/` | Icarus + JavaScript engine tests: programs, Verilog against the simulator, control, pin cleaning | `bash test/engine/run.sh` |
+| `engine/reference/` | The known-good engine Verilog the tests compare against | |
+| `testbenches/` | The Verilog testbenches the engine tests use | |
+| top of `test/` | cocotb chip test of `src/project.v` (`Makefile`, `cocotb_test.py`, `tb.v`). Tiny Tapeout's checks run it here | `cd test && make -B` |
 
-Programs, the engine Verilog and the software copy of the engine. Needs `node` and `iverilog`.
+Gate level, after a chip build: `make -B GATES=yes`. Waveform: `gtkwave tb.fst`.
 
-```sh
-bash test/engine/run.sh
-```
-
-See `docs/isa.md` section 8 for what it checks and section 9 for testing your own files.
-
-## Chip top test
-
-cocotb test of `src/project.v`, the one CI runs.
-
-```sh
-cd test && make -B                 # RTL
-make -B GATES=yes                  # gate level, after a chip build
-gtkwave tb.fst tb.gtkw             # view the waveform
-```
+See `docs/isa.md` section 8 for what the engine tests check and section 9 for testing your own files.

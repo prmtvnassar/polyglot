@@ -5,12 +5,12 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 // What is under test. Programs default to firmware/; the engine defaults to the known-good reference:
 //   FIRMWARE   folder of .asm programs            (default firmware)
-//   ENGINE_V   Verilog file(s), space separated   (default tools/te16_core.v)
-//   ENGINE_JS  assembler + software model         (default tools/soft_sim/engine.js)
+//   ENGINE_V   Verilog file(s), space separated   (default test/engine/reference/te16_core.v)
+//   ENGINE_JS  assembler + software model         (default tools/engine.js)
 const from = (v, dflt) => v ? path.resolve(v) : path.join(ROOT, dflt);
-const REF_CORE = path.join(ROOT, 'tools', 'te16_core.v');
+const REF_CORE = path.join(__dirname, 'reference', 'te16_core.v');
 const FIRMWARE = from(process.env.FIRMWARE, 'firmware');
-const MODEL = from(process.env.ENGINE_JS, 'tools/soft_sim/engine.js');
+const MODEL = from(process.env.ENGINE_JS, 'tools/engine.js');
 const CORE = process.env.ENGINE_V ? process.env.ENGINE_V.trim().split(/\s+/).map(f => path.resolve(f)) : [REF_CORE];
 const E = require(MODEL);
 const bit = (bus, p) => (bus >> p) & 1;

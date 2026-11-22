@@ -10,7 +10,7 @@
 | Youssef (Y) | The Verilog (`src/`), the chip build, the board |
 | Both | The instruction set, the twist, the host link |
 
-**What is ours.** The trial engine is the tested starting point: reference Verilog in `tools/te16_core.v`, assembler and simulator in `tools/`, five programs in `firmware/`. What we submit is our own programs, our own Verilog and our own twist, built on top.
+**What is ours.** The trial engine is the tested starting point: reference Verilog in `test/engine/reference/te16_core.v`, assembler and simulator in `tools/engine.js`, five programs in `firmware/`. What we submit is our own programs, our own Verilog and our own twist, built on top.
 
 **Rules**
 
