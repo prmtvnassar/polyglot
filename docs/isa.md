@@ -7,7 +7,7 @@ This page is the contract between the two of us:
 - **Rohan** writes the programs (assembly) for UART send, UART receive, SPI and I2C.
 - **Youssef** writes the Verilog that runs them.
 
-The starting point is the trial engine (reference Verilog in `tools/te16_core.v`, assembler and simulator in `tools/soft_sim/engine.js`). Sections 1 to 7 describe it exactly as it is, and it is fully tested (section 8). Your own versions and your own twist go on top of it (sections 9 and 10).
+The starting point is the trial engine (reference Verilog in `test/engine/reference/te16_core.v`, assembler and simulator in `tools/engine.js`). Sections 1 to 7 describe it exactly as it is, and it is fully tested (section 8). Your own versions and your own twist go on top of it (sections 9 and 10).
 
 ## 1. What the engine has
 
@@ -134,11 +134,11 @@ The reference is the known-good version. Do not edit it; copy from it.
 
 | What | Where |
 | --- | --- |
-| Engine Verilog | `tools/te16_core.v` |
-| Assembler and software copy of the engine | `tools/soft_sim/engine.js` (edited directly; moved out of this folder on 2026-11-20) |
+| Engine Verilog | `test/engine/reference/te16_core.v` |
+| Assembler and software copy of the engine | `tools/engine.js` (edited directly) |
 | Five programs | `firmware/` (the tested originals are in commit `784b0dc`) |
 | Tests | `test/engine/` |
-| Run and edit programs in a browser, nothing to install | `tools/soft_sim/sim.html` |
+| Run and edit programs in a browser, nothing to install | `ref-only-learning/sim.html` |
 
 | Program | Does | Instructions |
 | --- | --- | --- |
@@ -179,15 +179,15 @@ Known limits:
 | Yours | Folder | Start from |
 | --- | --- | --- |
 | Programs (Rohan) | `firmware/` | The five programs already there; edit them in place |
-| Engine Verilog (Youssef) | `src/` | `tools/te16_core.v` |
-| Assembler and software copy, only if you change the instructions | `tools/soft_sim/engine.js` | Edit it in place |
+| Engine Verilog (Youssef) | `src/` | `test/engine/reference/te16_core.v` |
+| Assembler and software copy, only if you change the instructions | `tools/engine.js` | Edit it in place |
 
 The same tests run on your versions. Point them at your files:
 
 ```
 bash test/engine/run.sh                                      # programs in firmware/
 ENGINE_V="src/te16_core.v src/te16_imem.v" bash test/engine/run.sh
-ENGINE_JS=other/engine.js            bash test/engine/run.sh   # default is tools/soft_sim/engine.js
+ENGINE_JS=other/engine.js            bash test/engine/run.sh   # default is tools/engine.js
 ```
 
 They can be combined. Programs always come from `firmware/` (or `FIRMWARE=` another folder); an engine not set uses the reference, so each of you can test alone before the other is finished.
@@ -212,7 +212,7 @@ Fastest way to see real pins move on the board: build one program into the FPGA 
 
 ## 10. Your own twist
 
-`tools/soft_sim/choices.html` lists every open design choice in detail. This is the short version: what room is left, and what each twist costs.
+`ref-only-learning/choices.html` lists every open design choice in detail. This is the short version: what room is left, and what each twist costs.
 
 ### Room left in the instruction word
 
@@ -266,7 +266,7 @@ No change to programs or instructions.
 
 ### How to add a twist
 
-1. Add the new behaviour to the assembler and the software copy in `tools/soft_sim/engine.js`, then rebuild `sim.html` (`node build.js` in `tools/soft_sim/`).
+1. Add the new behaviour to the assembler and the software copy in `tools/engine.js`. `ref-only-learning/sim.html` loads it directly, so it picks up the change on reload.
 2. Add the same behaviour to your Verilog in `src/`.
 3. Write a program in `firmware/` that uses it.
 4. Run the tests with all three settings.

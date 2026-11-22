@@ -191,7 +191,7 @@ word = 010 01101 00000000 = 0x4D00
 | 6 | `set tx, 1 [13]` | 010 | 01101 | 000 01 000 | `4D08` | 14 |
 | 7 | `jmp start` | 000 | 00000 | 00 000001 | `0001` | 1 |
 
-These hex words are exactly what `tools/soft_sim/engine.js` produces. Try encoding `firmware/spi_master.asm` yourself, then check: its words are `4000 400B C000 4003 A007 6109 4108 810A 4000 0045 C001 400B 0002`.
+These hex words are exactly what `tools/engine.js` produces. Try encoding `firmware/spi_master.asm` yourself, then check: its words are `4000 400B C000 4003 A007 6109 4108 810A 4000 0045 C001 400B 0002`.
 
 ---
 
@@ -238,7 +238,7 @@ After the stop bit (`set tx,1 [13]`, 14 ticks) come `jmp start` (1), `pull` (1) 
 
 ## Part 5. The hardware, wire by wire
 
-Files: `src/te16_core.v` (engine), `src/te16_imem.v` (memory), `src/pin_sync.v` (pin cleaning). The reference copy the tests trust is `tools/te16_core.v`.
+Files: `src/te16_core.v` (engine), `src/te16_imem.v` (memory), `src/pin_sync.v` (pin cleaning). The reference copy the tests trust is `test/engine/reference/te16_core.v`.
 
 ### 5.1 Every flip-flop, and why it exists
 
@@ -329,15 +329,15 @@ pin ──►[flip-flop 1]──► meta ──►[flip-flop 2]──► pin_cle
            may be undecided     a whole clock to settle
 ```
 
-![pin cleaning, gate level](images/te16-src-pin-sync-gates.svg)
+Picture: `yosys -p "read_verilog src/pin_sync.v; synth -top pin_sync; show"`.
 
 - Cost: 16 flip-flops for 8 pins. The same module with `W=1` cleans the chip's reset input.
 - Price: a pin change reaches the engine **2 clocks (40 ns) later**. At normal dividers this is invisible. At `div = 1` it is 2 extra ticks, which the fast stress tests must allow for.
-- Tested by `test/engine/tb_pinsync.v`: every pin arrives exactly 2 clocks late. A 1-flip-flop and a 3-flip-flop version both fail it.
+- Tested by `test/testbenches/tb_pinsync.v`: every pin arrives exactly 2 clocks late. A 1-flip-flop and a 3-flip-flop version both fail it.
 
 ### 5.6 What synthesis says
 
-Synthesis (yosys) turns the Verilog into basic gates and flip-flops. Files in `docs/youssef-learning/images/`.
+Synthesis (yosys) turns the Verilog into basic gates and flip-flops. Rerun it with the commands below; the output is not kept in the repo.
 
 | Measured | Count |
 | --- | --- |
@@ -352,7 +352,7 @@ Synthesis (yosys) turns the Verilog into basic gates and flip-flops. Files in `d
 
 The engine at block level, with the memory as one box at the bottom right (open the file and zoom):
 
-![engine, block level](images/te16-src-engine-rtl.svg)
+Picture: `yosys -p "read_verilog src/te16_core.v src/te16_imem.v; proc; opt; show te16_core"`.
 
 These are generic gates, not Tiny Tapeout's real cell library. Real area and real timing come from the chip build (task Y-05).
 
@@ -466,11 +466,11 @@ Saving: 2 to 7 flip-flops plus the same number of adder and compare bits. Small,
 
 | Test | What it proves |
 | --- | --- |
-| Programs (`tools/soft_sim/programs.test.js`) | Every byte value goes through every program, judged by separate models of the other device (42,662 checks). Needs only `node` |
-| Lockstep (`tools/soft_sim/lockstep.js`) | The Verilog and the software model run the same program with the same pin inputs, and every register is compared after every tick. 400 random programs by default, 5,000 checked |
+| Programs (`test/engine/programs.test.js`) | Every byte value goes through every program, judged by separate models of the other device (42,662 checks). Needs only `node` |
+| Lockstep (`test/engine/lockstep.js`) | The Verilog and the software model run the same program with the same pin inputs, and every register is compared after every tick. 400 random programs by default, 5,000 checked |
 | Broken copies | 32 copies of the reference Verilog, each with one bug. All caught, so the tests can fail. For our engine a separate check made 19 broken copies; all caught |
-| Control (`test/engine/tb_control.v`) | Reset, stop and start, loading, the divider from 0 to 65,535 |
-| Pin cleaning (`test/engine/tb_pinsync.v`) | Every pin arrives exactly 2 clocks late |
+| Control (`test/testbenches/tb_control.v`) | Reset, stop and start, loading, the divider from 0 to 65,535 |
+| Pin cleaning (`test/testbenches/tb_pinsync.v`) | Every pin arrives exactly 2 clocks late |
 | Lint (`verilator -Wall`) | No warnings |
 
 One command runs them all: `bash test/engine/run.sh`, and `ENGINE_V="src/te16_core.v src/te16_imem.v"` points it at our engine.
@@ -483,7 +483,7 @@ One command runs them all: `bash test/engine/run.sh`, and `ENGINE_V="src/te16_co
 | Our engine (`src/`), tick-for-tick equal to the reference | Host link: how the host loads programs and moves bytes (D-02, Y-08) |
 | Pin cleaning, tested | Byte queues between host and engine (Y-07) |
 | All tests pass on both engines | First chip build: real area and whether one clock is fast enough (Y-05) |
-| Synthesis numbers and pictures (`docs/youssef-learning/images/te16-src-*`) | Anything on real hardware |
+| Synthesis numbers and pictures (yosys, rerun as above) | Anything on real hardware |
 | | The twist (D-01) |
 
 ---
@@ -492,7 +492,7 @@ One command runs them all: `bash test/engine/run.sh`, and `ENGINE_V="src/te16_co
 
 | Word | Meaning |
 | --- | --- |
-| Assembler | Program that turns lines like `set tx, 0 [13]` into 16-bit numbers. Ours is `tools/soft_sim/engine.js` |
+| Assembler | Program that turns lines like `set tx, 0 [13]` into 16-bit numbers. Ours is `tools/engine.js` |
 | Cell | One basic gate or flip-flop after synthesis |
 | CMOS | The kind of transistor circuit chips are made of. A NAND gate is 4 transistors |
 | Combinational | Logic with no memory: the output follows the inputs within the same clock |

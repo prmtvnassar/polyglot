@@ -247,7 +247,105 @@ ol.ex details summary { font-weight: 500; color: var(--engine); }
     <div><b>842</b><span>muxes, most of them the 64-to-1 read path</span></div>
   </div>
   <p class="note read">Where the area goes: 64 words × 16 bits is 1,024 bits, and stored in flip-flops each bit is one flip-flop. Reading one word out of 64 needs a 64-to-1 multiplexer for each of the 16 bits. The instruction logic itself is small by comparison. These are generic cells from Yosys <code>synth -flatten</code>, not IHP SG13CMOS5L cells, and nothing has been timed. They show that memory, not instruction logic, sets the area. That is the trade DEC-02 has to measure: latches or an SRAM macro instead of flip-flops, and fewer words or narrower ones.</p>
-  <details><summary>te16_core.v</summary><pre class="src" id="vsrc">{{VERILOG}}</pre></details>
+  <details><summary>te16_core.v</summary><pre class="src" id="vsrc">// TE-16 teaching engine core: one instruction per tick, 1 + delay ticks each.
+// 16-bit words: [15:13] op  [12:8] delay  [7:0] operand.  64-word program RAM.
+`default_nettype none
+module te16_core (
+    input  wire        clk,
+    input  wire        rst_n,
+    input  wire [15:0] div,        // one tick every div clocks (0 behaves like 1)
+    input  wire        run,        // 0 = hold, so the host can load the program
+    input  wire        prog_we,
+    input  wire [5:0]  prog_addr,
+    input  wire [15:0] prog_data,
+    input  wire [7:0]  pin_in,     // already synchronized pin levels
+    output reg  [7:0]  pin_out,
+    output reg  [7:0]  pin_oe,     // 1 = drive pin_out, 0 = release (Hi-Z)
+    input  wire        tx_valid,   // host -&gt; engine byte available (PULL)
+    input  wire [7:0]  tx_data,
+    output wire        tx_pop,
+    output wire        rx_push,    // engine -&gt; host byte (PUSH)
+    output wire [7:0]  rx_data
+);
+  reg [15:0] mem [0:63];
+  always @(posedge clk) if (prog_we) mem[prog_addr] &lt;= prog_data;
+
+  // clock divider: the whole engine advances on tick
+  reg [15:0] divcnt;
+  wire tick = run &amp;&amp; (divcnt + 16'd1 &gt;= div);
+  always @(posedge clk)
+    if (!rst_n || !run) divcnt &lt;= 0;
+    else divcnt &lt;= tick ? 16'd0 : divcnt + 16'd1;
+
+  reg [5:0] pc;
+  reg [4:0] dly;
+  reg [7:0] x, y, osr, isr;
+  reg       b;
+
+  wire [15:0] w   = mem[pc];       // combinational read: flip-flop RAM
+  wire [2:0]  op  = w[15:13];
+  wire [4:0]  d   = w[12:8];
+  wire [7:0]  a   = w[7:0];
+  wire [2:0]  pin = a[2:0];
+  wire        msb = a[3];
+  wire        inbit = pin_in[pin];
+  wire        outbit = msb ? osr[7] : osr[0];
+
+  wire stall = (op == 3'd1 &amp;&amp; inbit != a[3])            // WAIT not satisfied
+             || (op == 3'd6 &amp;&amp; !a[0] &amp;&amp; !tx_valid)       // PULL with nothing to pull
+             || (op == 3'd7);                            // reserved: halt
+  wire exec  = tick &amp;&amp; dly == 0 &amp;&amp; !stall;
+
+  reg take;
+  always @* case (a[7:6])
+    2'd0: take = 1'b1;
+    2'd1: take = x != 0;
+    2'd2: take = y != 0;
+    default: take = b;
+  endcase
+
+  assign tx_pop  = exec &amp;&amp; op == 3'd6 &amp;&amp; !a[0];
+  assign rx_push = exec &amp;&amp; op == 3'd6 &amp;&amp;  a[0];
+  assign rx_data = isr;
+
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      pc &lt;= 0; dly &lt;= 0; x &lt;= 0; y &lt;= 0; osr &lt;= 0; isr &lt;= 0; b &lt;= 0;
+      pin_out &lt;= 0; pin_oe &lt;= 0;
+    end else if (tick &amp;&amp; dly != 0) begin
+      dly &lt;= dly - 5'd1;
+    end else if (exec) begin
+      dly &lt;= d;
+      pc  &lt;= pc + 6'd1;
+      case (op)
+        3'd0: if (take) begin                                        // JMP
+                pc &lt;= a[5:0];
+                if (a[7:6] == 2'd1) x &lt;= x - 8'd1;
+                if (a[7:6] == 2'd2) y &lt;= y - 8'd1;
+              end
+        3'd2: case (a[4:3])                                          // SET
+                2'd0: begin pin_oe[pin] &lt;= 1'b1; pin_out[pin] &lt;= 1'b0; end
+                2'd1: begin pin_oe[pin] &lt;= 1'b1; pin_out[pin] &lt;= 1'b1; end
+                2'd2: pin_oe[pin] &lt;= 1'b0;
+                default: ;
+              endcase
+        3'd3: begin                                                  // OUT
+                osr &lt;= msb ? {osr[6:0], 1'b0} : {1'b0, osr[7:1]};
+                if (a[4]) begin pin_out[pin] &lt;= 1'b0; pin_oe[pin] &lt;= ~outbit; end
+                else      begin pin_out[pin] &lt;= outbit; pin_oe[pin] &lt;= 1'b1; end
+              end
+        3'd4: begin                                                  // IN
+                isr &lt;= msb ? {isr[6:0], inbit} : {inbit, isr[7:1]};
+                b   &lt;= inbit;
+              end
+        3'd5: if (a[7]) y &lt;= {1'b0, a[6:0]}; else x &lt;= {1'b0, a[6:0]};  // LD
+        3'd6: if (a[0]) isr &lt;= 8'd0; else osr &lt;= tx_data;            // PUSH / PULL
+        default: ;                                                   // WAIT: nothing to do
+      endcase
+    end
+  end
+endmodule
+</pre></details>
 </section>
 
 <section>
@@ -274,9 +372,7 @@ ol.ex details summary { font-weight: 500; color: var(--engine); }
 </section>
 </div>
 
-<script>
-{{ENGINE}}
-</script>
+<script src="../tools/engine.js"></script>  <!-- the one copy of the assembler + simulator -->
 <script>
 (function () {
   'use strict';

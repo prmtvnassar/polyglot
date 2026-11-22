@@ -2,7 +2,10 @@
 sandbox/
 .claude/
 
-# build / sim artifacts
+# build / sim artifacts (never commit generated output)
+*.vvp
+run/
+isa-trial-0/
 *.vcd
 *.fst
 *.gtkw

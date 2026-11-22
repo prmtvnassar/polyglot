@@ -6,22 +6,43 @@ Entry for the [Jane Street protocol emulator ASIC competition](https://blog.jane
 
 ## Where things are
 
-| Path | What |
-| --- | --- |
-| `TASKS.md` | The task list |
-| `Roadmap.md` | Competition rules, judging, the chip's hard limits, and what to submit |
-| `src/` | RTL (top module `tt_um_prmtvnassar_protocol_emulator` in `project.v`) |
-| `test/` | cocotb test for the chip top; `test/engine/run.sh` runs every engine test |
-| `firmware/` | Assembly programs for the engine: UART send and receive, SPI, I2C write, I2C read |
-| `tools/` | `te16_core.v` (reference Verilog), `lint.sh`, and `soft_sim/`: the software simulator (`engine.js`: assembler and engine model), its tests, and the browser pages (`sim.html`, `core.html`, `choices.html`) |
-| `docs/` | `isa.md` (the engine spec: start here for the design), `info.md`, `area.md`, `ai-use.md`, `rohan-updates.md` |
+```
+firmware/              the five programs (.asm): UART send and receive, SPI, I2C write, I2C read
+src/                   the chip Verilog (required by Tiny Tapeout)
+  project.v            the chip top, module tt_um_prmtvnassar_protocol_emulator: engine on the pins, temporary loader
+  te16_core.v          the engine
+  te16_imem.v          program memory, 64 x 16 bits
+  pin_sync.v           input pin cleaning
+tools/
+  engine.js            assembler + simulator, the one copy (the tests and ref-only-learning/sim.html use it)
+  lint.sh              checks the chip Verilog with Verilator
+fpga/tang_mega_138k/   the Tang Mega 138K board build (Gowin): build.tcl, timing.sdc. Its output (impl/) is never committed
+ref-only-learning/     reference pages, for learning only: open in a browser, nothing to install or build
+  sim.html             edit and run programs, see the waveforms
+  core.html            the engine one clock at a time (reference engine only)
+  choices.html         every design choice, and the ones still open
+  engine-explained.md  the engine from first principles; designing an instruction set on paper
+  github-teamwork.md   team rules for branches, commits, pull requests
+test/
+  Makefile, cocotb_test.py, tb.v, requirements.txt
+                       cocotb chip test through the pins: cd test && make (must stay here for Tiny Tapeout)
+  engine/              Icarus + JavaScript engine tests: bash test/engine/run.sh
+    reference/te16_core.v   the known-good engine the tests compare against
+  testbenches/         the Verilog testbenches the engine tests use
+docs/                  isa.md (the engine spec: start here), info.md (Tiny Tapeout datasheet), area.md, results.md (every measured number), ai-use.md, rohan-updates.md, youssef-updates.md
+context/context.md     shared notes for both AI assistants
+TASKS.md, Roadmap.md   the task list; competition rules and limits
+```
 
-## Working together
+**Where new things go**
 
-- One task = one branch (`ID-short-name`, e.g. `ISA-03-encoding`) = one PR into `main`. Small PRs, reviewed by the other person before merge.
-- Commit messages start with the task ID: `ISA-03: encode delay and side-set fields`.
-- Never merge a PR that breaks the tests or the chip build.
-- Verilog rules: drive every declared output (synthesis deletes the rest), reset everything with `rst_n`, no accidental latches.
+- A program: `firmware/`.
+- Chip Verilog: `src/`, and list it in `info.yaml`.
+- FPGA board files: `fpga/tang_mega_138k/`.
+- A Verilog testbench: `test/testbenches/`. An engine test script: `test/engine/`.
+- Anything a script generates (traces, `.vvp` files, `run/` folders, logs) is never committed.
+- Do not move `info.yaml`, `src/project.v`, `src/config.json`, `docs/info.md`, `LICENSE`, `.github/`, or the cocotb files at the top of `test/`. Tiny Tapeout's checks expect them there.
+
 - Log AI-assisted work in `docs/ai-use.md`; the submission must describe it.
 
 ## Local-only files
