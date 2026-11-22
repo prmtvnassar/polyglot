@@ -9,30 +9,43 @@ You can also include images in this folder and reference them in the markdown. E
 
 ## How it works
 
-A reprogrammable serial-protocol engine for the Jane Street protocol emulator ASIC competition. The finished chip is a small
-core that runs one program from an on-chip instruction memory. Instructions carry their own delay and an optional "side-set"
-pin change, so a program shapes UART, SPI and I2C waveforms cycle by cycle. A timestamped capture block lets the same program
-run as a protocol endpoint or as a passive analyser of a live bus. Pins that need open-drain behaviour (I2C) use the per-pin
-output enables of the bidirectional pins.
+A reprogrammable serial-protocol engine for the Jane Street protocol emulator ASIC competition. A small engine runs one
+program from a 64-instruction memory and drives 8 pins with exact timing. The same chip speaks UART, SPI or I2C depending
+on the program loaded. Each instruction carries its own delay; `wait` stalls on a pin level, and pins can be driven,
+released (open drain for I2C) and read back. The instruction set is in `docs/isa.md`.
 
-**Current implementation:** a reusable 8N1 UART transmitter, integrated as a reference before the programmable core.
-At a 50 MHz clock, divisor 434 gives approximately 115200 baud. `ui[7:0]` supplies the byte;
-`uio[0]` requests transmission when `uo[1]` (busy) is low. `uo[0]` is TX. All bidirectional pins remain inputs.
-The byte is latched on acceptance. Requests during busy are ignored; holding SEND high repeats bytes with one idle clock
-between frames. Reset aborts transmission on the next clock edge, drives TX high and clears busy. `ena` gates new requests;
-accepted frames finish even if `ena` goes low. The engine and capture blocks described above remain planned work.
+The engine advances one instruction per tick; the host sets a divider, so a tick is every `div` clocks (50 MHz clock).
+
+The engine's 8 pins are `uio[7:0]`. A host loads programs and moves bytes through a **temporary** loader: SPI mode 0, the
+host is the controller, at most 5 MHz.
+
+| Pin | Use |
+| --- | --- |
+| `ui[0]`, `ui[1]`, `ui[2]` | Host SCK, COPI, CS_N |
+| `uo[0]` | Host CIPO: the received byte, msb first |
+| `uo[1]` | TX_FULL: the host's byte has not been taken yet |
+| `uo[2]` | RX_FULL: a received byte is waiting |
+| `uo[3]` | RUN |
+
+Each transfer starts with a command byte:
+
+| Command | Then | Does |
+| --- | --- | --- |
+| `01` | `hi lo` pairs | Load program words into slots 0, 1, 2, ... (stop the engine first) |
+| `02` | `hi lo` | Set the divider |
+| `03` | `b` | Run when bit 0 is 1, stop when 0 |
+| `04` | `b` | A byte for the program to `pull` |
+| `05` | any byte | Read the received byte on CIPO; clears RX_FULL |
 
 ## How to test
 
-Reset the chip (`rst_n` low for a few clock cycles, then high), supply `0x55` on `ui[7:0]`, and drive `uio[0]` high.
-Read `uo[0]` with a UART receiver set to 115200, 8N1, no flow control. You should see `U` repeatedly.
-Data and SEND must meet setup/hold timing to `clk`; they are not asynchronous host inputs.
-The [Tang Mega 138K Dock guide](../fpga/tang_mega_138k/README.md) provides the board wrapper, projects and test instructions.
+1. Reset the chip.
+2. Send `03 00` (stop), `01` with all 64 program words, `02 00 1F` (divider 31), `03 01` (run).
+3. With the UART send program (`firmware/uart_tx.asm`), send `04 41`: engine pin 0 (`uio[0]`) sends `A` at 115200 baud, 8N1.
+4. With the UART receive program, send a byte into `uio[0]`, wait for RX_FULL, then send `05 00` and read it on CIPO.
 
-In simulation: `cd test && make -B` (cocotb). Gate-level: `make -B GATES=yes` after a GDS run.
+In simulation: `cd test && make -B` (cocotb, both tests above). Gate-level: `make -B GATES=yes` after a chip build.
 
 ## External hardware
 
-For an external adapter, connect TX to a compatible receiver's RX and share ground. The Tang Mega 138K Dock wrapper uses
-the onboard USB-JTAG/UART bridge, so no separate serial adapter is needed for that demo. External Dock GPIO is 3.3 V;
-use the eventual ASIC carrier's documented voltage requirements for ASIC hardware.
+Pull-up resistors on the I2C lines (SCL, SDA). A host that can drive SPI, such as the demo board's microcontroller.

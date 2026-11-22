@@ -3,9 +3,9 @@ project:
   title:        "Protocol Emulator"      # Project title
   author:       "Youssef Nassar"      # Your name
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Reprogrammable serial-protocol engine (UART, SPI, I2C) with timestamped bus capture"      # One line description of what your project does
+  description:  "Reprogrammable serial-protocol engine: loadable programs drive UART, SPI and I2C"      # One line description of what your project does
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
-  clock_hz:     0       # Clock frequency in Hz (or 0 if not applicable)
+  clock_hz:     50000000       # Clock frequency in Hz (or 0 if not applicable)
 
   # How many tiles your design occupies? A single tile is about 167x108 uM.
   tiles: "6x4"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 6x2, 8x2 or 6x4 (CMOS5L)
@@ -18,14 +18,17 @@ project:
   # Don't forget to also update `PROJECT_SOURCES` in test/Makefile.
   source_files:
     - "project.v"
+    - "te16_core.v"
+    - "te16_imem.v"
+    - "pin_sync.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.
 # This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
 pinout:
   # Inputs
-  ui[0]: "START (enable UART transmit)"
-  ui[1]: ""
-  ui[2]: ""
+  ui[0]: "HOST_SCK"
+  ui[1]: "HOST_COPI"
+  ui[2]: "HOST_CS_N"
   ui[3]: ""
   ui[4]: ""
   ui[5]: ""
@@ -33,24 +36,24 @@ pinout:
   ui[7]: ""
 
   # Outputs
-  uo[0]: "UART_TX"
-  uo[1]: ""
-  uo[2]: ""
-  uo[3]: ""
+  uo[0]: "HOST_CIPO"
+  uo[1]: "TX_FULL"
+  uo[2]: "RX_FULL"
+  uo[3]: "RUN"
   uo[4]: ""
   uo[5]: ""
   uo[6]: ""
   uo[7]: ""
 
   # Bidirectional pins
-  uio[0]: ""
-  uio[1]: ""
-  uio[2]: ""
-  uio[3]: ""
-  uio[4]: ""
-  uio[5]: ""
-  uio[6]: ""
-  uio[7]: ""
+  uio[0]: "ENGINE_PIN0"
+  uio[1]: "ENGINE_PIN1"
+  uio[2]: "ENGINE_PIN2"
+  uio[3]: "ENGINE_PIN3"
+  uio[4]: "ENGINE_PIN4"
+  uio[5]: "ENGINE_PIN5"
+  uio[6]: "ENGINE_PIN6"
+  uio[7]: "ENGINE_PIN7"
 
 # Do not change!
 yaml_version: 6
