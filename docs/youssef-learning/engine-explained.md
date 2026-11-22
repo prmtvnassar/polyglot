@@ -337,7 +337,7 @@ pin ──►[flip-flop 1]──► meta ──►[flip-flop 2]──► pin_cle
 
 ### 5.6 What synthesis says
 
-Synthesis (yosys) turns the Verilog into basic gates and flip-flops. Files in `docs/images/`.
+Synthesis (yosys) turns the Verilog into basic gates and flip-flops. Files in `docs/youssef-learning/images/`.
 
 | Measured | Count |
 | --- | --- |
@@ -483,7 +483,7 @@ One command runs them all: `bash test/engine/run.sh`, and `ENGINE_V="src/te16_co
 | Our engine (`src/`), tick-for-tick equal to the reference | Host link: how the host loads programs and moves bytes (D-02, Y-08) |
 | Pin cleaning, tested | Byte queues between host and engine (Y-07) |
 | All tests pass on both engines | First chip build: real area and whether one clock is fast enough (Y-05) |
-| Synthesis numbers and pictures (`docs/images/te16-src-*`) | Anything on real hardware |
+| Synthesis numbers and pictures (`docs/youssef-learning/images/te16-src-*`) | Anything on real hardware |
 | | The twist (D-01) |
 
 ---
