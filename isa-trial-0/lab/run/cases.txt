@@ -1,5 +1,0 @@
-uart_tx 312 2
-uart_rx 338 0
-spi 167 2
-i2c 242 2
-i2c_nack 142 1

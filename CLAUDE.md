@@ -35,15 +35,18 @@ Open these in a browser. They are the best explanation of the trial engine.
 
 | Page | What it is |
 | --- | --- |
-| `tools/soft_sim/sim.html` | Edit and run programs, see the waveforms. Nothing to install |
-| `tools/soft_sim/core.html` | The Verilog engine one clock at a time. Section 6 lists what must be built around the engine |
-| `tools/soft_sim/choices.html` | Every design choice, bit by bit, and the decisions still open. Source for our twist |
+| `ref-only-learning/sim.html` | Edit and run programs, see the waveforms. Nothing to install |
+| `ref-only-learning/core.html` | The Verilog engine one clock at a time. Section 6 lists what must be built around the engine |
+| `ref-only-learning/choices.html` | Every design choice, bit by bit, and the decisions still open. Source for our twist |
 
 ## How to work here
 
 - Write in plain words and short bullets. No unexplained abbreviations.
-- `tools/te16_core.v` is the tested reference Verilog, and `tools/soft_sim/` holds the browser pages. Do not edit them by hand (`sim.html` is rebuilt with `node build.js` in `tools/soft_sim/`).
-- `tools/soft_sim/engine.js` is the assembler and simulator. Edit it directly; tests and `sim.html` use it.
+- The repo layout and where new things go are in `README.md` ("Where things are"). Keep to it; do not add folders or scripts without a reason.
+- `tools/engine.js` is the assembler and simulator, the one copy. Edit it directly; the tests and `ref-only-learning/sim.html` load it.
+- `test/engine/reference/te16_core.v` is the tested reference Verilog. Do not edit it.
+- Never commit generated output: traces, `.vvp` files, `run/` folders, logs.
+- Do not move the files Tiny Tapeout expects: `info.yaml`, `src/project.v`, `src/config.json`, `docs/info.md`, `LICENSE`, `.github/`, and `test/Makefile`, `test/cocotb_test.py`, `test/tb.v`. (`test.py` was renamed `cocotb_test.py` on 2026-11-22; the Makefile names it.)
 - `firmware/` started as the five tested programs (commit `784b0dc` has the originals). Edit them in place; the tests check every change.
 - Our own work goes in `firmware/`, `src/` and `tools/`.
 - The instruction set only changes when a test shows a need. Record the finding in `docs/results.md` first.

@@ -7,15 +7,15 @@ What both assistants must know. One line each. Assistants add to this as they wo
 Newest last. Date, what was decided, why.
 
 - 2026-11-07: Dropped the borrowed Cramium engine. It failed chip-style synthesis unless changed, and carried four engines where we use one.
-- 2026-11-15: The trial engine (TE-16, first in `isa-trial-0/`, now in `tools/` and `firmware/`) is version 0 of our instruction set, kept exactly as it is.
+- 2026-11-15: The trial engine (TE-16) is version 0 of our instruction set, kept exactly as it is.
 - 2026-11-15: Seven instructions are enough for UART, SPI and I2C. Shown by five reference programs that pass every byte value.
 - 2026-11-15: Split: Rohan writes programs, Youssef writes Verilog. Each tests alone against the reference.
 - 2026-11-15: The instruction set changes only from test findings. Freeze on December 13.
 - 2026-11-15: Work happens on the `stage-1-revamp` branch.
 - 2026-11-20: Branches: `stage-1-revamp` is the shared branch, and Youssef pushes there (his engine `src/te16_core.v`, `src/te16_imem.v`, `src/pin_sync.v` landed on 2026-11-20). Rohan works on `week1_tasks_rohan`, which split off `stage-1-revamp` at commit `784b0dc` and holds the folder restructure. Youssef's work up to `5ad2726` was merged into `week1_tasks_rohan` on 2026-11-20. `main` and `REF-01-uart-tx` are older.
-- 2026-11-20: Reference engine files live in `tools/`. All the JavaScript and HTML (simulator, its tests, browser pages) is in `tools/soft_sim/`. `lab.html` was renamed `sim.html`. `test/engine/` keeps only `run.sh` and the Verilog test wrappers (`tb_control.v`, `tb_lockstep.v`, `tb_pinsync.v`).
 - 2026-11-20: One shared context file (this one) instead of separate decisions and notes files. Each person keeps a work log in `docs/<name>-updates.md`.
-- 2026-11-22: Youssef's learning material lives in `docs/youssef-learning/`: `engine-explained.md` (the engine from first principles, and how to design and cost an instruction set on paper), `github-teamwork.md` (team rules for branches, commits, pull requests) and synthesis pictures in `images/`. Branch `youssef-slop-box` was renamed `youssef/y-04-chip-pins`.
+- 2026-11-22: Repo layout fixed for good (Rohan). Map and rules in `README.md`, "Where things are". `isa-trial-0/` and `tools/soft_sim/` are gone; pages in `ref-only-learning/`, assembler and simulator in `tools/engine.js`, engine tests in `test/engine/`, Verilog testbenches in `test/testbenches/`, cocotb files stay at the top of `test/`. No build step for the pages. Generated output is never committed.
+- 2026-11-22: Youssef's learning notes are in `ref-only-learning/` with the reference pages: `engine-explained.md` (the engine from first principles, and how to design and cost an instruction set on paper) and `github-teamwork.md` (team rules for branches, commits, pull requests). Branch `youssef-slop-box` was renamed `youssef/y-04-chip-pins`.
 
 Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host link, one engine or two, memory size, JavaScript or Python tools, extra protocols, what to drop first, how to check in over the break).
 
@@ -24,14 +24,13 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - The tests need `node`. The OSS CAD Suite does not include it; install it separately (`sudo apt install nodejs`).
 - Files must have LF line endings (`.gitattributes` does this). Windows line endings break the assembler.
 - cocotb 2.0.1 refuses Python 3.14. Install it with `COCOTB_IGNORE_PYTHON_REQUIRES=1`; the chip test then passes.
-- `tools/soft_sim/engine.js` is the one and only assembler and simulator (moved out of the old `isa-trial-0/lab/` on 2026-11-20). Edit it directly; the tests and `sim.html` use it.
-- `bash test/engine/run.sh` tests the programs in `firmware/` with `tools/soft_sim/engine.js` and the reference Verilog. Set `ENGINE_V=` to test our own Verilog, `ENGINE_JS=` for a different simulator; `FIRMWARE=` points at a different program folder.
-- `firmware/reference/` was removed on 2026-11-20. The five programs live directly in `firmware/` and are edited in place. Originals: commit `784b0dc`, and the examples built into `sim.html`.
-- `sim.html` contains a copy of `tools/soft_sim/engine.js`. After changing it, rebuild: `node build.js` in `tools/soft_sim/`.
-- Changing what an instruction does in `tools/soft_sim/engine.js` makes the Verilog step of the tests fail until the Verilog does the same. That is expected.
-- `isa-trial-0/` was removed on 2026-11-20. Reference Verilog: `tools/te16_core.v`. Browser pages (`sim.html`, `core.html`, `choices.html`): `tools/soft_sim/`.
-- `tools/soft_sim/core.html` can no longer be rebuilt: its build scripts were deleted on 2026-11-20. It shows the reference engine only.
-- `docs/SETUP.md` was deleted on 2026-11-20. Tools needed: `node`, `iverilog`, the OSS CAD Suite (optional `verilator` for lint).
+- Tools needed: `node`, `iverilog`, the OSS CAD Suite; optional `verilator` (lint) and `gtkwave` (waveforms).
+- `tools/engine.js` is the one assembler and simulator. Edit it directly; the tests and `ref-only-learning/sim.html` load it.
+- `bash test/engine/run.sh` tests the programs in `firmware/` with `tools/engine.js` and the reference Verilog. Set `ENGINE_V=` to test our own Verilog, `ENGINE_JS=` for a different simulator; `FIRMWARE=` points at a different program folder.
+- Original five programs: commit `784b0dc` (`firmware/reference/`), and the examples built into `ref-only-learning/sim.html`.
+- Changing what an instruction does in `tools/engine.js` makes the Verilog step of the tests fail until the Verilog does the same. That is expected.
+- `ref-only-learning/core.html` cannot be rebuilt (its scripts are only in commit `784b0dc`). It shows the reference engine only.
+- Tiny Tapeout's checks run `make` in `test/` and read `test/results.xml`, so the cocotb files must stay at the top of `test/`.
 
 ## The engine
 
@@ -63,7 +62,8 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - With memory in its own module, `dut.mem` no longer exists, so `src/te16_core.v` keeps an iverilog-only copy for `tb_control.v`.
 - `RANDOM_PROGRAMS=5000` takes about 1 minute and 200 MB.
 - CI (`.github/workflows/test.yaml`, job `engine`) runs `test/engine/run.sh` on every push: first on `src/`, then on the reference. CI's Verilator comes from apt (older than WSL's 5.032), so a lint warning can appear there first.
-- Two files are named `te16_core.v`: `tools/te16_core.v` is the reference, `src/te16_core.v` is Youssef's engine. The tests use the reference unless `ENGINE_V=` is set.
+- The cocotb test file is `test/cocotb_test.py`, named in `test/Makefile` (`COCOTB_TEST_MODULES`). A Python test file name cannot contain a dash.
+- Two files are named `te16_core.v`: `test/engine/reference/te16_core.v` is the reference, `src/te16_core.v` is Youssef's engine. The tests use the reference unless `ENGINE_V=` is set.
 
 ## Not done
 

@@ -5,8 +5,8 @@ A running log of what I did, added and changed. Newest first.
 ## 2026-11-22
 
 - Y-04: the engine is on the chip pins in `src/project.v`: pin cleaning on `rst_n`, the host pins and the 8 engine pins; a temporary SPI loader on `ui[2:0]`/`uo[0]` (load, divider, run, a byte each way); status on `uo[3:1]`. `info.yaml` and `test/Makefile` list all four files.
-- `test/test.py` replaces the template test: UART send and UART receive through the loader, using only the chip pins, so it also runs on the gate-level netlist. Two planted loader bugs: both caught (the first only after the test bytes stopped being bit palindromes).
-- Branch `youssef-slop-box` renamed `youssef/y-04-chip-pins`; learning material moved to `docs/youssef-learning/`.
+- `test/cocotb_test.py` (was `test/test.py`) replaces the template test: UART send and UART receive through the loader, using only the chip pins, so it also runs on the gate-level netlist. Two planted loader bugs: both caught (the first only after the test bytes stopped being bit palindromes).
+- Branch `youssef-slop-box` renamed `youssef/y-04-chip-pins`. Merged Rohan's restructure (`thxgiving-break-rohan-01`); learning notes moved to `ref-only-learning/`, generated synthesis pictures deleted (rerun with yosys).
 - CI: new job `engine` runs `test/engine/run.sh` on `src/` and on the reference on every push.
 - Generic synthesis of the whole chip top: about 2,960 cells (memory 2,186, engine 592, loader 165). Real numbers come from the first chip build (Y-05).
 

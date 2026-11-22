@@ -43,7 +43,7 @@ Pins from outside can change exactly at a clock edge. Two flip-flops
 give the first one a full clock to settle, so every part of the engine
 sees the same value. Costs 2 clocks (40 ns) of delay.
 
-Tested: test/engine/tb_pinsync.v, every pin arrives exactly 2 clocks late.
+Tested: test/testbenches/tb_pinsync.v, every pin arrives exactly 2 clocks late.
 ```
 
 - First line: what it does, in the imperative ("Add", "Fix", "Remove"), under about 70 characters.
@@ -143,7 +143,7 @@ Chat disappears; these files are read by both people and both assistants at the 
 
 **Don't edit files the other person owns without telling them.** Here: Rohan owns `firmware/`, the assembler and simulator; Youssef owns `src/`, the chip build and the board. If you must touch the other side (a test that moved, a doc that names your file), say so in the pull request.
 
-**Don't edit the reference.** `tools/te16_core.v` is the known-good engine the tests compare against. Change it and the tests stop meaning anything.
+**Don't edit the reference.** `test/engine/reference/te16_core.v` is the known-good engine the tests compare against. Change it and the tests stop meaning anything.
 
 **A finding before a change.** For the instruction set: write the test result that shows the need in `docs/results.md`, then change it.
 
