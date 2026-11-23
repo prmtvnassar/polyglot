@@ -23,7 +23,8 @@ module te16_core (
 
   reg  [5:0]  pc;
   reg  [4:0]  dly;
-  reg  [7:0]  x, y, osr, isr;
+  reg  [6:0]  x, y;          // ld fills 7 bits and jmp never drops them below 0: bit 7 would always be 0
+  reg  [7:0]  osr, isr;
   reg         b;
   wire [15:0] w;
 
@@ -42,10 +43,11 @@ module te16_core (
 
   // ---- tick: the whole engine advances once every div clocks ----
   reg  [15:0] divcnt;
-  wire tick = run && ({1'b0, divcnt} + 17'd1 >= {1'b0, div});
+  wire [15:0] divnxt = divcnt + 16'd1;   // never wraps: divcnt stops at div - 1 <= 65534
+  wire tick = run && divnxt >= div;
   always @(posedge clk)
     if (!rst_n || !run || tick) divcnt <= 16'd0;
-    else                        divcnt <= divcnt + 16'd1;
+    else                        divcnt <= divnxt;
 
   // ---- decode ----
   wire [2:0] op      = w[15:13];
@@ -63,8 +65,8 @@ module te16_core (
   reg jump;
   always @* case (cond)
     2'd0:    jump = 1'b1;
-    2'd1:    jump = x != 8'd0;
-    2'd2:    jump = y != 8'd0;
+    2'd1:    jump = x != 7'd0;
+    2'd2:    jump = y != 7'd0;
     default: jump = b;
   endcase
 
@@ -82,7 +84,7 @@ module te16_core (
   // ---- execute ----
   always @(posedge clk) begin
     if (!rst_n) begin
-      pc <= 6'd0; dly <= 5'd0; x <= 8'd0; y <= 8'd0; osr <= 8'd0; isr <= 8'd0; b <= 1'b0;
+      pc <= 6'd0; dly <= 5'd0; x <= 7'd0; y <= 7'd0; osr <= 8'd0; isr <= 8'd0; b <= 1'b0;
       pin_out <= 8'd0; pin_oe <= 8'd0;
     end else if (tick && dly != 5'd0) begin
       dly <= dly - 5'd1;                               // holding: nothing else moves
@@ -92,25 +94,23 @@ module te16_core (
       case (op)
         OP_JMP: if (jump) begin
           pc <= arg[5:0];
-          if (cond == 2'd1) x <= x - 8'd1;             // counters only drop when taken
-          if (cond == 2'd2) y <= y - 8'd1;
+          if (cond == 2'd1) x <= x - 7'd1;             // counters only drop when taken
+          if (cond == 2'd2) y <= y - 7'd1;
         end
-        OP_SET: case (setmode)
-          2'd0: begin pin_oe[pin] <= 1'b1; pin_out[pin] <= 1'b0; end
-          2'd1: begin pin_oe[pin] <= 1'b1; pin_out[pin] <= 1'b1; end
-          2'd2: pin_oe[pin] <= 1'b0;
-          default: ;
-        endcase
+        OP_SET: if (setmode != 2'd3) begin               // 3 does nothing
+          pin_oe[pin] <= !setmode[1];                    // 2 lets go
+          if (!setmode[1]) pin_out[pin] <= setmode[0];   // 0 low, 1 high
+        end
         OP_OUT: begin
           osr <= level ? {osr[6:0], 1'b0} : {1'b0, osr[7:1]};
-          if (od) begin pin_out[pin] <= 1'b0;    pin_oe[pin] <= ~out_bit; end  // 0 pulls low, 1 lets go
-          else    begin pin_out[pin] <= out_bit; pin_oe[pin] <= 1'b1;     end
+          pin_out[pin] <= !od && out_bit;                // open drain: 0 pulls low, 1 lets go
+          pin_oe[pin]  <= !od || !out_bit;
         end
         OP_IN: begin
           isr <= level ? {isr[6:0], pin_now} : {pin_now, isr[7:1]};
           b   <= pin_now;
         end
-        OP_LD:   if (arg[7]) y <= {1'b0, arg[6:0]}; else x <= {1'b0, arg[6:0]};
+        OP_LD:   if (arg[7]) y <= arg[6:0]; else x <= arg[6:0];
         OP_FIFO: if (is_push) isr <= 8'd0; else osr <= tx_data;
         default: ;                                      // wait: done once it stops stalling
       endcase
