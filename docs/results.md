@@ -12,12 +12,50 @@ Every measured number: what was tested, how, the number, pass or fail. Newest la
 | 2026-11-22 | Slowest path on the FPGA | Same build | Memory output to `pc` and `osr`: 11.6 ns, 7 logic levels | - |
 | 2026-11-22 | Size on the FPGA | Same build | 250 logic cells (245 LUT, 5 ALU), 189 flip-flops, 1 block RAM, 43 pins. Under 1% of the FPGA | - |
 | 2026-11-22 | Timing on the Tang Mega NEO FPGA at 50 MHz | `fpga/tang_mega_neo/build.tcl`, GW5AT-LV60PG484AC1/I0 | Fastest clock 111.5 MHz, 6 logic levels; 250 logic cells, 189 flip-flops, 1 block RAM (under 1%) | Pass |
+| 2026-11-22 | Board chip ID | `programmer_cli --scan` | GW5AST-138C (ID 0x0001081B): a Tang Mega 138K core board on the NEO dock | - |
+| 2026-11-22 | Whole chip plus board host (`fpga/board_top.v`), `2e7d90c` source | Gowin 1.9.12.04, GW5AST-LV138PG484AC1/I0, 50 MHz | 114.9 MHz, 6 levels, 11.3 ns to spare; 315 LUT, 52 ALU, 242 flip-flops, 1 block RAM | Pass |
+| 2026-11-22 | Same, `1c25e4c` / `90fcfe1` | Same | 100.7 MHz, 8 levels, 10.1 ns to spare (memory output to `pin_oe` enable); 333 LUT, 52 ALU, 240 flip-flops, 1 block RAM | Pass |
+| 2026-11-22 | Same, `cd3dfe1` | Same | 90.3 MHz, 6 levels, 8.9 ns to spare (memory output to `pin_oe` enable); 307 LUT, 52 ALU, 223 flip-flops, 1 block RAM | Pass |
+| 2026-11-22 | `board_top` simulation, each commit above | iverilog, decode the serial pin at 434 clocks per bit | 40 counting bytes from 00, 0 breaks | Pass |
+| 2026-11-22 | Bytes on the laptop serial port (COM6) | Image loaded to FPGA memory only (no flash), read COM6 at 9,600 to 3,000,000 baud, with and without DTR/RTS; also a test image with a fixed 0x55 pattern on U15 | 0 bytes at every speed, also for the fixed pattern: the debugger's serial bridge passes nothing | Fail |
 
 Notes:
 
 - The FPGA put program memory in a block RAM, giving the RAM its own copy of the next `pc` as its address. So the FPGA size says nothing about the chip, where memory is 1,024 flip-flops. Use the chip build for size.
 - The same trick shows a memory with a clocked read (latches, SRAM) can work without an extra fetch stage, if it is addressed with the next `pc`. Relevant to D-04.
 - FPGA timing is a rough check only. The chip build (`gds` job) gives the real number.
+
+## Decision log
+
+Design changes that keep behaviour the same (no instruction set, port or loader-command change). Yosys numbers are for the whole chip top: `synth -flatten`, then `stat` for cells and flip-flops and `stat -tech cmos` for transistors. The transistor estimate counts gates only, not flip-flops. Lines are total / code (not blank, not comment-only) in `src/*.v`. Tests: engine tests on `src/` with 2000 random programs, engine tests on the reference (32 of 32 broken copies caught), `tools/lint.sh`, and the cocotb chip test (2 of 2). All four passed on every kept row.
+
+| Date | Change | Why | Cells | Flip-flops | Transistors | Lines | FPGA Fmax | Kept |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-11-22 | Starting point `2e7d90c` | - | 2,979 | 1,213 | 17,916 | 289 / 217 | 114.9 MHz, 6 levels; 315 LUT, 242 FF | - |
+| 2026-11-22 | `1c25e4c`: `x`, `y` are 7 bits; the divider shares one adder; `set`/`out` pin writes as one expression each | Bit 7 of `x`/`y` is always 0; the count never passes 65,534; less select logic | 2,979 -> 2,897 | 1,213 -> 1,211 | 17,916 -> 17,182 | 289 / 217 (same) | 100.7 MHz, 8 levels; 333 LUT, 240 FF | Yes: chip gain; FPGA still 2x over 50 MHz |
+| 2026-11-22 | `90fcfe1`: comment and one-use-wire trim in `te16_core`, `te16_imem`, `pin_sync` | Barebone files to build on | 2,897 -> 2,898 (noise) | same | same | 289 / 217 -> 275 / 216 | same netlist as above | Yes |
+| 2026-11-22 | `cd3dfe1`: loader writes the word on the clock its low byte arrives (no `prog_we`/`prog_data` registers); no reset on `shift`, `cmd`, `hi`, `tx_buf`; commands 01 and 02 share one path | 17 flip-flops held nothing new; those 4 registers are always written before they are read | 2,898 -> 2,893 | 1,211 -> 1,194 | 17,182 -> 17,240 (17 fewer flip-flops not counted) | 275 / 216 -> 275 / 215 | 90.3 MHz, 6 levels; 307 LUT, 223 FF | Yes |
+| 2026-11-22 | Memory as 64 separate words with an 8 x 8 write select | Write decode 154 -> 99 cells, and no 6-flip-flop copy of `pc` (see note) | 2,979 -> 2,914 | -6 | 17,916 -> 17,498 | +8 | 114.9 -> 51.0 MHz, 10 levels (no block RAM) | No: FPGA timing |
+| 2026-11-22 | Memory with the 8 x 8 write select, kept as one array | Same idea, FPGA-friendly | 2,979 -> 4,085 | -6 | +520 | +4 | - | No: yosys cannot treat it as a memory any more |
+| 2026-11-22 | Memory as 64 words, one address compare per word | Simpler code | -9 | -6 | -66 | +5 | - | No: the 8 x 8 select is smaller |
+| 2026-11-22 | One shared pin-write select for `set` and `out` (on top of `cd3dfe1`) | One decoder for both | 2,893 -> 2,886 | same | 17,240 -> 17,204 | +5 | - | No: gain is within synthesis noise and it adds lines |
+| 2026-11-22 | `jmp` condition as one line of `?:` instead of a `case` | Shorter | +70 | same | +148 | -6 | - | No: bigger after synthesis |
+
+Notes:
+
+- Yosys folds `pc` into the memory read port and keeps a second 6-bit copy of it (`rdreg`). On the FPGA that copy is what lets the memory go into block RAM. On the chip it is 6 wasted flip-flops, and it goes away only if the memory is written as separate words, which costs the FPGA its timing (row above).
+- Divider: the 16-bit compare must stay, because the host can change `div` while the engine runs. An equality compare or a down-counter would behave differently in that case.
+- FPGA runs (round 1, by the FPGA runner agent, Gowin 1.9.12.04, GW5AST-138C, 50 MHz constraint, each commit built in its own worktree): all tests and the `board_top` simulation pass on every commit. Fmax fell from 114.9 to 90.3 MHz. Every worst path starts at the block-RAM read port, which exists only on the FPGA, so this does not predict the chip. Not checked on hardware yet: the board sends 0 bytes to the laptop even from a fixed test pattern, so the board-to-laptop serial link is at fault, not the engine.
+- Timing: the slowest FPGA path (memory output to `pc`/`osr`, now to `pin_oe`) still meets 50 MHz with more than 1.8x headroom after these changes, so nothing was changed for timing alone.
+- Rejected without trying: parameterising memory depth (the 6-bit `pc` and the `jmp` target fix it at 64, so a deeper memory is an instruction set change); removing the reset of `osr`, `isr`, `pin_out` or `div` (visible after reset, and the tests check it).
+
+Proposals (team decision; nothing below is implemented):
+
+- Program memory is 1,024 of the 1,194 flip-flops and most of the cells. Latches or one clock gate per word would remove the 1,024 write-enable selects on the chip (D-04). Needs the chip flow to accept hand-placed gating cells.
+- If chip area gets tight, use the 64-separate-words memory on the chip only (65 cells, 6 flip-flops), with the array version kept for the FPGA build. Costs one `ifdef`.
+- Twist D (load `x` from a full host byte) needs `x` back to 8 bits: +1 flip-flop and a few cells per counter.
+- Several engines: each engine with its own memory adds about 2,700 cells (engine about 510, memory about 2,190), close to doubling the chip. Sharing one memory needs an instruction set change. This also changes the loader commands (engine select).
+- Removing the iverilog-only `mem` view in `te16_core.v` needs `test/testbenches/tb_control.v` to read `dut.u_imem.mem[i]` instead of `dut.mem[i]` (shared test file).
 
 ## FPGA board tasks (Tang Mega NEO)
 
@@ -26,10 +64,10 @@ Board, USB cable and laptop only. Parts that unlock more: jumper wires, 4.7 kΩ 
 | ID | Task | Needs | Status | Result |
 | --- | --- | --- | --- | --- |
 | F-1 | Build the chip design for the FPGA: size and timing | Nothing | Done | Meets 50 MHz (above) |
-| F-2 | Which board? | Photo | Done | Tang Mega NEO, GW5AT-60 (confirm with the chip ID) |
-| F-3 | Board top and pin file: clock (check it is 50 MHz), reset button, LEDs, USB serial pins, from Sipeed's pin list | F-2 | To do | |
-| F-4 | Board detected on USB by the Gowin programmer | Data cable in the top-left USB-C, USB-Switch on DBG | To do | Not on USB on 2026-11-22: board powered, no data connection |
-| F-5 | First light: board top writes UART send into memory at start; bytes appear in a laptop terminal at 115200 | F-3, F-4 | To do | |
+| F-2 | Which board? | Photo | Done | Tang Mega 138K core board (GW5AST-138C, chip ID 0x0001081B) on the Tang Mega NEO dock |
+| F-3 | Board top and pin file: clock (check it is 50 MHz), reset button, LEDs, USB serial pins, from Sipeed's pin list | F-2 | Done | Clock V22, serial out U15 (in V14), LEDs G11 "DONE" and U12 "READY" (core board, low = on). Sources in `fpga/board.cst`. No reset button: power-on reset in `board_top` |
+| F-4 | Board detected on USB by the Gowin programmer | Data cable in the top-left USB-C, USB-Switch on DBG | Done | Detected; debugger shows as "USB Serial Converter A/B", serial port COM6 |
+| F-5 | First light: board top writes UART send into memory at start; bytes appear in a laptop terminal at 115200 | F-3, F-4 | Blocked | Loads and simulates; 0 bytes on COM6, even from a fixed test pattern. Next: look at the LEDs, then update the debugger firmware (Sipeed FAQ "UART of the onboard debugger cannot be used") |
 | F-6 | UART receive: type on the laptop, the byte shows on the LEDs | F-5 | To do | |
 | F-7 | Fastest UART the laptop still receives cleanly: 115200 to 921600 (data for R-06) | F-5 | To do | |
 | F-8 | Loops inside the FPGA: SPI output to input; I2C with the FPGA's own pull-ups, expect the "no acknowledge" path | F-3 | To do | |

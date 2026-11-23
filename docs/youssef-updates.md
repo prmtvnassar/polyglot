@@ -4,6 +4,7 @@ A running log of what I did, added and changed. Newest first.
 
 ## 2026-11-22
 
+- Design optimization round with an FPGA runner agent (`1c25e4c`, `90fcfe1`, `cd3dfe1`): whole chip 2,979 -> 2,893 cells, 1,213 -> 1,194 flip-flops, src/ 289 -> 275 lines, same behaviour. Tried and rejected changes, plus proposals, are in the Decision log in `docs/results.md`.
 - Y-09 started (branch `youssef/y-09-fpga`): `fpga/tang_mega_neo/build.tcl` builds the chip design for the board's FPGA (Tang Mega NEO, GW5AT-60; first built for a 138K by mistake). It meets 50 MHz (fastest 111.5 MHz); 250 logic cells, 189 flip-flops, 1 block RAM. The board was not on USB, so nothing was loaded. Task list and results: `docs/results.md` (B-01).
 - Y-04: the engine is on the chip pins in `src/project.v`: pin cleaning on `rst_n`, the host pins and the 8 engine pins; a temporary SPI loader on `ui[2:0]`/`uo[0]` (load, divider, run, a byte each way); status on `uo[3:1]`. `info.yaml` and `test/Makefile` list all four files.
 - `test/cocotb_test.py` (was `test/test.py`) replaces the template test: UART send and UART receive through the loader, using only the chip pins, so it also runs on the gate-level netlist. Two planted loader bugs: both caught (the first only after the test bytes stopped being bit palindromes).

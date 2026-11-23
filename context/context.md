@@ -34,6 +34,7 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - FPGA: Gowin EDA 1.9.12.04 is on Youssef's laptop (`C:\Gowin\...\IDE\bin\gw_sh.exe`). `cd fpga/tang_mega_neo && gw_sh build.tcl` gives size and timing with no board. No pin file yet, so never load that bitstream. FPGA board tasks and results: `docs/results.md`.
 - The board is a Tang Mega NEO (GW5AT-60), not a 138K. Its debug USB is the top-left USB-C with the USB-Switch on DBG; the bottom "CH569-USB3" port only powers it. Gowin's programmer crashes unless `PYTHONIOENCODING` is cleared for it.
 - On the FPGA, program memory becomes a block RAM, so FPGA size does not predict chip size. Use the chip build.
+- Small rewrites move yosys cell counts by up to 70 in either direction (a `case` vs a `?:` chain). Measure every rewrite; do not trust it on paper.
 
 ## The engine
 
@@ -47,6 +48,8 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - `src/project.v` has a temporary SPI loader (pins and commands at the top of the file). The real host link is still D-02; the loader exists so the chip build keeps every part of the engine (synthesis deletes logic no pin can reach).
 - Any new file in `src/` must be added to `info.yaml` (`source_files`) and `test/Makefile` (`PROJECT_SOURCES`), or the chip build and the chip test ignore it.
 - Chip-test bytes must not read the same backwards (`0x5A`, `0xA5`, `0xC3` do): a bit-order bug then passes.
+- Yosys keeps a 6-bit copy of `pc` in the memory read port; on the FPGA that copy is what puts memory in block RAM. Writing memory as 64 separate words saves 65 cells and 6 flip-flops on the chip but drops the FPGA from 115 to 51 MHz.
+- `x` and `y` are 7 bits in `src/te16_core.v`: bit 7 was always 0. A twist that loads them from a full byte must widen them again.
 
 ## The programs
 
