@@ -18,7 +18,7 @@ A chip that runs UART, SPI and I2C from loadable programs, plus one twist of our
 4. **Each tests alone** against the reference, so neither waits on the other.
 5. **Simulate together:** Rohan's programs on Youssef's Verilog, compared with the simulator tick by tick.
 6. **Our twist:** one feature of our own, added to the assembler, the simulator and the Verilog.
-7. **FPGA runs** on the Tang Mega 138K: first one program built into the image, then programs loaded through the host link against real devices.
+7. **FPGA runs** on the Tang Mega NEO (GW5AT-60 FPGA): first one program built into the image, then programs loaded through the host link against real devices.
 8. **Chip build** every week, then submit.
 
 We are sprinting. Prefer the simplest thing that passes the tests.

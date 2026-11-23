@@ -16,7 +16,7 @@ src/                   the chip Verilog (required by Tiny Tapeout)
 tools/
   engine.js            assembler + simulator, the one copy (the tests and ref-only-learning/sim.html use it)
   lint.sh              checks the chip Verilog with Verilator
-fpga/tang_mega_138k/   the Tang Mega 138K board build (Gowin): build.tcl, timing.sdc. Its output (impl/) is never committed
+fpga/tang_mega_neo/    the Tang Mega NEO board build (Gowin): build.tcl, timing.sdc. Its output (impl/) is never committed
 ref-only-learning/     reference pages, for learning only: open in a browser, nothing to install or build
   sim.html             edit and run programs, see the waveforms
   core.html            the engine one clock at a time (reference engine only)
@@ -38,7 +38,7 @@ TASKS.md, Roadmap.md   the task list; competition rules and limits
 
 - A program: `firmware/`.
 - Chip Verilog: `src/`, and list it in `info.yaml`.
-- FPGA board files: `fpga/tang_mega_138k/`.
+- FPGA board files: `fpga/tang_mega_neo/`.
 - A Verilog testbench: `test/testbenches/`. An engine test script: `test/engine/`.
 - Anything a script generates (traces, `.vvp` files, `run/` folders, logs) is never committed.
 - Do not move `info.yaml`, `src/project.v`, `src/config.json`, `docs/info.md`, `LICENSE`, `.github/`, or the cocotb files at the top of `test/`. Tiny Tapeout's checks expect them there.
