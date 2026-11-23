@@ -60,8 +60,6 @@ module tt_um_prmtvnassar_protocol_emulator (
   reg         lo;               // 01 and 02: next byte is the low half
   reg  [7:0]  hi;
   reg  [5:0]  addr;             // slot the next program word goes to
-  reg         prog_we;          // high for one clock after a word's low byte arrives
-  reg  [15:0] prog_data;
   reg  [15:0] div;
   reg         run;
   reg  [7:0]  tx_buf, rx_buf;
@@ -69,18 +67,19 @@ module tt_um_prmtvnassar_protocol_emulator (
 
   wire        got  = sck_rise && bitcnt == 3'd7;
   wire [7:0]  byte_in = {shift, copi};
+  // A word's low byte has arrived: write {hi, byte_in} to slot addr this clock.
+  wire        prog_we   = rst_s && got && !first && cmd == 3'd1 && lo;
+  wire [15:0] prog_data = {hi, byte_in};
 
   wire        tx_pop, rx_push;
   wire [7:0]  rx_data;
 
   always @(posedge clk) begin
-    prog_we <= 1'b0;
     if (!rst_s) begin
-      bitcnt <= 3'd0; shift <= 7'd0; first <= 1'b1; cmd <= 3'd0; lo <= 1'b0; hi <= 8'd0;
-      addr <= 6'd0; prog_data <= 16'd0; div <= 16'd0; run <= 1'b0;
-      tx_buf <= 8'd0; rx_buf <= 8'd0; tx_full <= 1'b0; rx_full <= 1'b0; cipo <= 1'b0;
+      bitcnt <= 3'd0; first <= 1'b1; lo <= 1'b0; addr <= 6'd0; div <= 16'd0; run <= 1'b0;
+      rx_buf <= 8'd0; tx_full <= 1'b0; rx_full <= 1'b0; cipo <= 1'b0;
     end else begin
-      if (prog_we) addr <= addr + 6'd1;                // the word went to addr this clock
+      if (prog_we) addr <= addr + 6'd1;
       if (tx_pop) tx_full <= 1'b0;
       if (rx_push && !rx_full) begin rx_buf <= rx_data; rx_full <= 1'b1; end
 
@@ -97,10 +96,11 @@ module tt_um_prmtvnassar_protocol_emulator (
           first <= 1'b0;
           if (first) cmd <= byte_in[2:0];
           else case (cmd)
-            3'd1: if (!lo) begin hi <= byte_in; lo <= 1'b1; end
-                  else begin prog_data <= {hi, byte_in}; prog_we <= 1'b1; lo <= 1'b0; end
-            3'd2: if (!lo) begin hi <= byte_in; lo <= 1'b1; end
-                  else begin div <= {hi, byte_in}; lo <= 1'b0; end
+            3'd1, 3'd2: begin                          // high byte, then low byte
+              lo <= !lo;
+              if (!lo) hi <= byte_in;
+              else if (cmd[1]) div <= {hi, byte_in};   // 01: prog_we writes the word
+            end
             3'd3: run <= byte_in[0];
             3'd4: begin tx_buf <= byte_in; tx_full <= 1'b1; end
             3'd5: rx_full <= 1'b0;
