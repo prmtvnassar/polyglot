@@ -1,7 +1,5 @@
-// TE-16 program memory: 64 words x 16 bits, built from flip-flops.
-// One clocked write port for loading. One read port with no clock delay: the engine reads
-// mem[pc] and acts on it in the same clock. A denser replacement (latches, SRAM macro) must
-// keep these ports, and if its read is clocked the engine needs an extra fetch stage.
+// TE-16 program memory: 64 words x 16 bits. Clocked write; the read has no clock delay
+// (the engine acts on mem[pc] in the same clock). Chip: flip-flops. FPGA: block RAM.
 `default_nettype none
 module te16_imem (
     input  wire        clk,

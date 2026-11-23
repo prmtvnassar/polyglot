@@ -23,7 +23,7 @@ module te16_core (
 
   reg  [5:0]  pc;
   reg  [4:0]  dly;
-  reg  [6:0]  x, y;          // ld fills 7 bits and jmp never drops them below 0: bit 7 would always be 0
+  reg  [6:0]  x, y;            // ld loads 7 bits and jmp never takes them below 0
   reg  [7:0]  osr, isr;
   reg         b;
   wire [15:0] w;
@@ -32,8 +32,7 @@ module te16_core (
                     .raddr(pc), .rdata(w));
 
 `ifdef __ICARUS__
-  // The testbenches (iverilog only) check loaded words as dut.mem[i]. This mirrors
-  // te16_imem.v for them. Every other tool skips it, so it is never built into the chip.
+  // Testbench-only view of program memory as dut.mem[i]; never built into the chip.
   wire [15:0] mem [0:63];
   genvar gi;
   generate for (gi = 0; gi < 64; gi = gi + 1) begin : g_mem
@@ -41,17 +40,14 @@ module te16_core (
   end endgenerate
 `endif
 
-  // ---- tick: the whole engine advances once every div clocks ----
   reg  [15:0] divcnt;
-  wire [15:0] divnxt = divcnt + 16'd1;   // never wraps: divcnt stops at div - 1 <= 65534
+  wire [15:0] divnxt = divcnt + 16'd1;   // never wraps: divcnt stops at div - 1
   wire tick = run && divnxt >= div;
   always @(posedge clk)
     if (!rst_n || !run || tick) divcnt <= 16'd0;
     else                        divcnt <= divnxt;
 
-  // ---- decode ----
   wire [2:0] op      = w[15:13];
-  wire [4:0] delay   = w[12:8];
   wire [7:0] arg     = w[7:0];
   wire [2:0] pin     = arg[2:0];
   wire       level   = arg[3];          // wait: level to wait for. in/out: 1 = msb first
@@ -61,7 +57,6 @@ module te16_core (
   wire       is_push = arg[0];          // fifo: 0 pull, 1 push
   wire       pin_now = pin_in[pin];
   wire       out_bit = level ? osr[7] : osr[0];
-
   reg jump;
   always @* case (cond)
     2'd0:    jump = 1'b1;
@@ -81,7 +76,6 @@ module te16_core (
   assign rx_push = exec && op == OP_FIFO &&  is_push;
   assign rx_data = isr;
 
-  // ---- execute ----
   always @(posedge clk) begin
     if (!rst_n) begin
       pc <= 6'd0; dly <= 5'd0; x <= 7'd0; y <= 7'd0; osr <= 8'd0; isr <= 8'd0; b <= 1'b0;
@@ -89,7 +83,7 @@ module te16_core (
     end else if (tick && dly != 5'd0) begin
       dly <= dly - 5'd1;                               // holding: nothing else moves
     end else if (exec) begin
-      dly <= delay;
+      dly <= w[12:8];
       pc  <= pc + 6'd1;                                // wraps 63 -> 0
       case (op)
         OP_JMP: if (jump) begin
@@ -97,9 +91,9 @@ module te16_core (
           if (cond == 2'd1) x <= x - 7'd1;             // counters only drop when taken
           if (cond == 2'd2) y <= y - 7'd1;
         end
-        OP_SET: if (setmode != 2'd3) begin               // 3 does nothing
-          pin_oe[pin] <= !setmode[1];                    // 2 lets go
-          if (!setmode[1]) pin_out[pin] <= setmode[0];   // 0 low, 1 high
+        OP_SET: if (setmode != 2'd3) begin
+          pin_oe[pin] <= !setmode[1];
+          if (!setmode[1]) pin_out[pin] <= setmode[0];
         end
         OP_OUT: begin
           osr <= level ? {osr[6:0], 1'b0} : {1'b0, osr[7:1]};
