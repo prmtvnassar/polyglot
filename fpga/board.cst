@@ -1,7 +1,16 @@
-// Tang Mega 138K core + NEO dock. Pins from Sipeed's TangMega-138K-example (ddr_memory_test_uart).
+// Tang Mega 138K core board on the Tang Mega NEO dock. Every pin from a documented source:
+//   clk V22, uart_tx U15: Sipeed's official pin file tang_mega_138K_pins.cst
+//     (dl.sipeed.com TANG/Mega_138K_60K/08_Misc; copy in github.com/Hamfermen/TangMega-138K-AE350,
+//     Gowin/ae350_example/src), sections SYS and UART ("txp" U15, "rxp" V14 for dock 31004 or later).
+//     Same in litex-boards platforms/sipeed_tang_mega_138k.py (NEO dock): serial tx U15, rx V14.
+//   LEDs G11 ("Done") and U12 ("Ready"), on the core board, active low: litex-boards
+//     sipeed_tang_mega_138k.py; G11 is "pad_io_done" in Sipeed's TangMega-138K-example ch569_hspi2cdc.
+// Not V13: on dock 31005 or later it is the MS5351 clock chip's output (Sipeed pmod_led_neo example).
 IO_LOC  "clk" V22;
 IO_PORT "clk" IO_TYPE=LVCMOS33 PULL_MODE=NONE BANK_VCCIO=3.3;
 IO_LOC  "uart_tx" U15;
 IO_PORT "uart_tx" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=8 BANK_VCCIO=3.3;
-IO_LOC  "led" V13;
-IO_PORT "led" IO_TYPE=LVCMOS33 PULL_MODE=UP DRIVE=4 BANK_VCCIO=3.3;
+IO_LOC  "led_done" G11;
+IO_PORT "led_done" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;
+IO_LOC  "led_ready" U12;
+IO_PORT "led_ready" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8 BANK_VCCIO=3.3;

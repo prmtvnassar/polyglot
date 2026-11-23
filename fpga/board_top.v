@@ -3,12 +3,14 @@
 // the chip's SPI loader, sets the divider and starts the engine, then keeps giving it a counting
 // byte (0, 1, 2, ... 255, 0, ...). Engine pin 0 goes to the onboard debugger's serial line, so the
 // laptop reads the bytes on the board's COM port at 115200 8N1 and checks each one is the last + 1.
-// A wrong bit, a timing error or a lost byte breaks the count. The LED shows RUN.
+// A wrong bit, a timing error or a lost byte breaks the count.
+// LEDs on the core board (active low): DONE lights while the engine runs, READY blinks (clock alive).
 `default_nettype none
 module board_top (
     input  wire clk,        // 50 MHz, pin V22
     output wire uart_tx,    // to the debugger's serial port, pin U15
-    output wire led         // pin V13
+    output wire led_done,   // core-board LED "DONE", pin G11, low = on
+    output wire led_ready   // core-board LED "READY", pin U12, low = on
 );
   // ---- power-on reset: hold the chip in reset for 2^16 clocks (1.3 ms) ----
   reg [16:0] por = 17'd0;
@@ -26,7 +28,10 @@ module board_top (
       .ena(1'b1), .clk(clk), .rst_n(rst_n));
 
   assign uart_tx = uio_in[0];
-  assign led     = uo[3];
+  reg [24:0] beat = 25'd0;                             // 2^25 clocks = 0.67 s per half blink
+  always @(posedge clk) beat <= beat + 25'd1;
+  assign led_done  = ~uo[3];
+  assign led_ready = beat[24];
   wire   tx_full = uo[1];
 
   // ---- the host script: 9-bit steps, {1, x} ends a transfer, {0, b} sends byte b ----

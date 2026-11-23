@@ -14,4 +14,6 @@ add_file timing.sdc
 set_option -top_module board_top
 set_option -verilog_std v2001
 set_option -output_base_name te16
+set_option -use_done_as_gpio 1      ;# G11 and U12 are the core board's DONE and READY LEDs
+set_option -use_ready_as_gpio 1
 run all
