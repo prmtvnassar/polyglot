@@ -32,7 +32,9 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - `ref-only-learning/core.html` cannot be rebuilt (its scripts are only in commit `784b0dc`). It shows the reference engine only.
 - Tiny Tapeout's checks run `make` in `test/` and read `test/results.xml`, so the cocotb files must stay at the top of `test/`.
 - FPGA: Gowin EDA 1.9.12.04 is on Youssef's laptop (`C:\Gowin\...\IDE\bin\gw_sh.exe`). `cd fpga/tang_mega_neo && gw_sh build.tcl` gives size and timing with no board. No pin file yet, so never load that bitstream. FPGA board tasks and results: `docs/results.md`.
-- The board is a Tang Mega NEO (GW5AT-60), not a 138K. Its debug USB is the top-left USB-C with the USB-Switch on DBG; the bottom "CH569-USB3" port only powers it. Gowin's programmer crashes unless `PYTHONIOENCODING` is cleared for it.
+- Correction 2026-11-22: the chip ID says Tang Mega 138K core (GW5AST-138C) on the NEO dock; build with `fpga/build.tcl`. NEO-dock pins (Sipeed `tang_mega_138K_pins.cst`, litex-boards): serial U15 out / V14 in, LEDs G11 and U12 on the core board (need `use_done_as_gpio`/`use_ready_as_gpio`). Never drive V13: the dock's clock chip uses it.
+- COM6 (debugger channel B) gave 0 bytes even for a fixed pattern on U15 (2026-11-22). Sipeed's FAQ blames old debugger firmware; open.
+- The Tang Mega NEO debug USB is the top-left USB-C with the USB-Switch on DBG; the bottom "CH569-USB3" port only powers it. Gowin's programmer crashes unless `PYTHONIOENCODING` is cleared for it.
 - On the FPGA, program memory becomes a block RAM, so FPGA size does not predict chip size. Use the chip build.
 - Small rewrites move yosys cell counts by up to 70 in either direction (a `case` vs a `?:` chain). Measure every rewrite; do not trust it on paper.
 

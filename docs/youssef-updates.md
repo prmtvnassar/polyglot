@@ -18,3 +18,7 @@ A running log of what I did, added and changed. Newest first.
 - `docs/youssef-learning/github-teamwork.md`: rules for branches, commits, pull requests, reviews and communication, with examples from this repo.
 - `docs/youssef-learning/images/te16-src-*`: yosys synthesis of our engine: block-level picture of the engine, gate-level picture of pin cleaning, and the cell-count reports (1,106 flip-flops, 2,783 cells, memory 79% of the cells).
 - Earlier today: our engine in `src/te16_core.v` and `src/te16_imem.v` (Y-01), pin cleaning in `src/pin_sync.v` with its test (Y-02), twist shortlist (Y-03). All tests pass on both engines.
+
+## 2026-11-22 (FPGA runner)
+
+- `fpga/board.cst`, `board_top.v`, `build.tcl`: documented NEO-dock pins (serial U15, LEDs G11/U12), V13 removed. Builds and loads to FPGA memory; simulation passes; no bytes reach COM6 yet (F-5 blocked). Measured `2e7d90c`, `1c25e4c`, `90fcfe1`, `cd3dfe1` on the FPGA: all tests pass, 114.9 / 100.7 / 100.7 / 90.3 MHz.
