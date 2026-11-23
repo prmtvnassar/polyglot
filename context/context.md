@@ -16,6 +16,7 @@ Newest last. Date, what was decided, why.
 - 2026-11-20: One shared context file (this one) instead of separate decisions and notes files. Each person keeps a work log in `docs/<name>-updates.md`.
 - 2026-11-22: Repo layout fixed for good (Rohan). Map and rules in `README.md`, "Where things are". `isa-trial-0/` and `tools/soft_sim/` are gone; pages in `ref-only-learning/`, assembler and simulator in `tools/engine.js`, engine tests in `test/engine/`, Verilog testbenches in `test/testbenches/`, cocotb files stay at the top of `test/`. No build step for the pages. Generated output is never committed.
 - 2026-11-22: Youssef's learning notes are in `ref-only-learning/` with the reference pages: `engine-explained.md` (the engine from first principles, and how to design and cost an instruction set on paper) and `github-teamwork.md` (team rules for branches, commits, pull requests). Branch `youssef-slop-box` was renamed `youssef/y-04-chip-pins`.
+- 2026-11-22: Chip size is 8x4 tiles (32 tiles, about 1 mm²). The competition page's update of November 9 says to set `tiles: "8x4"`; Tiny Tapeout says tile sizes are final. Build actions follow the template's main branch, `@ttihp27a`.
 
 Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host link, one engine or two, memory size, JavaScript or Python tools, extra protocols, what to drop first, how to check in over the break).
 
