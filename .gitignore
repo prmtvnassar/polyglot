@@ -30,8 +30,20 @@ test/gate_level_netlist.v
 
 # local-only notes and editor state (not for the team repo)
 .obsidian/
-.nvim/
 .vscode/
+
+# Neovim setup and editor leftovers
+.nvim/
+.nvim.lua
+.nvimrc
+.exrc
+.svlangserver/
+.luarc.json
+.netrwhist
+Session.vim
+*.swp
+*.swo
+*~
 Questions.md
 
 # FPGA build output
