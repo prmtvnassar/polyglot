@@ -17,6 +17,7 @@ Every measured number: what was tested, how, the number, pass or fail. Newest la
 | 2026-11-22 | Same, `1c25e4c` / `90fcfe1` | Same | 100.7 MHz, 8 levels, 10.1 ns to spare (memory output to `pin_oe` enable); 333 LUT, 52 ALU, 240 flip-flops, 1 block RAM | Pass |
 | 2026-11-22 | Same, `cd3dfe1` | Same | 90.3 MHz, 6 levels, 8.9 ns to spare (memory output to `pin_oe` enable); 307 LUT, 52 ALU, 223 flip-flops, 1 block RAM | Pass |
 | 2026-11-22 | `board_top` simulation, each commit above | iverilog, decode the serial pin at 434 clocks per bit | 40 counting bytes from 00, 0 breaks | Pass |
+| 2026-11-22 | Chip build (IHP hardening) of the whole chip, before and after the optimizer | GitHub `gds` job, LibreLane 3.1.0.dev4, IHP sg13cmos5l, 20 ns clock. Details in `docs/area.md` | 11.6% of 8x4 used; slowest path allows about 87 MHz (79 MHz after the optimizer); 0 layout-rule, LVS and antenna errors; gate-level test passes | Pass |
 | 2026-11-22 | Bytes on the laptop serial port (COM6) | Image loaded to FPGA memory only (no flash), read COM6 at 9,600 to 3,000,000 baud, with and without DTR/RTS; also a test image with a fixed 0x55 pattern on U15 | 0 bytes at every speed, also for the fixed pattern: the debugger's serial bridge passes nothing | Fail |
 
 Notes:

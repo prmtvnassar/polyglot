@@ -22,3 +22,7 @@ A running log of what I did, added and changed. Newest first.
 ## 2026-11-22 (FPGA runner)
 
 - `fpga/board.cst`, `board_top.v`, `build.tcl`: documented NEO-dock pins (serial U15, LEDs G11/U12), V13 removed. Builds and loads to FPGA memory; simulation passes; no bytes reach COM6 yet (F-5 blocked). Measured `2e7d90c`, `1c25e4c`, `90fcfe1`, `cd3dfe1` on the FPGA: all tests pass, 114.9 / 100.7 / 100.7 / 90.3 MHz.
+
+## 2026-11-24
+
+- Y-05: size and timing of the two GitHub chip builds in `docs/area.md`. 11.6% of 8x4 used, about 87 MHz worst case before the optimizer and 79 MHz after; all physical checks pass. Local LibreLane build being set up in WSL (`~/harden/harden.sh`, outside the repo) because GitHub Actions minutes ran out.

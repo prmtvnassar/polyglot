@@ -67,7 +67,7 @@ Rohan is home with no board: simulation only. Youssef has the board.
 | R-09 | Try UART send and receive at once on one engine; write down what breaks | R | [ ] |
 | R-10 | Try the two extra protocols; write down what works and what the instruction set is missing | R | [ ] |
 | Y-04 | Engine on the chip pins in `src/project.v`, with a temporary loader; lint and tests pass | Y | [x] |
-| Y-05 | First chip build; record size and timing in `docs/area.md` | Y | [ ] |
+| Y-05 | First chip build; record size and timing in `docs/area.md` | Y | [x] |
 | Y-06 | Chip build with 32 and 64 instructions, to see what memory costs | Y | [ ] |
 | Y-07 | Byte queues between host and engine | Y | [ ] |
 | Y-08 | Host link in Verilog, as decided in D-02 | Y | [ ] |
