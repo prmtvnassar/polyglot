@@ -16,6 +16,7 @@ Newest last. Date, what was decided, why.
 - 2026-11-20: One shared context file (this one) instead of separate decisions and notes files. Each person keeps a work log in `docs/<name>-updates.md`.
 - 2026-11-22: Repo layout fixed for good (Rohan). Map and rules in `README.md`, "Where things are". `isa-trial-0/` and `tools/soft_sim/` are gone; pages in `ref-only-learning/`, assembler and simulator in `tools/engine.js`, engine tests in `test/engine/`, Verilog testbenches in `test/testbenches/`, cocotb files stay at the top of `test/`. No build step for the pages. Generated output is never committed.
 - 2026-11-22: Youssef's learning notes are in `ref-only-learning/` with the reference pages: `engine-explained.md` (the engine from first principles, and how to design and cost an instruction set on paper) and `github-teamwork.md` (team rules for branches, commits, pull requests). Branch `youssef-slop-box` was renamed `youssef/y-04-chip-pins`.
+- 2026-11-24: `youssef/y-09-fpga` holds the optimized core (`1c25e4c`, `90fcfe1`, `cd3dfe1`): same behaviour, 3.5% less logic area and 19 fewer flip-flops in the chip build, but about 79 MHz worst case instead of 87 MHz. Changes and reasons: `docs/results.md`, top section.
 
 Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host link, one engine or two, memory size, JavaScript or Python tools, extra protocols, what to drop first, how to check in over the break).
 

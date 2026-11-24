@@ -26,3 +26,4 @@ A running log of what I did, added and changed. Newest first.
 ## 2026-11-24
 
 - Y-05: size and timing of the two GitHub chip builds in `docs/area.md`. 11.6% of 8x4 used, about 87 MHz worst case before the optimizer and 79 MHz after; all physical checks pass. Local LibreLane build being set up in WSL (`~/harden/harden.sh`, outside the repo) because GitHub Actions minutes ran out.
+- `docs/results.md` now opens with what the optimized core on this branch changed and why, and what the chip build showed: less area, slightly slower, every check passes.

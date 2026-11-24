@@ -2,6 +2,31 @@
 
 Every measured number: what was tested, how, the number, pass or fail. Newest last. A finding goes here before the instruction set changes.
 
+## Current state of this branch: the optimized core
+
+`src/` on `youssef/y-09-fpga` is the **optimized core**: commits `1c25e4c`, `90fcfe1` and `cd3dfe1` on top of the Y-04 engine. It does exactly what the Y-04 engine did: the same instruction set, pins and loader commands. Every test passes on it: engine tests on `src/` with 2,000 random programs, 32 of 32 broken copies caught on the reference, lint, the chip test, and the gate-level test of the chip build.
+
+The chip build (GitHub `gds` job, IHP sg13cmos5l, run `694a7fd`) passed every Tiny Tapeout check on this core: 0 layout-rule, LVS and antenna errors. Numbers in `docs/area.md`.
+
+What was changed, and why:
+
+| Change | Why it is safe | Why do it |
+| --- | --- | --- |
+| `x` and `y` are 7 bits, not 8 (`1c25e4c`) | `ld` loads only 7 bits and the counters only count down, so bit 7 was always 0 | 2 flip-flops and their logic gone |
+| The divider uses one shared adder (`1c25e4c`) | The count never passes 65,534 | Less logic in a block every program uses |
+| `set` and `out` write the pins with one expression each (`1c25e4c`) | Same result for every instruction (tick-by-tick tests) | Less select logic |
+| Comments and one-use wires trimmed (`90fcfe1`) | No logic change; the netlist is the same | Barebone files to build the next features on: 289 to 275 lines |
+| The loader writes each program word on the clock its low byte arrives; `prog_we` and `prog_data` removed (`cd3dfe1`) | The word is complete at that clock, so the two registers only delayed it | 17 flip-flops that held nothing new |
+| No reset on `shift`, `cmd`, `hi`, `tx_buf`; commands 01 and 02 share one path (`cd3dfe1`) | Each of these is always written before it is read | Fewer reset wires and less logic |
+
+What the chip build says about it (before: `1a1d4be`; after: `694a7fd`):
+
+- Logic area down 3.5% (140,425 to 135,472 µm²), flip-flops 1,213 to 1,194.
+- Slowest path 1.1 ns longer: about 79 MHz worst case instead of about 87 MHz, and 288 more timing-repair buffers. Yosys did not show this. It still leaves about 4 ns to spare at 60 MHz.
+- The two builds also differ in die size (8x4 before, 6x4 after), so part of the speed difference may come from layout. A build of this core at 8x4 settles it. It is waiting for the local LibreLane setup, because GitHub Actions minutes ran out.
+
+Tried and dropped: the memory written as 64 separate words, and smaller rewrites that gave no gain after synthesis. See the Decision log below.
+
 ## Measurements
 
 | Date | What | How | Number | Pass |
