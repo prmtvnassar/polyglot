@@ -1,7 +1,7 @@
 ; I2C controller: START, address byte, data byte, STOP, 100 kHz
 ; Open drain: "0" pulls the line low, "z" releases it and the pull-up makes it 1.
-; 50 MHz / 50 = 1 MHz ticks. SCL low 5 ticks + high 5 ticks = 10 us = 100 kHz.
-.div 50
+; 60 MHz / 60 = 1 MHz ticks. SCL low 5 ticks + high 5 ticks = 10 us = 100 kHz.
+.div 60
 .pin scl 0
 .pin sda 1
 

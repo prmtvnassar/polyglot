@@ -1,5 +1,5 @@
 ; UART receiver, 8N1, LSB first, 115200 baud
-.div 31
+.div 37
 .pin rx 0
 
 start:  wait 0, rx              ; stall until the start bit pulls the line low

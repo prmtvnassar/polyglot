@@ -17,6 +17,7 @@ Newest last. Date, what was decided, why.
 - 2026-11-22: Repo layout fixed for good (Rohan). Map and rules in `README.md`, "Where things are". `isa-trial-0/` and `tools/soft_sim/` are gone; pages in `ref-only-learning/`, assembler and simulator in `tools/engine.js`, engine tests in `test/engine/`, Verilog testbenches in `test/testbenches/`, cocotb files stay at the top of `test/`. No build step for the pages. Generated output is never committed.
 - 2026-11-22: Youssef's learning notes are in `ref-only-learning/` with the reference pages: `engine-explained.md` (the engine from first principles, and how to design and cost an instruction set on paper) and `github-teamwork.md` (team rules for branches, commits, pull requests). Branch `youssef-slop-box` was renamed `youssef/y-04-chip-pins`.
 - 2026-11-24: `youssef/y-09-fpga` holds the optimized core (`1c25e4c`, `90fcfe1`, `cd3dfe1`): same behaviour, 3.5% less logic area and 19 fewer flip-flops in the chip build, but about 79 MHz worst case instead of 87 MHz. Changes and reasons: `docs/results.md`, top section.
+- 2026-11-25: Chip clock is 60 MHz (the demo board's clock; Tiny Tapeout confirmed it). `info.yaml` 60,000,000 Hz, `src/config.json` period 16.666 ns, `tools/engine.js` `CLK_HZ = 60e6`. Dividers: UART `.div 37` (14 ticks = 518 clocks, 115,830 baud, +0.55%), I2C `.div 60` (1 µs ticks), SPI `.div 2` (3.75 MHz). The FPGA board's crystal is 50 MHz, so `fpga/` keeps divider 31.
 
 Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host link, one engine or two, memory size, JavaScript or Python tools, extra protocols, what to drop first, how to check in over the break).
 
@@ -27,7 +28,7 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - cocotb 2.0.1 refuses Python 3.14. Install it with `COCOTB_IGNORE_PYTHON_REQUIRES=1`; the chip test then passes.
 - Tools needed: `node`, `iverilog`, the OSS CAD Suite; optional `verilator` (lint) and `gtkwave` (waveforms).
 - `tools/engine.js` is the one assembler and simulator. Edit it directly; the tests and `ref-only-learning/sim.html` load it.
-- `bash test/engine/run.sh` tests the programs in `firmware/` with `tools/engine.js` and the reference Verilog. Set `ENGINE_V=` to test our own Verilog, `ENGINE_JS=` for a different simulator; `FIRMWARE=` points at a different program folder.
+- `bash test/engine/run.sh` tests the programs in `firmware/` with `tools/engine.js` and the reference Verilog. Set `ENGINE_V="src/te16_core.v src/te16_imem.v"` to test our own Verilog (both files, or iverilog says "Unknown module type: te16_imem"), `ENGINE_JS=` for a different simulator; `FIRMWARE=` points at a different program folder.
 - Original five programs: commit `784b0dc` (`firmware/reference/`), and the examples built into `ref-only-learning/sim.html`.
 - Changing what an instruction does in `tools/engine.js` makes the Verilog step of the tests fail until the Verilog does the same. That is expected.
 - `ref-only-learning/core.html` cannot be rebuilt (its scripts are only in commit `784b0dc`). It shows the reference engine only.

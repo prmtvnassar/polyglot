@@ -35,7 +35,8 @@ module board_top (
   wire   tx_full = uo[1];
 
   // ---- the host script: 9-bit steps, {1, x} ends a transfer, {0, b} sends byte b ----
-  // firmware/uart_tx.asm, assembled by tools/engine.js (.div 31 = 115200 baud)
+  // firmware/uart_tx.asm, assembled by tools/engine.js. The board clock is 50 MHz, so divider 31
+  // gives 115200 baud here (the chip runs at 60 MHz and the firmware uses .div 37).
   function [15:0] prog(input [5:0] a);
     case (a)
       6'd0: prog = 16'h4008; 6'd1: prog = 16'hC000; 6'd2: prog = 16'hA007; 6'd3: prog = 16'h4D00;

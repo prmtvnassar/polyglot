@@ -24,9 +24,9 @@ const ok = (c, m) => { checks++; assert(c, m); };
     if (k < 255) { ok(line.slice(s + 140, s + 143).every(v => v === 1), 'uart_tx idle gap'); s += 143; }
   }
   ok(line.slice(s + 140).every(v => v === 1), 'uart_tx line idles high at the end');
-  ok(p.div * 14 === 434, 'uart_tx 434 clocks per bit');
+  ok(p.div * 14 === 518, 'uart_tx 518 clocks per bit');
   // A different speed only changes the divider: 9,600 bits per second.
-  const p2 = assemble(source('uart_tx').replace('.div 31', '.div 372'));
+  const p2 = assemble(source('uart_tx').replace('.div 37', '.div 446'));
   const r2 = E.simulate(p2, E.uartTxWorld(), [0x00, 0xFF, 0x55, 0xAA], 2000);
   same(E.decodeUart(r2.trace, 0, p2.div, 9600).map(x => x.byte), [0x00, 0xFF, 0x55, 0xAA], 'uart_tx 9600');
   console.log(`uart_tx     all 256 bytes, every bit exactly 14 ticks (${p.count} instructions)`);

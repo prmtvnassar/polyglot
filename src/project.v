@@ -10,7 +10,7 @@
 // Pins
 //   uio[7:0]  the engine's 8 pins (drive, let go, read back)
 //   ui[0]     host SCK   \
-//   ui[1]     host COPI   } SPI mode 0, host is the controller. SCK at most clk/10 (5 MHz)
+//   ui[1]     host COPI   } SPI mode 0, host is the controller. SCK at most clk/10 (6 MHz)
 //   ui[2]     host CS_N  /
 //   uo[0]     host CIPO: during any transfer, shifts out the received byte (msb first)
 //   uo[1]     tx_full: the byte from the host is still waiting for pull. Do not send another

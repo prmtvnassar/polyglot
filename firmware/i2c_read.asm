@@ -4,8 +4,8 @@
 ; The host gets back: the N bytes, then one status byte (0 = everything acknowledged).
 ; If the target does not acknowledge, the host gets only a status byte that is not 0.
 ; To read a different number of bytes, change the "ld y" at the label "read".
-; 50 MHz / 50 = 1 MHz ticks. SCL low 5 ticks + high 5 ticks = 100 kHz.
-.div 50
+; 60 MHz / 60 = 1 MHz ticks. SCL low 5 ticks + high 5 ticks = 100 kHz.
+.div 60
 .pin scl 0
 .pin sda 1
 

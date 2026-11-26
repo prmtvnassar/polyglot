@@ -1,5 +1,5 @@
 ; SPI controller, mode 0 (CPOL=0, CPHA=0), MSB first, full duplex
-; 50 MHz / 2 = 25 MHz ticks; SCK period 8 ticks = 3.125 MHz
+; 60 MHz / 2 = 30 MHz ticks; SCK period 8 ticks = 3.75 MHz
 .div 2
 .pin sck 0
 .pin mosi 1

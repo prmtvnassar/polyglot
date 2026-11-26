@@ -9,13 +9,13 @@ from cocotb.triggers import ClockCycles, RisingEdge
 
 SCK, COPI, CS_N = 0, 1, 2           # ui_in bits
 TX_FULL, RX_FULL, RUN = 1, 2, 3     # uo_out bits
-HALF = 5                            # host SCK half period in clocks (5 MHz at 50 MHz)
+HALF = 5                            # host SCK half period in clocks (6 MHz at 60 MHz)
 
-# Assembled from firmware/*.asm by tools/engine.js (both use .div 31).
+# Assembled from firmware/*.asm by tools/engine.js (both use .div 37).
 UART_TX = [0x4008, 0xC000, 0xA007, 0x4D00, 0x6C00, 0x0044, 0x4D08, 0x0001]
 UART_RX = [0x2000, 0xB307, 0x8C00, 0x0042, 0xC001, 0x2008, 0x0000]
-DIV = 31
-BIT = 14 * DIV                      # clocks per UART bit: 434, about 115200 baud
+DIV = 37
+BIT = 14 * DIV                      # clocks per UART bit: 518, about 115200 baud
 
 
 def uo(dut, bit):
@@ -28,7 +28,7 @@ def line0(dut):
 
 
 async def start(dut):
-    cocotb.start_soon(Clock(dut.clk, 20, unit="ns").start())
+    cocotb.start_soon(Clock(dut.clk, 16666, unit="ps").start())
     dut.ena.value = 1
     dut.ui_in.value = 1 << CS_N
     dut.uio_in.value = 0xFF

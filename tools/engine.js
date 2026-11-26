@@ -2,7 +2,7 @@
 // The same file runs in the browser (ref-only-learning/sim.html loads it directly) and in node (test/engine/).
 (function (root) {
   'use strict';
-  const CLK_HZ = 50e6;
+  const CLK_HZ = 60e6;
   const MEM = 64;
   const OP = { jmp: 0, wait: 1, set: 2, out: 3, in: 4, ld: 5, fifo: 6 };
   const COND = { '': 0, 'x--': 1, 'y--': 2, b: 3 };
@@ -337,8 +337,8 @@
   // ---------- the example programs ----------
   const PROGRAMS = {
     uart_tx: `; UART transmitter, 8N1, LSB first, 115200 baud
-; 50 MHz / 31 = one tick every 0.62 us.  14 ticks = 434 clocks = 1 bit.
-.div 31
+; 60 MHz / 37 = one tick every 0.62 us.  14 ticks = 518 clocks = 1 bit (115,830 baud, +0.55%).
+.div 37
 .pin tx 0
 
         set tx, 1               ; idle line is high
@@ -351,7 +351,7 @@ bit:    out tx, lsb     [12]    ; data bit: 13 ticks here...
         jmp start
 `,
     uart_rx: `; UART receiver, 8N1, LSB first, 115200 baud
-.div 31
+.div 37
 .pin rx 0
 
 start:  wait 0, rx              ; stall until the start bit pulls the line low
@@ -363,7 +363,7 @@ bit:    in rx, lsb      [12]    ; shift the line into ISR (13 ticks)...
         jmp start
 `,
     spi: `; SPI controller, mode 0 (CPOL=0, CPHA=0), MSB first, full duplex
-; 50 MHz / 2 = 25 MHz ticks; SCK period 8 ticks = 3.125 MHz
+; 60 MHz / 2 = 30 MHz ticks; SCK period 8 ticks = 3.75 MHz
 .div 2
 .pin sck 0
 .pin mosi 1
@@ -386,8 +386,8 @@ bit:    out mosi, msb   [1]     ; SCK low: change MOSI       (2 ticks)
 `,
     i2c: `; I2C controller: START, address byte, data byte, STOP, 100 kHz
 ; Open drain: "0" pulls the line low, "z" releases it and the pull-up makes it 1.
-; 50 MHz / 50 = 1 MHz ticks. SCL low 5 ticks + high 5 ticks = 10 us = 100 kHz.
-.div 50
+; 60 MHz / 60 = 1 MHz ticks. SCL low 5 ticks + high 5 ticks = 10 us = 100 kHz.
+.div 60
 .pin scl 0
 .pin sda 1
 

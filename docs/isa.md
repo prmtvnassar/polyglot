@@ -25,7 +25,7 @@ The starting point is the trial engine (reference Verilog in `test/engine/refere
 
 ## 2. How time works
 
-- The chip clock is 50 MHz, so one clock is 20 nanoseconds.
+- The chip clock is 60 MHz, so one clock is 16.7 nanoseconds.
 - The divider counts clocks. Every `div` clocks it makes one **tick**.
 - The engine does one thing per tick.
 - Every instruction takes **1 tick plus its delay** (delay is 0 to 31).
@@ -33,8 +33,8 @@ The starting point is the trial engine (reference Verilog in `test/engine/refere
 
 Worked example, UART at 115,200 bits per second:
 
-- One bit lasts 50,000,000 / 115,200 = 434 clocks.
-- 434 = 31 × 14. So set the divider to 31, and make every bit last 14 ticks.
+- One bit lasts 60,000,000 / 115,200 ≈ 521 clocks.
+- 14 × 37 = 518 is close (0.55% fast; UART tolerates a few percent). So set the divider to 37, and make every bit last 14 ticks.
 - `set tx, 0 [13]` drives the line low and holds it: 1 + 13 = 14 ticks. That is one bit.
 
 ## 3. The instruction word
@@ -72,7 +72,7 @@ Add `[n]` at the end of any line to hold for `n` extra ticks.
 
 Two lines at the top of a program are settings, not instructions:
 
-- `.div 31` sets the divider.
+- `.div 37` sets the divider.
 - `.pin tx 0` gives pin 0 the name `tx`.
 
 ### Exact bits (for the Verilog)
@@ -116,7 +116,7 @@ The engine alone is not a chip. These six things sit outside it. All are Verilog
 | Program loading | Stop the engine, write all 64 instructions, then start it | Reset does not clear program memory. On a real chip it starts with random contents |
 | Host link | Some way for the host to load a program, set the divider, start and stop, and move bytes | **Not decided yet.** The engine's raw connections need 23 wires for loading alone, which the chip does not have |
 
-One more thing to check, not build: the engine does everything for one instruction inside a single 20 nanosecond clock. Nobody has measured whether that fits. The first FPGA build will tell us.
+One more thing to check, not build: the engine does everything for one instruction inside a single 16.7 nanosecond clock. Nobody has measured whether that fits. The first FPGA build will tell us.
 
 ## 7. Memory: what the 16 bits cost
 

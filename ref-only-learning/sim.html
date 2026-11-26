@@ -149,17 +149,17 @@ ol.ex details summary { font-weight: 500; color: var(--engine); }
   <h2>Three ideas make a protocol engine</h2>
   <p class="read">You could build a UART as a fixed state machine, then build an SPI block, then an I2C block. A protocol engine is one small processor whose program <em>is</em> that state machine, so the same hardware becomes any of the three after you load a different program. Think of it as an FSM whose state table lives in RAM: the PC is the state, and each instruction says what to output and where to go next.</p>
   <div class="idea">
-    <div><h3>Ticks, not instructions per second</h3><p>A divider turns the 50 MHz clock into ticks: <code>.div 31</code> gives one tick every 31 clocks. The engine does one thing per tick, so you work out timing in ticks.</p></div>
+    <div><h3>Ticks, not instructions per second</h3><p>A divider turns the 60 MHz clock into ticks: <code>.div 37</code> gives one tick every 37 clocks. The engine does one thing per tick, so you work out timing in ticks.</p></div>
     <div><h3>Every instruction costs 1 + delay</h3><p>Each word has a 5-bit delay field. <code>set tx, 0 [13]</code> drives the pin and then holds for 13 more ticks: 14 in total. Program timing is the sum of these, with no caches and no pipeline surprises.</p></div>
     <div><h3>Stalls are how you listen</h3><p><code>wait 1, scl</code> repeats the same tick until the pin reads 1, and <code>pull</code> waits for the host. That is how one engine handles clock stretching, start bits and an empty FIFO.</p></div>
   </div>
   <div class="box read">
     <h3>Worked example: from 115,200 baud to a program</h3>
     <ol class="calc">
-      <li>One bit lasts 50,000,000 / 115,200 ≈ 434 clocks.</li>
+      <li>One bit lasts 60,000,000 / 115,200 ≈ 521 clocks.</li>
       <li>One instruction can last at most 1 + 31 = 32 ticks, so a tick must be longer than one clock.</li>
-      <li>434 = 31 × 14. So <code>.div 31</code>, and every bit is 14 ticks.</li>
-      <li>Check: 50 MHz / 31 / 14 = 115,207 baud, 0.006% fast. UART tolerates a few percent, so that is fine.</li>
+      <li>37 × 14 = 518 is the closest. So <code>.div 37</code>, and every bit is 14 ticks.</li>
+      <li>Check: 60 MHz / 37 / 14 = 115,830 baud, 0.55% fast. UART tolerates a few percent, so that is fine.</li>
     </ol>
     <p>The program then only has to make every bit add up to 14 ticks. The UART TX tab shows how: one instruction with a delay of 12 (13 ticks) plus a 1-tick loop jump.</p>
   </div>
@@ -364,8 +364,8 @@ endmodule
       <details><summary>Hint</summary>With side-set, <code>out mosi</code> can also drive SCK low and <code>in miso</code> can drive it high. The loop becomes <code>out</code>, <code>in</code>, <code>jmp</code>. What is the cost? The delay field shrinks to 3 bits, so long delays (UART's 13) no longer fit in one instruction.</details></li>
     <li><b>The NACK leftover.</b> In I2C, send <code>A2 42</code> (address 0x51, which nobody answers). The data byte stays in the FIFO and becomes the next transfer's address. Fix this in the program or the host protocol.
       <details><summary>Hint</summary>In the program: on a NACK, <code>pull</code> the remaining bytes and throw them away before STOP (Y tells you how many are left). In the host protocol: have the host send one byte at a time and read the ACK bits before sending more. Which is easier to explain in a datasheet?</details></li>
-    <li><b>400 kHz.</b> Change <code>.div 50</code> to 13. Check the spec: fast mode needs SCL low for at least 1.3 µs and high for at least 0.6 µs. Rebalance the ticks so the low time has margin.
-      <details><summary>Hint</summary>At <code>.div 13</code> a tick is 0.26 µs, so 10 ticks per bit gives 385 kHz. Low 5 ticks is 1.30 µs, exactly the minimum, with no margin. Try low 6 and high 4: 1.56 µs and 1.04 µs.</details></li>
+    <li><b>400 kHz.</b> Change <code>.div 60</code> to 15. Check the spec: fast mode needs SCL low for at least 1.3 µs and high for at least 0.6 µs. Rebalance the ticks so the low time has margin.
+      <details><summary>Hint</summary>At <code>.div 15</code> a tick is 0.25 µs, so 10 ticks per bit gives exactly 400 kHz. Low 5 ticks is 1.25 µs, under the 1.3 µs minimum. Try low 6 and high 4: 1.5 µs and 1.0 µs.</details></li>
     <li><b>Hold CS for a whole command.</b> Change the SPI program so CS stays low for two bytes in a row, like the I2C program uses <code>Y</code> to send an address and a data byte.
       <details><summary>Hint</summary>Put <code>ld y, 1</code> before <code>set cs, 0</code>, add a <code>byte:</code> label on <code>ld x, 7</code>, and after <code>push</code> use <code>jmp y--, more</code> with <code>more: pull</code> / <code>jmp byte</code>. The peripheral model then receives 9F 00 in one select. It only loads a new reply when CS falls, so the checker will flag the second reply byte (FF): that is the model's limit, not your program's.</details></li>
   </ol>
@@ -409,7 +409,7 @@ endmodule
           <li>In TE-16: <code>set</code> makes the start and stop bits, <code>out tx, lsb</code> shifts each data bit out of OSR, and <code>jmp x--</code> counts 8 bits.</li>
           <li>Every bit has to last exactly 14 ticks. Count them in the listing: <code>out … [12]</code> is 13 ticks and the <code>jmp</code> adds 1.</li>
         </ul>`,
-      facts: `<div><b>Rate:</b> 50 MHz ÷ 31 ÷ 14 = 115,207 baud (+0.006%).</div>
+      facts: `<div><b>Rate:</b> 60 MHz ÷ 37 ÷ 14 = 115,830 baud (+0.55%).</div>
         <div><b>Checker:</b> an independent UART receiver that finds each falling edge and samples at mid-bit.</div>
         <div><b>Watch:</b> the instruction row. Long blocks are delays; the shaded <code>stall</code> block is <code>pull</code> waiting for the host.</div>`,
       controls: [{ id: 'text', label: 'Text the host sends', value: 'Hi', type: 'text' }],
@@ -484,7 +484,7 @@ endmodule
           <li>It is full duplex: each SCK pulse moves one bit each way. In TE-16 that is <code>out mosi</code>, <code>set sck, 1</code>, <code>in miso</code>, <code>set sck, 0</code>.</li>
           <li>Modes 1–3 move the sampling edge (CPHA) or the idle level (CPOL). On this engine, each mode is the same loop with the lines in a different order.</li>
         </ul>`,
-      facts: `<div><b>Rate:</b> 50 MHz ÷ 2 ÷ 8 ticks = 3.125 MHz SCK, with high and low both 4 ticks.</div>
+      facts: `<div><b>Rate:</b> 60 MHz ÷ 2 ÷ 8 ticks = 3.75 MHz SCK, with high and low both 4 ticks.</div>
         <div><b>Checker:</b> a mode-0 peripheral model that records what it saw on MOSI and answers on MISO.</div>
         <div><b>Watch:</b> MISO (orange) changes just after SCK falls; MOSI (blue) changes while SCK is low.</div>`,
       controls: [
@@ -526,7 +526,7 @@ endmodule
           <li>A byte takes 9 clocks: 8 bits MSB first, then the receiver pulls SDA low to <b>ACK</b>. The first byte is <code>(address &lt;&lt; 1) | R/W</code>.</li>
           <li><b>Clock stretching:</b> a busy target holds SCL low. After releasing SCL, the controller must <code>wait 1, scl</code> before counting the high time.</li>
         </ul>`,
-      facts: `<div><b>Rate:</b> 50 MHz ÷ 50 = 1 µs ticks; low 5 + high 5 = 10 µs, which is 100 kHz. The spec minimums are low 4.7 µs and high 4.0 µs.</div>
+      facts: `<div><b>Rate:</b> 60 MHz ÷ 60 = 1 µs ticks; low 5 + high 5 = 10 µs, which is 100 kHz. The spec minimums are low 4.7 µs and high 4.0 µs.</div>
         <div><b>Checker:</b> a target model at address 0x50 that detects START/STOP, ACKs, and can stretch.</div>
         <div><b>Colours:</b> blue low = the engine pulls, orange low = the target pulls, grey dashed = released (pull-up).</div>`,
       controls: [
