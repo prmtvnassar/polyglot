@@ -22,10 +22,10 @@ Source: the organisers' email of October 9, 2026 and the Tiny Tapeout docs. Ques
 
 ## Submission
 
-Checked Oct 28, 2026 against the competition page.
+Checked Oct 28, 2026 against the competition page; tile size rechecked Nov 22, 2026 (the page's "Update November 9th").
 
 - **What we hand in:** public repo link with RTL, tests, and a **passing GDS/precheck**; architecture + ISA docs; assembler/toolchain with example programs; verification write-up; AI-use description (`docs/ai-use.md`). Video optional.
-- **Rules stated on the page:** open source, start from the CMOS5L Verilog template, `tiles: "6x4"` in `info.yaml`.
+- **Rules stated on the page:** open source, start from the Tiny Tapeout IHP Verilog template (its main branch targets CMOS5L), `tiles: "8x4"` in `info.yaml`. 8x4 is confirmed for the March 2027 shuttle and Tiny Tapeout says tile sizes are final.
 - **Form:** not published yet; it will be added closer to the deadline. The page's sign-up form emails the link.
 - **To do:** make the repo public before submitting, and re-check the page for the form around mid-December.
 
@@ -41,8 +41,8 @@ Every number comes from the Tiny Tapeout docs.
 | --- | --- | --- |
 | Max clock | \~66 MHz ([clock spec](https://tinytapeout.com/specs/clock/)) | Set by the IO pad's 66 MHz input limit. The RP2040 on the demo board generates it, 1 Hz–66.5 MHz. One cycle = 15 ns, so a 115200-baud bit is \~1000 cycles. |
 | Clock insertion delay | up to 10 ns | Arrives via `mprj_io[6]`. Budget for it in timing. |
-| Area | 6×4 = 24 tiles (8×4 planned max; template ~mid-Oct), \~160×100 µm each | Jane Street's own guidance: budget \~1K logic cells per tile, so \~24K cells total. |
-| Flip-flops | \~320 DFFs per tile ([memory spec](https://tinytapeout.com/specs/memory/)) | State is the area killer. 24 tiles of pure flops is only \~7,680 bits. |
+| Area | 8×4 = 32 tiles, \~202×155 µm each, about 1.0 mm² | Jane Street's own guidance: budget \~1K logic cells per tile, so \~32K cells total. |
+| Flip-flops | \~320 DFFs per tile at the old \~160×100 µm tile ([memory spec](https://tinytapeout.com/specs/memory/)); tiles are now about twice that area | State is the area killer. Measure the real number with the chip build (`docs/area.md`). |
 | Latch memory | \~512 bits per tile | Denser than DFFs if you can live with latches. |
 | IHP SRAM macro | \~5,390 bits/tile at best (1024×8) | Allowed; more than one macro is OK if it passes precheck (see [Ken Pettit's walkthrough](https://kdp1965.github.io/ihp-um-janestreet-prism/ihp_sram_macro.html)). A 256-instruction × 16-bit ROM is 4,096 bits — about one tile. |
 | IO | 8 in, 8 out, 8 bidirectional | Fixed, plus clock and reset. 3.3 V on the demo board; CMOS5L pad numbers uncharacterised. `ui_in`, `uo_out`, `uio_in`/`uio_out`/`uio_oe`. The 8 bidirectional pins with per-pin output-enable are what make open-drain protocols possible. |

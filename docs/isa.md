@@ -121,7 +121,7 @@ One more thing to check, not build: the engine does everything for one instructi
 ## 7. Memory: what the 16 bits cost
 
 - Width (16 bits) and depth (64 instructions) are two separate choices.
-- 64 × 16 = 1,024 bits. Built from flip-flops that is about 3.2 of our 24 tiles.
+- 64 × 16 = 1,024 bits. Built from flip-flops that was about 3.2 tiles at the old, smaller tile size; we now have 32 larger tiles (8x4).
 - Memory is most of the engine: 1,024 of its 1,106 flip-flops.
 - Each extra bit of width costs 64 more flip-flops. Doubling the depth doubles the memory.
 - The largest program (I2C read) uses 51 of the 64, so 64 is the smallest size that works. 32 would not.
