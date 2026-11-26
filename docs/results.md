@@ -23,7 +23,7 @@ What the chip build says about it (before: `1a1d4be`; after: `694a7fd`):
 
 - Logic area down 3.5% (140,425 to 135,472 µm²), flip-flops 1,213 to 1,194.
 - Slowest path 1.1 ns longer: about 79 MHz worst case instead of about 87 MHz, and 288 more timing-repair buffers. Yosys did not show this. It still leaves about 4 ns to spare at 60 MHz.
-- The two builds also differ in die size (8x4 before, 6x4 after), so part of the speed difference may come from layout. A build of this core at 8x4 settles it. It is waiting for the local LibreLane setup, because GitHub Actions minutes ran out.
+- Settled on 2026-11-26: the speed loss came from the 6x4 layout. At 8x4 and 60 MHz the optimized core reaches about 88 MHz worst case, the same as before the optimizer.
 
 Tried and dropped: the memory written as 64 separate words, and smaller rewrites that gave no gain after synthesis. See the Decision log below.
 
@@ -43,6 +43,7 @@ Tried and dropped: the memory written as 64 separate words, and smaller rewrites
 | 2026-11-22 | Same, `cd3dfe1` | Same | 90.3 MHz, 6 levels, 8.9 ns to spare (memory output to `pin_oe` enable); 307 LUT, 52 ALU, 223 flip-flops, 1 block RAM | Pass |
 | 2026-11-22 | `board_top` simulation, each commit above | iverilog, decode the serial pin at 434 clocks per bit | 40 counting bytes from 00, 0 breaks | Pass |
 | 2026-11-22 | Chip build (IHP hardening) of the whole chip, before and after the optimizer | GitHub `gds` job, LibreLane 3.1.0.dev4, IHP sg13cmos5l, 20 ns clock. Details in `docs/area.md` | 11.6% of 8x4 used; slowest path allows about 87 MHz (79 MHz after the optimizer); 0 layout-rule, LVS and antenna errors; gate-level test passes | Pass |
+| 2026-11-26 | Chip build at 8x4 and 60 MHz, optimized core (`3529de4`) | Local copy of the GitHub jobs (`~/harden/ci.sh`): LibreLane 3.1.0.dev4, PDK `89d42ee6`, 16.666 ns. Details in `docs/area.md` | 11.6% used; 5.27 ns to spare (about 88 MHz); precheck passes; 0 layout-rule, LVS and antenna errors; gate-level test 2 of 2; docs check and Tiny Tapeout's iCE40 build pass | Pass |
 | 2026-11-22 | Bytes on the laptop serial port (COM6) | Image loaded to FPGA memory only (no flash), read COM6 at 9,600 to 3,000,000 baud, with and without DTR/RTS; also a test image with a fixed 0x55 pattern on U15 | 0 bytes at every speed, also for the fixed pattern: the debugger's serial bridge passes nothing | Fail |
 
 Notes:

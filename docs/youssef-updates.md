@@ -2,6 +2,11 @@
 
 A running log of what I did, added and changed. Newest first.
 
+## 2026-11-26
+
+- Every branch is 8x4 from now on. Merged `youssef/tt-8x4` into `youssef/y-09-fpga`, which now carries every choice: optimized core, 60 MHz, 8x4, `@ttihp27a`.
+- First 8x4 / 60 MHz chip build, run locally: 11.6% used, about 88 MHz worst case, precheck and gate-level test pass (`docs/area.md`).
+
 ## 2026-11-25
 
 - Chip clock 50 to 60 MHz: `info.yaml`, `src/config.json` (16.666 ns), `tools/engine.js`, `firmware/` dividers (UART 37, I2C 60, SPI 2), chip test, docs, `sim.html`. FPGA stays at 50 MHz (board crystal). Engine tests, lint and the chip test pass at 60 MHz.
