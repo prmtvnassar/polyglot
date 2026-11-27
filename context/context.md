@@ -20,6 +20,7 @@ Newest last. Date, what was decided, why.
 - 2026-11-24: `youssef/y-09-fpga` holds the optimized core (`1c25e4c`, `90fcfe1`, `cd3dfe1`): same behaviour, 3.5% less logic area and 19 fewer flip-flops in the chip build, but about 79 MHz worst case instead of 87 MHz. Changes and reasons: `docs/results.md`, top section.
 - 2026-11-25: Chip clock is 60 MHz (the demo board's clock; Tiny Tapeout confirmed it). `info.yaml` 60,000,000 Hz, `src/config.json` period 16.666 ns, `tools/engine.js` `CLK_HZ = 60e6`. Dividers: UART `.div 37` (14 ticks = 518 clocks, 115,830 baud, +0.55%), I2C `.div 60` (1 µs ticks), SPI `.div 2` (3.75 MHz). The FPGA board's crystal is 50 MHz, so `fpga/` keeps divider 31.
 - 2026-11-26: Every branch is 8x4 from now on; that is the design direction. `youssef/y-09-fpga` carries all choices so far: the optimized core, 60 MHz, 8x4, `@ttihp27a` actions. Next: more engines and more protocols.
+- 2026-11-26: Instruction set v1 on `youssef/isa-v1-usb-ethernet`, Verilog included (not agreed with Rohan yet): side-set, `pair`/`both`, `pull x|y [, nowait]`, timed and `change` waits, `rep`, and instruction 7 (`ctl`): CRC unit, line coder (NRZI, Manchester) with a bit clock, `eop`. The host does no protocol work. All in bits v0 left at 0. Programs in `firmware/v1/` (USB low speed host and Ethernet send added). `docs/isa.md` section 11.
 
 Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host link, one engine or two, memory size, JavaScript or Python tools, extra protocols, what to drop first, how to check in over the break).
 
@@ -48,14 +49,15 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - I2C read uses 51 of the 64 instruction slots. A 32-slot memory would not fit it.
 - Loops run one more time than the number loaded: `ld x, 7` gives 8 passes.
 - `push` never waits. If the host is not ready, the byte is lost.
-- `wait` has no timeout. A stuck line hangs the program until reset.
+- v0 `wait` has no timeout; a stuck line hangs the program until reset. v1 `wait ..., N` gives up after N ticks.
 - Reset does not clear program memory. The host must load all 64 slots.
 - The engine expects cleaned inputs: `src/pin_sync.v`, two flip-flops per pin, outside the engine. The chip `rst_n` needs one too (`pin_sync #(.W(1))`). Wired in `src/project.v` since 2026-11-22 (Y-04).
 - `src/project.v` has a temporary SPI loader (pins and commands at the top of the file). The real host link is still D-02; the loader exists so the chip build keeps every part of the engine (synthesis deletes logic no pin can reach).
 - Any new file in `src/` must be added to `info.yaml` (`source_files`) and `test/Makefile` (`PROJECT_SOURCES`), or the chip build and the chip test ignore it.
 - Chip-test bytes must not read the same backwards (`0x5A`, `0xA5`, `0xC3` do): a bit-order bug then passes.
 - Yosys keeps a 6-bit copy of `pc` in the memory read port; on the FPGA that copy is what puts memory in block RAM. Writing memory as 64 separate words saves 65 cells and 6 flip-flops on the chip but drops the FPGA from 115 to 51 MHz.
-- `x` and `y` are 7 bits in `src/te16_core.v`: bit 7 was always 0. A twist that loads them from a full byte must widen them again.
+- `x` and `y` are 8 bits again in v1 (`pull x`, `mov x` load a whole byte). The optimized core had cut them to 7.
+- The v1 chip build meets 60 MHz with only 1.74 ns to spare (about 67 MHz; v0 had 5.27 ns) and uses 13.7% of 8x4. Run the chip build after any logic added to the v1 engine.
 
 ## The programs
 
@@ -67,9 +69,13 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 
 ## The tests
 
+- `test/engine/v1.test.js` checks `firmware/v1/` with the chip's pin delay (`chipLat`: 1 + ceil(2 / div) ticks). `tools/engine.js` `PROGRAMS_V1` must equal the .asm files (the page cannot read files); the test checks it.
+- `test/engine/lockstep.js`: on the reference it clears the v1 bits and makes instruction 7 a halt; on any other engine it compares the v1 registers too (`-DV1`), runs the `firmware/v1` programs, and fuzzes all eight instructions.
+- `test/engine/v1_broken.js` (run by `run.sh` on `src/`): 31 broken copies of the v1 Verilog, each must be caught. Add a lockstep case when one is missed (bit stuffing and a bad USB CRC needed their own cases).
+- The temporary loader moves a byte in about 185 clocks; Ethernet at `.div 1` needs one every 48. The chip test runs Ethernet at `.div 8`. A program must not need two host bytes at once (the loader holds one).
 - The Verilog under test must be a module named `te16_core` with the reference's connections and registers named `pc`, `dly`, `x`, `y`, `osr`, `isr`, `b`, `mem`.
 - `sim.html`'s built-in I2C target only accepts writes. Use the tests to check I2C read.
-- The "broken copies" step only runs on the reference Verilog.
+- The "broken copies" step in `lockstep.js` only runs on the reference Verilog; `v1_broken.js` does the same for `src/`.
 - Verilator lint needs each file named after its module (`te16_core.v` holds `te16_core`).
 - With memory in its own module, `dut.mem` no longer exists, so `src/te16_core.v` keeps an iverilog-only copy for `tb_control.v`.
 - `RANDOM_PROGRAMS=5000` takes about 1 minute and 200 MB.

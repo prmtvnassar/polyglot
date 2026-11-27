@@ -8,11 +8,14 @@ const fs = require('fs'), path = require('path'), os = require('os');
 const { execFileSync } = require('child_process');
 const { E, CORE, REF_CORE, load, source, assemble, rng, i2cTarget } = require('./common.js');
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), 'te16-lockstep-'));
+// The reference engine is v0. Any other engine under test is v1: it is also compared on the v1
+// registers, runs the firmware/v1 programs, and gets random words with the v1 bits left in.
+const isRef = CORE.length === 1 && CORE[0] === REF_CORE, V1 = !isRef;
 const h = (n, w) => n.toString(16).padStart(w, '0');
 
 function compile(coreFiles, tag) {
   const out = path.join(WORK, tag + '.vvp');
-  execFileSync('iverilog', ['-g2012', '-o', out, path.join(__dirname, '..', 'testbenches', 'tb_lockstep.v'), ...coreFiles]);
+  execFileSync('iverilog', ['-g2012', ...(V1 ? ['-DV1'] : []), '-o', out, path.join(__dirname, '..', 'testbenches', 'tb_lockstep.v'), ...coreFiles]);
   return out;
 }
 
@@ -24,7 +27,8 @@ function makeCase(name, prog, world, tx, maxTicks) {
   for (const x of r.trace) {
     if (x.pulled !== undefined) lines.push('pull ' + h(x.pulled, 2));
     if (x.pushed !== undefined) lines.push('push ' + h(x.pushed, 2));
-    lines.push(`${x.t} pc=${x.nextPc} dly=${x.dly} x=${x.x} y=${x.y} osr=${h(x.osr, 2)} isr=${h(x.isr, 2)} b=${x.b} oe=${h(x.oe, 2)} out=${h(x.out, 2)}`);
+    lines.push(`${x.t} pc=${x.nextPc} dly=${x.dly} x=${x.x} y=${x.y} osr=${h(x.osr, 2)} isr=${h(x.isr, 2)} b=${x.b} oe=${h(x.oe, 2)} out=${h(x.out, 2)}` +
+      (V1 ? ` pt=${x.pt} lvl=${x.lvl} ones=${x.ones} icnt=${x.icnt} ocnt=${x.ocnt} crc=${h(x.crc >>> 0, 8)} ep=${x.ep}` : ''));
   }
   return { name, ticks: r.trace.length, ntx: tx.length, model: lines,
     prog: mem.map(w => h(w, 4)).join('\n') + '\n',
@@ -54,6 +58,20 @@ cases.push(makeCase('i2c_master', load('i2c_master'), i2cTarget({ scl: 0, sda: 1
 cases.push(makeCase('i2c_master refused', load('i2c_master'), i2cTarget({ scl: 0, sda: 1 }, 0x50, [0], 0), [0xA2], 2000));
 cases.push(makeCase('i2c_read', assemble(source('i2c_read').replace(/ld y, 1 /, 'ld y, 3 ')), i2cTarget({ scl: 0, sda: 1 }, 0x50, [0xDE, 0xAD, 0x00, 0xFF], 5), [0xA0, 0x10, 0xA1, 0xA0, 0x20, 0xA1], 6000));
 cases.push(makeCase('i2c_read refused', load('i2c_read'), i2cTarget({ scl: 0, sda: 1 }, 0x50, [0], 0, 'read'), [0xA0, 0x10, 0xA1], 3000));
+if (V1) for (const k of Object.keys(E.V1)) {
+  const file = { eth: 'eth_tx' }[k] || k;
+  const p = assemble(fs.readFileSync(path.join(__dirname, '..', '..', 'firmware', 'v1', file + '.asm'), 'utf8'), k);
+  const S = E.V1[k], cfg = S.build(Object.fromEntries(S.controls.map(c => [c.id, c.value])), p);
+  cases.push(makeCase('v1 ' + k, p, cfg.world, cfg.host, Math.min(cfg.ticks, 6000)));
+  if (k === 'usb') {   // runs of 1s both ways, so 0s are inserted when sending and dropped when receiving
+    const U = E.USB, ff = [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF];
+    const dev = E.usbDevice({ dm: 0, dp: 1 }, 20, { gap: 3, reply: q => q.name === 'DATA0' ? U.handshake(U.PID.ACK) : q.name === 'IN' ? U.data(U.PID.DATA1, ff) : null });
+    cases.push(makeCase('v1 usb 1s', p, dev, [...U.send.token(U.PID.OUT, 127, 15, false), ...U.send.data(U.PID.DATA0, ff), ...U.send.token(U.PID.IN, 127, 15, true)], 12000));
+    // an answer with one CRC bit wrong: crcok must say so (status 0)
+    const bad = E.usbDevice({ dm: 0, dp: 1 }, 20, { gap: 3, reply: q => q.name === 'IN' ? U.data(U.PID.DATA0, [1, 2, 3]).map((x, i, all) => i === all.length - 1 ? x ^ 1 : x) : null });
+    cases.push(makeCase('v1 usb bad CRC', p, bad, U.send.token(U.PID.IN, 1, 1, true), 4000));
+  }
+}
 const nProgramCases = cases.length;
 
 // A random case is rebuilt from its seed each time it is needed instead of being kept,
@@ -65,8 +83,17 @@ function fuzzCase(seed) {
   const words = [];
   for (let i = 0; i < 64; i++) {
     let w;
-    if (r() < 0.35) { w = pick(65536); if ((w >> 13) === 7 && r() < 0.9) w &= 0x1FFF | (pick(7) << 13); }
-    else { const d = r() < 0.7 ? pick(4) : pick(32); w = (pick(7) << 13) | (d << 8) | pick(256); }
+    if (r() < 0.35) { w = pick(65536); if (!V1 && (w >> 13) === 7 && r() < 0.9) w &= 0x1FFF | (pick(7) << 13); }
+    else { const d = r() < 0.7 ? pick(4) : pick(32); w = (pick(V1 ? 8 : 7) << 13) | (d << 8) | pick(256); }
+    const op = w >> 13;
+    if (V1) {
+      // ctl: mostly real sub-operations (11-15 halt), and some side-set, coder and CRC set-ups
+      if (op === 7 && r() < 0.85) w = (w & 0xF0FF) | (pick(11) << 8);
+    } else {
+      // v0 engine: clear the bits v1 gave a meaning, and make every instruction 7 a halt
+      w &= ~[0, 0x30, 0x20, 0xE0, 0x30, 0, 0x0E, 0][op];
+      if (op === 7) w |= 0x0F00;
+    }
     words.push(w);
   }
   const lv = new Array(8).fill(undefined), change = 0.02 + r() * 0.3;
@@ -94,7 +121,6 @@ console.log(`random      ${nFuzz} programs, ${fuzzTicks} ticks, instruction mix 
 
 // ---- 3: broken copies must be caught ----
 // These are text edits to the reference engine, so they only run when it is the one under test.
-const isRef = CORE.length === 1 && CORE[0] === REF_CORE;
 const src = fs.readFileSync(REF_CORE, 'utf8');
 const breaks = [
   ['jmp x-- tests x > 1', 'take = x != 0;', 'take = x > 1;'],

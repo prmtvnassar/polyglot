@@ -8,6 +8,7 @@ Entry for the [Jane Street protocol emulator ASIC competition](https://blog.jane
 
 ```
 firmware/              the five programs (.asm): UART send and receive, SPI, I2C write, I2C read
+  v1/                  the same protocols plus USB low speed and Ethernet send, for instruction set v1 (docs/isa.md section 11)
 src/                   the chip Verilog (required by Tiny Tapeout)
   project.v            the chip top, module tt_um_prmtvnassar_protocol_emulator: engine on the pins, temporary loader
   te16_core.v          the engine
@@ -16,6 +17,7 @@ src/                   the chip Verilog (required by Tiny Tapeout)
 tools/
   engine.js            assembler + simulator, the one copy (the tests and ref-only-learning/sim.html use it)
   lint.sh              checks the chip Verilog with Verilator
+  watch.js             live monitor for firmware/v1: node tools/watch.js all (or a protocol name)
 fpga/tang_mega_neo/    the Tang Mega NEO board build (Gowin): build.tcl, timing.sdc. Its output (impl/) is never committed
 ref-only-learning/     reference pages, for learning only: open in a browser, nothing to install or build
   sim.html             edit and run programs, see the waveforms
@@ -29,7 +31,7 @@ test/
   engine/              Icarus + JavaScript engine tests: bash test/engine/run.sh
     reference/te16_core.v   the known-good engine the tests compare against
   testbenches/         the Verilog testbenches the engine tests use
-docs/                  isa.md (the engine spec: start here), info.md (Tiny Tapeout datasheet), area.md, results.md (every measured number), ai-use.md, rohan-updates.md, youssef-updates.md
+docs/                  isa.md (the engine spec: start here), info.md (Tiny Tapeout datasheet), area.md, results.md (every measured number), usb-ethernet-facts.md (sourced protocol facts), ethernet-receive.md and protocol-tricks.md (research), ai-use.md, rohan-updates.md, youssef-updates.md
 context/context.md     shared notes for both AI assistants
 TASKS.md, Roadmap.md   the task list; competition rules and limits
 ```

@@ -52,8 +52,14 @@ module tb_lockstep;
         if (psh) $fdisplay(f, "push %02x", pushed);
         @(negedge clk);
       end
+`ifdef V1
+      $fdisplay(f, "%0d pc=%0d dly=%0d x=%0d y=%0d osr=%02x isr=%02x b=%0d oe=%02x out=%02x pt=%0d lvl=%0d ones=%0d icnt=%0d ocnt=%0d crc=%08x ep=%0d",
+        t, dut.pc, dut.dly, dut.x, dut.y, dut.osr, dut.isr, dut.b, pin_oe, pin_out,
+        dut.pt, dut.lvl, dut.ones, dut.icnt, dut.ocnt, dut.crc, dut.ep);
+`else
       $fdisplay(f, "%0d pc=%0d dly=%0d x=%0d y=%0d osr=%02x isr=%02x b=%0d oe=%02x out=%02x",
         t, dut.pc, dut.dly, dut.x, dut.y, dut.osr, dut.isr, dut.b, pin_oe, pin_out);
+`endif
     end
     $fclose(f);
     $finish;

@@ -27,6 +27,21 @@ What the chip build says about it (before: `1a1d4be`; after: `694a7fd`):
 
 Tried and dropped: the memory written as 64 separate words, and smaller rewrites that gave no gain after synthesis. See the Decision log below.
 
+## Instruction set v1: the findings behind it
+
+Branch `youssef/isa-v1-usb-ethernet`. Each finding comes from writing a program and running it against an independent model of the other device (`test/engine/v1.test.js`). The additions are in `docs/isa.md` section 11; sourced protocol facts in `docs/usb-ethernet-facts.md`.
+
+| Finding | Evidence | Addition |
+| --- | --- | --- |
+| On the chip the engine sees a pin 3 ticks after it changes at `.div 1` (2 clocks of `pin_sync.v` + 1), not 1 as the cycle model assumed | `src/project.v` feeds the engine through `pin_sync`. With the delay modelled, SPI at 4 ticks per bit reads each MISO bit one bit late | No instruction: the cycle model takes the delay (`chipLat`), and `spi.asm` reads one bit late on purpose |
+| USB and Ethernet need two wires to change in the same tick | With one `set` per pin, the USB device model saw a K bit last 61 ticks instead of 60, and Ethernet started with a 1-tick level on the pair | `out ..., pair` and `set ..., both` |
+| The clock pin costs instructions in every bit | SPI bit loop 5 instructions, I2C 5 | Side-set: SPI loop 3 instructions at 15 MHz (was 3.75), I2C 3 at up to 1 MHz (was 100 kHz) |
+| Byte counts were written into the programs | Known limit (I2C read had `ld y, 1`; SPI raised select after every byte) | `pull x` / `pull y` |
+| A USB receiver must re-centre on edges, but some bits have none (device clock up to 1.5% off) | A wait with no limit would hang on a run of equal bits | `wait ..., N` with a limit; `b` says whether the level came |
+| The host computed CRCs, line codes and inserted bits, and timed link pulses and keep-alives | v1 first draft: the host sent pre-coded line bits | CRC unit, line coder with a bit clock, `rep`, `eop`, `pull ..., nowait` (instruction 7, `ctl`) |
+| Loop overhead changed the bit time at chunk boundaries | Every USB chunk needed hand-balanced delays | The bit clock: `in`/`out` wait for the next bit, so overhead under one bit is free |
+| A program must not need two host bytes in a row before sending | Chip test: Ethernet stalled 136 clocks after the start delimiter, because the loader holds one byte | `eth_tx.asm` takes the length before the preamble |
+
 ## Measurements
 
 | Date | What | How | Number | Pass |
@@ -44,6 +59,9 @@ Tried and dropped: the memory written as 64 separate words, and smaller rewrites
 | 2026-11-22 | `board_top` simulation, each commit above | iverilog, decode the serial pin at 434 clocks per bit | 40 counting bytes from 00, 0 breaks | Pass |
 | 2026-11-22 | Chip build (IHP hardening) of the whole chip, before and after the optimizer | GitHub `gds` job, LibreLane 3.1.0.dev4, IHP sg13cmos5l, 20 ns clock. Details in `docs/area.md` | 11.6% of 8x4 used; slowest path allows about 87 MHz (79 MHz after the optimizer); 0 layout-rule, LVS and antenna errors; gate-level test passes | Pass |
 | 2026-11-26 | Chip build at 8x4 and 60 MHz, optimized core (`3529de4`) | Local copy of the GitHub jobs (`~/harden/ci.sh`): LibreLane 3.1.0.dev4, PDK `89d42ee6`, 16.666 ns. Details in `docs/area.md` | 11.6% used; 5.27 ns to spare (about 88 MHz); precheck passes; 0 layout-rule, LVS and antenna errors; gate-level test 2 of 2; docs check and Tiny Tapeout's iCE40 build pass | Pass |
+| 2026-11-26 | Instruction set v1 programs (`firmware/v1/`) | `node test/engine/v1.test.js`: independent models, chip pin delay | UART 3,000,000 baud all 256 bytes, receive -4.75% to +5.25%; SPI 15 MHz 256 bytes in one select; I2C write and read at 1 MHz, 400 kHz, 100 kHz with UM10204 minimums; USB low speed 60 IN transactions (device clock -1.5% to +1.5%, answer after 2 to 6.5 bits); Ethernet frames 64 to 119 bytes, CRC-32 good, 50 ns halves; 5,238 checks | Pass |
+| 2026-11-26 | Instruction set v1 in Verilog (`src/te16_core.v`) | `lockstep.js` against `tools/engine.js`: every register every tick; `v1_broken.js`; chip test (`make`) | 15 program cases x 5 dividers and 2,000 random programs (1.33 million ticks, all 8 instructions) match; 31 of 31 broken copies caught; chip test 4 of 4 (Ethernet frame with the chip's CRC-32 equal to Python's, SPI at 15 MHz); lint clean | Pass |
+| 2026-11-26 | Chip build of instruction set v1 (not committed yet, on `4db7dd2`) | Local copy of the GitHub jobs (`~/harden/ci.sh`), 16.666 ns. Details in `docs/area.md` | 13.7% used (was 11.6%); 1.74 ns to spare (about 67 MHz, was 88); precheck passes; 0 layout-rule, LVS and antenna errors; gate-level test 4 of 4; docs check and iCE40 build pass | Pass |
 | 2026-11-22 | Bytes on the laptop serial port (COM6) | Image loaded to FPGA memory only (no flash), read COM6 at 9,600 to 3,000,000 baud, with and without DTR/RTS; also a test image with a fixed 0x55 pattern on U15 | 0 bytes at every speed, also for the fixed pattern: the debugger's serial bridge passes nothing | Fail |
 
 Notes:

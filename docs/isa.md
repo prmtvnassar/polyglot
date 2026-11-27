@@ -271,4 +271,69 @@ No change to programs or instructions.
 3. Write a program in `firmware/` that uses it.
 4. Run the tests with all three settings.
 
-The random-program test already fills the unused bits with random values. So the moment a spare bit means something, that test checks your Verilog and your software copy agree on it, with no new test code.
+The random-program test fills the unused bits with random values, except the bits instruction set v1 uses (section 11): those are cleared until the Verilog has v1, then the mask in `test/engine/lockstep.js` comes out.
+
+## 11. Instruction set v1 (proposal, branch `youssef/isa-v1-usb-ethernet`)
+
+Not agreed with Rohan yet (D-06). Everything here lives in bits v0 leaves at 0, plus instruction 7 (v0's halt). A v0 program assembles to the same words and runs the same way on the v1 engine; the five original programs and the reference stay valid. Findings behind each addition: `docs/results.md`, "Instruction set v1". Sourced protocol facts: `docs/usb-ethernet-facts.md`.
+
+**Goal: the host computer does no protocol work.** It sends payload bytes and counts and reads results. Checksums, line coding, inserted bits, framing, timing, link pulses and keep-alives all happen on the chip. The one exception: a USB answer includes its 2 CRC bytes (already checked) before the status byte.
+
+### Additions to the seven instructions
+
+| Written as | Bits | What it does | Why |
+| --- | --- | --- | --- |
+| `.side pin N [od]`, then `side 0`/`side 1` on every line | bit 12 (delays become 0-15) | Every instruction also sets that pin, in the same tick, also while it stalls; it wins over the instruction's own write. With `od`, `side 1` lets go. The assembler puts the set-up instruction (ctl 10) in slot 0 | The clock pin no longer costs instructions: SPI and I2C bit loops go from 5 instructions to 3 |
+| `out pin, dir, pair` | `out` bit 5 | Also drives pin+1 with the opposite level | USB D-/D+ and Ethernet TD+/TD- must switch in the same tick |
+| `out ..., crc` / `in ..., crc` | `out` bit 6 / `in` bit 4 | The bit also goes into the CRC unit | Checksums on the chip |
+| `out ..., rep` | `out` bit 7 | Repeats until OSR is empty (`ocnt` = 0). `pull` and `mov osr` set 8 bits, `bits n` sets n, `mov osr, crc` sets what is left of the CRC | One instruction sends a byte: UART send 8 to 6 instructions, and USB fits in 64 |
+| `in ..., rep` | `in` bit 5 | Repeats until a byte is complete (or, receiving NRZI, the end of packet) | The same, receiving |
+| `set pin, v, both` | `set` bit 5 | Also sets pin+1 the same way, in the same tick | USB end of packet and Ethernet idle without a one-tick glitch (measured: a K bit 61 ticks long) |
+| `wait lvl, pin, N` | `wait` bit 4; the delay field holds N - 1 | Gives up after N ticks (1-32, or 1-16 with side-set); b = 1 if the level came | A stuck line no longer hangs a program; USB answer timeout |
+| `wait change, pin [, N]` | `wait` bit 5 | Waits for the opposite of the last level read or sent. With a bit clock, the next sample is set half a bit later | USB start of packet |
+| `pull x`, `pull y` | `pull` bits 2-1 | Loads a counter (8 bits) from the host | Byte counts come from the host, not the program |
+| `pull [x\|y], nowait` | `pull` bit 3 | Never stalls; b = 1 if a byte came (the register is untouched otherwise) | Keep-alive and link-pulse timers keep running while waiting for the host |
+
+### Instruction 7: `ctl`
+
+Bits 11-8 pick the sub-operation, bits 7-0 are its operand, bit 12 is the side-set value. No delay.
+
+| Sub | Written as | What it does |
+| --- | --- | --- |
+| 0 | `mov osr, n` | OSR = n, 8 bits to send |
+| 1, 2 | `mov x, n` / `mov y, n` | Load a counter with 0-255 |
+| 3 | `crc usb5` / `usb16` / `eth` / `off` | Start the CRC unit: CRC-5/USB, CRC-16/USB, CRC-32 (RevEng catalogue parameters) |
+| 4 | `crcok` | b = 1 if the CRC unit holds the value left after a correct message plus its CRC, or if nothing went in since `crc` |
+| 5 | `mov osr, crc` | OSR = the next 8 CRC bits, inverted, lowest first; sets how many bits to send |
+| 6 | `code mode, P [, level]` | Line coder: `none`, `nrzi`, `manchester`, `hunt`. P = ticks per bit (0 = no bit clock). Level: the starting line level (default 1) |
+| 7 | `bits n` | Send only n bits from OSR (with `rep`) |
+| 8 | `eop pin` | USB end of packet on pin and pin+1: waits for the bit clock, inserts a last 0 if one is due, SE0 for 2 bits, J for 1 bit, then lets go |
+| 9 | `push b` | Pushes 0 or 1 (a status) to the host |
+| 10 | (from `.side`) | Side-set: on, pin, open drain |
+| 11-15 | | Halt, as v0's instruction 7 |
+
+### The line coder and bit clock
+
+- **Bit clock.** With P > 0, every `in` and `out` waits until P ticks have passed since the last one. Loop overhead between bits is free as long as it is under P ticks. A waiting `in` that sees its pin change re-centres: the sample comes half a bit after the change.
+- **NRZI (USB).** `out`: a 0 flips the line, a 1 keeps it. After six 1s the next `out` sends an inserted 0 first and uses no data. `in`: 1 if the line did not change; inserted 0s are dropped; every 8 bits go straight to the host; b = 1 on SE0 (pin and pin+1 both low). `hunt` first skips a USB SYNC.
+- **Manchester (Ethernet).** `out` sends the opposite of the bit first and changes the line half a bit clock later.
+
+### The programs (`firmware/v1/`)
+
+| Program | Slots (v0) | Speed (v0) | The host sends |
+| --- | --- | --- | --- |
+| `uart_tx.asm` | 6 (8) | 3,000,000 baud at `.div 1` (115,200) | bytes |
+| `uart_rx.asm` | 5 (7) | 3,000,000 baud; sender clock -4.75% to +5.25% | nothing |
+| `spi.asm` | 16 (13) | 15 MHz (3.75 MHz) | byte count, bytes |
+| `i2c_write.asm` | 19 (28) | 1 MHz, 400 kHz or 100 kHz by `.div` (100 kHz) | byte count, address, data |
+| `i2c_read.asm` | 39 (51) | the same | address, register, address, byte count |
+| `usb.asm` | 57 (none) | 1.5 Mbit/s, low speed, host side | kind, PID, fields |
+| `eth_tx.asm` | 46 (none) | 10 Mbit/s, 10BASE-T, sending only | length, frame |
+
+**Pins are seen late on the chip.** `pin_sync.v` adds 2 clocks, so at `.div 1` the engine sees a pin 3 ticks after it changes. The v1 tests and pages simulate this (`chipLat` in `tools/engine.js`). It is why `spi.asm` reads each MISO bit one bit later.
+
+**The host link is now the limit.** At 10 Mbit/s Ethernet needs a byte every 48 clocks; the temporary loader moves one in about 185. The chip test runs Ethernet at `.div 8` for that reason. D-02 must fix it.
+
+Room left after v1: `pull`/`push` 4 bits, `in` 2, `wait` 2, `set` 2 and one mode, ctl sub-operations 11-15.
+
+Tests: `test/engine/v1.test.js` (programs against independent models), `test/engine/lockstep.js` (the Verilog against the model, every register every tick, including random v1 programs), `test/engine/v1_broken.js` (31 broken copies of the v1 Verilog, each caught), and the chip test (`test/cocotb_test.py`: Ethernet with Python's own CRC-32, SPI at 15 MHz). To watch the programs run: `node tools/watch.js all`, or `ref-only-learning/sim.html`.

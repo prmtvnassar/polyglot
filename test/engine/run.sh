@@ -16,8 +16,14 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
 echo "== 1. programs against independent protocol models"
 node programs.test.js
+echo "== 1b. instruction set v1 programs (firmware/v1/) with the chip's pin delay"
+node v1.test.js
 echo "== 2. Verilog against the software model, tick by tick"
 node lockstep.js "${RANDOM_PROGRAMS:-400}"
+if [ "$core" != "$root/test/engine/reference/te16_core.v" ]; then
+  echo "== 2b. broken copies of the v1 engine (each must be caught)"
+  node v1_broken.js "${V1_BROKEN_PROGRAMS:-50}"
+fi
 echo "== 3. reset, stop and start, loading, divider"
 # shellcheck disable=SC2086
 iverilog -g2012 -o "$tmp/control.vvp" ../testbenches/tb_control.v $core
