@@ -1,4 +1,4 @@
-// Checks the parts of te16_core the software model does not cover: reset, stop and start,
+// Checks the parts of polyglot_core the software model does not cover: reset, stop and start,
 // loading, and the divider. Prints CONTROL PASS, or one FAIL line per broken rule.
 `timescale 1ns/1ps
 `default_nettype none
@@ -12,7 +12,7 @@ module tb_control;
   reg [5:0] pc0; reg [7:0] oe0, out0, x0; reg [4:0] dly0;
   reg [7:0] seq_a [0:63]; reg [7:0] seq_b [0:63];
 
-  te16_core dut(.clk(clk), .rst_n(rst_n), .div(div), .run(run),
+  polyglot_core dut(.clk(clk), .rst_n(rst_n), .div(div), .run(run),
     .prog_we(prog_we), .prog_addr(prog_addr), .prog_data(prog_data),
     .pin_in(pin_in), .pin_out(pin_out), .pin_oe(pin_oe),
     .tx_valid(tx_valid), .tx_data(tx_data), .tx_pop(tx_pop), .rx_push(rx_push), .rx_data(rx_data));

@@ -1,18 +1,15 @@
-// Shared helpers for the engine tests: load programs from firmware/, plus the I2C target and
+// Shared helpers for the tests: load programs from firmware/, plus the I2C target and
 // bus-rule checker from tools/engine.js. Everything here is written from the protocol
 // rules, not from the programs it checks.
 const fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..', '..');
-// What is under test. Programs default to firmware/; the engine defaults to the known-good reference:
-//   FIRMWARE   folder of .asm programs            (default firmware)
-//   ENGINE_V   Verilog file(s), space separated   (default test/engine/reference/te16_core.v)
-//   ENGINE_JS  assembler + software model         (default tools/engine.js)
-const from = (v, dflt) => v ? path.resolve(v) : path.join(ROOT, dflt);
-const REF_CORE = path.join(__dirname, 'reference', 'te16_core.v');
-const FIRMWARE = from(process.env.FIRMWARE, 'firmware');
-const MODEL = from(process.env.ENGINE_JS, 'tools/engine.js');
-const CORE = process.env.ENGINE_V ? process.env.ENGINE_V.trim().split(/\s+/).map(f => path.resolve(f)) : [REF_CORE];
-const E = require(MODEL);
+const ROOT = path.join(__dirname, '..');
+// What is under test:
+//   FIRMWARE   folder of the original .asm programs   (default firmware)
+//   ENGINE_V   Verilog file(s), space separated       (default src/polyglot_core.v)
+const FIRMWARE = process.env.FIRMWARE ? path.resolve(process.env.FIRMWARE) : path.join(ROOT, 'firmware');
+const SRC_CORE = path.join(ROOT, 'src', 'polyglot_core.v');
+const CORE = process.env.ENGINE_V ? process.env.ENGINE_V.trim().split(/\s+/).map(f => path.resolve(f)) : [SRC_CORE];
+const E = require(path.join(ROOT, 'tools', 'engine.js'));
 const bit = (bus, p) => (bus >> p) & 1;
 
 function source(name) { return fs.readFileSync(path.join(FIRMWARE, name + '.asm'), 'utf8'); }
@@ -33,4 +30,4 @@ function rng(seed) {
 // The I2C target (reads and writes) and the I2C bus-rule checker live in tools/engine.js, so the page can use them too.
 const { i2cTarget, i2cRules } = E;
 
-module.exports = { E, ROOT, FIRMWARE, MODEL, CORE, REF_CORE, bit, source, assemble, load, rng, i2cTarget, i2cRules };
+module.exports = { E, ROOT, FIRMWARE, CORE, SRC_CORE, bit, source, assemble, load, rng, i2cTarget, i2cRules };

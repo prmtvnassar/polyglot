@@ -1,15 +1,14 @@
 // Live monitor for the instruction set v1 programs: assembles firmware/v1/<name>.asm, runs it against
 // its protocol model (tools/engine.js V1 scenarios), and redraws whenever the program or engine.js changes.
 //   node tools/watch.js all          one line per protocol
-//   node tools/watch.js usb [tick]   one protocol: verdict, waveform overview, and a 1-tick-per-column
+//   node tools/watch.js spi [tick]   one protocol: verdict, waveform overview, and a 1-tick-per-column
 //                                    close-up starting at [tick] (default: the first activity)
 //   add --once to draw once and exit (no watching)
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const ENGINE = path.join(__dirname, 'engine.js');
-const FILES = { uart_tx: 'uart_tx', uart_rx: 'uart_rx', spi: 'spi', i2c_write: 'i2c_write', i2c_read: 'i2c_read', usb: 'usb', eth: 'eth_tx' };
-const TITLE = { uart_tx: 'UART send', uart_rx: 'UART receive', spi: 'SPI controller', i2c_write: 'I2C write', i2c_read: 'I2C read',
-  usb: 'USB low speed (host)', eth: 'Ethernet 10BASE-T send' };
+const FILES = { uart_tx: 'uart_tx', uart_rx: 'uart_rx', spi: 'spi', i2c_write: 'i2c_write', i2c_read: 'i2c_read' };
+const TITLE = { uart_tx: 'UART send', uart_rx: 'UART receive', spi: 'SPI controller', i2c_write: 'I2C write', i2c_read: 'I2C read' };
 const once = process.argv.includes('--once');
 const [name = 'all', from] = process.argv.slice(2).filter(a => a !== '--once');
 if (name !== 'all' && !FILES[name]) { console.error('usage: node tools/watch.js all|' + Object.keys(FILES).join('|') + ' [tick]'); process.exit(1); }
@@ -54,7 +53,7 @@ function draw() {
       const v = x.err ? `${C.red}ERROR${C.off} ${x.err.split('\n')[0]}` : `${x.ok ? C.green + 'PASS' : C.red + 'FAIL'}${C.off} ${x.msg}`;
       return `${C.bold}${TITLE[k].padEnd(24)}${C.off}${x.p ? String(x.p.count).padStart(3) + '/64' : '      '}  ${v}`.slice(0, W + 40);
     });
-    return show(`${C.bold}TE-16 v1 monitor, all protocols${C.off}   ${stamp}   (instructions used / 64)\n\n${rows.join('\n\n')}`);
+    return show(`${C.bold}polyglot_core v1 monitor, all protocols${C.off}   ${stamp}   (instructions used / 64)\n\n${rows.join('\n\n')}`);
   }
   let x; try { x = runOne(E, name); } catch (e) { return show(`${C.red}${e.stack}${C.off}`); }
   const head = `${C.bold}${TITLE[name]}${C.off}  firmware/v1/${FILES[name]}.asm   ${stamp}`;

@@ -47,7 +47,7 @@ jobs:
             test/results.xml
             test/output/*
 
-  # Engine tests (test/engine/run.sh): programs, Verilog against the software model tick by
+  # Engine tests (test/run.sh): programs, Verilog against the software model tick by
   # tick, control, pin cleaning, lint. node is already on the runner.
   engine:
     runs-on: ubuntu-24.04
@@ -58,8 +58,5 @@ jobs:
       - name: Install iverilog and verilator
         run: sudo apt-get update && sudo apt-get install -y iverilog verilator
 
-      - name: Our engine (src/)
-        run: ENGINE_V=src/te16_core.v bash test/engine/run.sh
-
-      - name: Reference engine (tools/), also runs the 32 broken copies
-        run: bash test/engine/run.sh
+      - name: Engine tests (src/polyglot_core.v), including the broken copies
+        run: bash test/run.sh

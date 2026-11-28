@@ -4,7 +4,7 @@
  */
 
 // =====================================================================================
-// Chip top: the TE-16 engine on the Tiny Tapeout pins, plus a TEMPORARY loader (task Y-04)
+// Chip top: the polyglot_core engine on the Tiny Tapeout pins, plus a TEMPORARY loader (task Y-04)
 // =====================================================================================
 //
 // WHY A TEMPORARY LOADER
@@ -147,7 +147,7 @@ module tt_um_prmtvnassar_protocol_emulator (
 
   // ---- the engine ----
   wire [7:0] pin_out, pin_oe;
-  te16_core u_core (
+  polyglot_core u_core (
       .clk(clk), .rst_n(rst_s), .div(div), .run(run),
       .prog_we(prog_we), .prog_addr(addr), .prog_data(prog_data),
       .pin_in(pin_in), .pin_out(pin_out), .pin_oe(pin_oe),

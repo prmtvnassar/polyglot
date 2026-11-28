@@ -2,13 +2,37 @@
 
 Every measured number: what was tested, how, the number, pass or fail. Newest last. A finding goes here before the instruction set changes.
 
+## USB and Ethernet cut, engine renamed, tests restructured (2026-11-28, Rohan)
+
+**Why the cut.** The checksum unit, the line coder (NRZI with bit stuffing, Manchester, SYNC hunting), the bit clock, `eop`, `wait change` and `pull ..., nowait` were used only by `usb.asm` and `eth_tx.asm`. They are hardware for two protocols, which the competition brief warns against; they took the timing margin from 5.27 to 2.00 ns at 60 MHz; another entry already has a checksum unit; and our next tool, a protocol compiler for UART, SPI and I2C, would not use them. Neither program ever ran on hardware. Commit `a366702` has everything that was cut.
+
+**What stayed.** The seven original instructions, side-set, `rep`, `bits`, `pair`/`both`, timed `wait`, `pull x`/`pull y`, `push b`, `mov osr|x|y, n`. The UART, SPI and I2C programs in `firmware/v1/` use only these, so none of them changed.
+
+| What | How | Before | After | Pass |
+| --- | --- | --- | --- | --- |
+| Engine size | yosys 0.71 `synth -flatten` of the engine alone, memory included | 4,274 cells, 1,186 flip-flops | 3,654 cells (-14.5%), 1,123 flip-flops | - |
+| Engine flip-flops besides the 1,024 of memory | same | 162 | 99 | - |
+| Whole chip top | same, top `tt_um_prmtvnassar_protocol_emulator` | 4,750 cells, 1,276 flip-flops | 4,086 cells, 1,213 flip-flops | - |
+| Original programs | `test/programs.test.js` | 42,662 checks | 42,662 checks | Pass |
+| v1 programs (UART, SPI, I2C) | same | 5,235 checks (with USB, Ethernet, checksums) | 4,873 checks: the same checks minus the cut programs | Pass |
+| Verilog against the simulator | `test/verilog.test.js` | 16 program cases, 400 random programs | 12 program cases (8,030 ticks per divider), 400 random programs (280,000 ticks), every register every tick | Pass |
+| The original instructions, unchanged | the old reference Verilog against the edited simulator, before the reference was retired | 32 of 32 broken copies, 259,675 random ticks | the same numbers | Pass |
+| Broken copies | `test/verilog.test.js` | 35 on `src/` (v1 features only) + 32 on the reference only | 45 on `src/polyglot_core.v`: 31 original instructions, 14 v1 | Pass, 45 of 45 caught |
+| Chip test | `cd test && make` (cocotb 2.0.1, Icarus 12) | 4 of 4 (with Ethernet) | 3 of 3: UART send, UART receive, SPI at 15 MHz | Pass |
+| Lint | Verilator 5.054 `-Wall`, engine and chip top | clean | clean | Pass |
+| Chip build, precheck, gate-level test | GitHub `gds` job | passed on `a366702` | not run yet: runs on the next push | - |
+
+**Rename.** The engine is `polyglot_core` everywhere: `src/polyglot_core.v`, module `polyglot_core`, the JavaScript global in `tools/engine.js`, the FPGA build name, and every document. Generated pictures in `docs/images/` keep their content and take the new name.
+
+**Tests restructured.** One folder, one command (`bash test/run.sh`): `programs.test.js` (was `engine/programs.test.js` and `engine/v1.test.js`), `verilog.test.js` (was `engine/lockstep.js` and `engine/v1_broken.js`), `common.js`, `testbenches/`. The reference engine (`test/engine/reference/`) is retired: its job was to let each of us test alone, and that is over. Its 32 broken copies only ever tested the reference itself, so they were rewritten for `src/polyglot_core.v` (the reserved-halt and set-mode-3 cases no longer apply). The full run takes 30 seconds, was about 3 minutes on `src/` plus a second run on the reference.
+
 ## Branch `rtl-redone`: the v1 engine rewritten to the minimum (2026-11-28)
 
-`src/te16_core.v` rewritten from scratch: 195 lines, was 626 plus `te16_imem.v` (23). Same instruction set for every defined encoding, same connections and register names; every program and every random program gives the same registers on every tick as `tools/engine.js`. Yosys generic cells (`synth -flatten`, memory included): 3,621, was 4,867 (-26%); flip-flops 1,186, was 1,190.
+`src/polyglot_core.v` rewritten from scratch: 195 lines, was 626 plus `polyglot_core_imem.v` (23). Same instruction set for every defined encoding, same connections and register names; every program and every random program gives the same registers on every tick as `tools/engine.js`. Yosys generic cells (`synth -flatten`, memory included): 3,621, was 4,867 (-26%); flip-flops 1,186, was 1,190.
 
 | Change | Why it is safe | Cells after |
 | --- | --- | --- |
-| One clocked block instead of a next-value copy (`n_x`) of every register; memory back inside the engine (no `te16_imem.v`, no simulation-only copy) | Same behaviour on every tick (lockstep) | 4,144 |
+| One clocked block instead of a next-value copy (`n_x`) of every register; memory back inside the engine (no `polyglot_core_imem.v`, no simulation-only copy) | Same behaviour on every tick (lockstep) | 4,144 |
 | Divider counts down from `div` (tick at 1 or 0) instead of up with a 16-bit `>=` | Same tick times for any fixed `div`, 0 still acts as 1. Only lowering `div` while running differs: the tick comes when the old count ends, not at once | 4,024 |
 | Timed wait gives up at `wc == d`, not `wc >= d` | `wc` is 0 when every wait starts and only a timed wait counts it | |
 | eop's 2-bit time `{bp - 1, 1}` instead of a second subtractor | Same number, 2 × bp - 1 | 4,006 |
@@ -88,7 +112,7 @@ Branch `youssef/isa-v1-usb-ethernet`. Each finding comes from writing a program 
 | 2026-11-22 | Chip build (IHP hardening) of the whole chip, before and after the optimizer | GitHub `gds` job, LibreLane 3.1.0.dev4, IHP sg13cmos5l, 20 ns clock. Details in `docs/area.md` | 11.6% of 8x4 used; slowest path allows about 87 MHz (79 MHz after the optimizer); 0 layout-rule, LVS and antenna errors; gate-level test passes | Pass |
 | 2026-11-26 | Chip build at 8x4 and 60 MHz, optimized core (`3529de4`) | Local copy of the GitHub jobs (`~/harden/ci.sh`): LibreLane 3.1.0.dev4, PDK `89d42ee6`, 16.666 ns. Details in `docs/area.md` | 11.6% used; 5.27 ns to spare (about 88 MHz); precheck passes; 0 layout-rule, LVS and antenna errors; gate-level test 2 of 2; docs check and Tiny Tapeout's iCE40 build pass | Pass |
 | 2026-11-26 | Instruction set v1 programs (`firmware/v1/`) | `node test/engine/v1.test.js`: independent models, chip pin delay | UART 3,000,000 baud all 256 bytes, receive -4.75% to +5.25%; SPI 15 MHz 256 bytes in one select; I2C write and read at 1 MHz, 400 kHz, 100 kHz with UM10204 minimums; USB low speed 60 IN transactions (device clock -1.5% to +1.5%, answer after 2 to 6.5 bits); Ethernet frames 64 to 119 bytes, CRC-32 good, 50 ns halves; 5,238 checks | Pass |
-| 2026-11-26 | Instruction set v1 in Verilog (`src/te16_core.v`) | `lockstep.js` against `tools/engine.js`: every register every tick; `v1_broken.js`; chip test (`make`) | 15 program cases x 5 dividers and 2,000 random programs (1.33 million ticks, all 8 instructions) match; 31 of 31 broken copies caught; chip test 4 of 4 (Ethernet frame with the chip's CRC-32 equal to Python's, SPI at 15 MHz); lint clean | Pass |
+| 2026-11-26 | Instruction set v1 in Verilog (`src/polyglot_core.v`) | `lockstep.js` against `tools/engine.js`: every register every tick; `v1_broken.js`; chip test (`make`) | 15 program cases x 5 dividers and 2,000 random programs (1.33 million ticks, all 8 instructions) match; 31 of 31 broken copies caught; chip test 4 of 4 (Ethernet frame with the chip's CRC-32 equal to Python's, SPI at 15 MHz); lint clean | Pass |
 | 2026-11-26 | Chip build of instruction set v1 (not committed yet, on `4db7dd2`) | Local copy of the GitHub jobs (`~/harden/ci.sh`), 16.666 ns. Details in `docs/area.md` | 13.7% used (was 11.6%); 1.74 ns to spare (about 67 MHz, was 88); precheck passes; 0 layout-rule, LVS and antenna errors; gate-level test 4 of 4; docs check and iCE40 build pass | Pass |
 | 2026-11-22 | Bytes on the laptop serial port (COM6) | Image loaded to FPGA memory only (no flash), read COM6 at 9,600 to 3,000,000 baud, with and without DTR/RTS; also a test image with a fixed 0x55 pattern on U15 | 0 bytes at every speed, also for the fixed pattern: the debugger's serial bridge passes nothing | Fail |
 
@@ -106,7 +130,7 @@ Design changes that keep behaviour the same (no instruction set, port or loader-
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-22 | Starting point `2e7d90c` | - | 2,979 | 1,213 | 17,916 | 289 / 217 | 114.9 MHz, 6 levels; 315 LUT, 242 FF | - |
 | 2026-11-22 | `1c25e4c`: `x`, `y` are 7 bits; the divider shares one adder; `set`/`out` pin writes as one expression each | Bit 7 of `x`/`y` is always 0; the count never passes 65,534; less select logic | 2,979 -> 2,897 | 1,213 -> 1,211 | 17,916 -> 17,182 | 289 / 217 (same) | 100.7 MHz, 8 levels; 333 LUT, 240 FF | Yes: chip gain; FPGA still 2x over 50 MHz |
-| 2026-11-22 | `90fcfe1`: comment and one-use-wire trim in `te16_core`, `te16_imem`, `pin_sync` | Barebone files to build on | 2,897 -> 2,898 (noise) | same | same | 289 / 217 -> 275 / 216 | same netlist as above | Yes |
+| 2026-11-22 | `90fcfe1`: comment and one-use-wire trim in `polyglot_core`, `polyglot_core_imem`, `pin_sync` | Barebone files to build on | 2,897 -> 2,898 (noise) | same | same | 289 / 217 -> 275 / 216 | same netlist as above | Yes |
 | 2026-11-22 | `cd3dfe1`: loader writes the word on the clock its low byte arrives (no `prog_we`/`prog_data` registers); no reset on `shift`, `cmd`, `hi`, `tx_buf`; commands 01 and 02 share one path | 17 flip-flops held nothing new; those 4 registers are always written before they are read | 2,898 -> 2,893 | 1,211 -> 1,194 | 17,182 -> 17,240 (17 fewer flip-flops not counted) | 275 / 216 -> 275 / 215 | 90.3 MHz, 6 levels; 307 LUT, 223 FF | Yes |
 | 2026-11-22 | Memory as 64 separate words with an 8 x 8 write select | Write decode 154 -> 99 cells, and no 6-flip-flop copy of `pc` (see note) | 2,979 -> 2,914 | -6 | 17,916 -> 17,498 | +8 | 114.9 -> 51.0 MHz, 10 levels (no block RAM) | No: FPGA timing |
 | 2026-11-22 | Memory with the 8 x 8 write select, kept as one array | Same idea, FPGA-friendly | 2,979 -> 4,085 | -6 | +520 | +4 | - | No: yosys cannot treat it as a memory any more |
@@ -128,7 +152,7 @@ Proposals (team decision; nothing below is implemented):
 - If chip area gets tight, use the 64-separate-words memory on the chip only (65 cells, 6 flip-flops), with the array version kept for the FPGA build. Costs one `ifdef`.
 - Twist D (load `x` from a full host byte) needs `x` back to 8 bits: +1 flip-flop and a few cells per counter.
 - Several engines: each engine with its own memory adds about 2,700 cells (engine about 510, memory about 2,190), close to doubling the chip. Sharing one memory needs an instruction set change. This also changes the loader commands (engine select).
-- Removing the iverilog-only `mem` view in `te16_core.v` needs `test/testbenches/tb_control.v` to read `dut.u_imem.mem[i]` instead of `dut.mem[i]` (shared test file).
+- Removing the iverilog-only `mem` view in `polyglot_core.v` needs `test/testbenches/tb_control.v` to read `dut.u_imem.mem[i]` instead of `dut.mem[i]` (shared test file).
 
 ## FPGA board tasks (Tang Mega NEO)
 

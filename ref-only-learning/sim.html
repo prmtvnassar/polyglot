@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>TE-16 Protocol Lab</title>
+<title>polyglot_core Protocol Lab</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
@@ -125,9 +125,9 @@ ol.ex details summary { font-weight: 500; color: var(--engine); }
 <div class="wrap">
 <header class="read" style="display:flex;flex-direction:column;gap:12px">
   <div class="eyebrow">Protocol engine study · teaching ISA</div>
-  <h1>TE-16 Protocol Lab</h1>
-  <p class="lede">UART, SPI and I2C (and, in instruction set v1, USB and Ethernet) are schedules of pin changes. A protocol engine runs a short program that produces that schedule, with every instruction taking an exact, known number of clock ticks. Below are a small 16-bit instruction set, a program for each protocol, and a cycle-exact simulator in which you can edit and run them.</p>
-  <p class="note">TE-16 started as a teaching ISA built for this page. Instruction set v1 (the tabs marked v1 in the lab, <code>docs/isa.md</code> section 11) adds USB and Ethernet and is not agreed yet. Both are complete designs that work: the programs pass against independent protocol models, and the Verilog engine (<code>src/te16_core.v</code>, section 4) matches the simulator tick for tick.</p>
+  <h1>polyglot_core Protocol Lab</h1>
+  <p class="lede">UART, SPI and I2C are schedules of pin changes. A protocol engine runs a short program that produces that schedule, with every instruction taking an exact, known number of clock ticks. Below are a small 16-bit instruction set, a program for each protocol, and a cycle-exact simulator in which you can edit and run them.</p>
+  <p class="note">polyglot_core started as a teaching ISA built for this page. Instruction set v1 (the tabs marked v1 in the lab, <code>docs/isa.md</code> section 11) adds a side-set clock pin, whole-byte shifts and byte counts from the host. Both are complete designs that work: the programs pass against independent protocol models, and the Verilog engine (<code>src/polyglot_core.v</code>, section 4) matches the simulator tick for tick.</p>
   <p class="note"><b>What this page assumes:</b> you know registers, counters, multiplexers and finite state machines (DDCA Ch. 1–5). It does not assume you have used UART, SPI or I2C before, or written assembly. Read sections 0–2 once, then spend your time in the lab.</p>
 </header>
 
@@ -169,9 +169,9 @@ ol.ex details summary { font-weight: 500; color: var(--engine); }
 
 <section>
   <div class="eyebrow">2 · The instruction set</div>
-  <h2>TE-16 in one screen</h2>
+  <h2>polyglot_core in one screen</h2>
   <p class="read">An ISA (instruction set architecture) is the contract between programs and hardware: which registers exist, which instructions exist, and how each one is encoded as bits. The assembler turns each text line into one 16-bit word, and the hardware decodes those bits, much as DDCA Ch. 6 does for RISC-V with 32-bit words.</p>
-  <p class="read">State the programmer can see: <code>PC</code> (6 bits, 64 words of program RAM), counters <code>X</code> and <code>Y</code>, the output shift register <code>OSR</code> (filled by <code>pull</code>), the input shift register <code>ISR</code> (emptied by <code>push</code>), the flag <code>B</code> (the last bit read by <code>in</code>), and for each of 8 pins an output value and an output enable. A released pin (enable 0) reads as 1 through a pull-up unless something outside pulls it low. v1 adds a CRC register, a line coder and a bit clock (the second table below).</p>
+  <p class="read">State the programmer can see: <code>PC</code> (6 bits, 64 words of program RAM), counters <code>X</code> and <code>Y</code>, the output shift register <code>OSR</code> (filled by <code>pull</code>), the input shift register <code>ISR</code> (emptied by <code>push</code>), the flag <code>B</code> (the last bit read by <code>in</code>), and for each of 8 pins an output value and an output enable. A released pin (enable 0) reads as 1 through a pull-up unless something outside pulls it low. v1 adds bit counters for whole-byte shifts and the side-set settings (the second table below).</p>
   <div class="enc" aria-label="Instruction word layout">
     <div><b>15–13 op</b><span>8 opcodes</span></div>
     <div><b>12–8 delay</b><span>0–31 extra ticks</span></div>
@@ -196,11 +196,10 @@ ol.ex details summary { font-weight: 500; color: var(--engine); }
     <tbody>
       <tr><td><code>.side pin [od]</code>, then <code>side 0|1</code></td><td class="mono">12</td><td>Every instruction also sets that pin in the same tick, also while it stalls. The delay field shrinks to 4 bits</td></tr>
       <tr><td><code>out …, rep</code> / <code>in …, rep</code></td><td class="mono">out 7 / in 5</td><td>Repeat until the byte is out or in: one instruction per byte</td></tr>
-      <tr><td><code>out …, crc</code> / <code>in …, crc</code></td><td class="mono">out 6 / in 4</td><td>The bit also goes into the CRC unit</td></tr>
       <tr><td><code>out …, pair</code> / <code>set …, both</code></td><td class="mono">5</td><td>Pin + 1 gets the opposite level (pair) or the same (both), in the same tick</td></tr>
-      <tr><td><code>wait lvl, pin, N</code> / <code>wait change, pin</code></td><td class="mono">4 / 5</td><td>Give up after N ticks, and B says whether the level came / wait for the line to change</td></tr>
-      <tr><td><code>pull x|y</code> / <code>pull …, nowait</code></td><td class="mono">2–1 / 3</td><td>Load a counter from the host / never stall (B = 1 if a byte came)</td></tr>
-      <tr><td><code>ctl</code> (opcode 7)</td><td class="mono">11–8 sub-op</td><td><code>mov osr|x|y, n</code>, <code>crc</code>, <code>crcok</code>, <code>mov osr, crc</code>, <code>code</code> (line coder and bit clock), <code>bits n</code>, <code>eop</code>, <code>push b</code>, side-set set-up. No delay. Sub-operations 11–15 are reserved: the Verilog gives them no meaning, and the simulator stops on them</td></tr>
+      <tr><td><code>wait lvl, pin, N</code></td><td class="mono">4</td><td>Give up after N ticks; B says whether the level came</td></tr>
+      <tr><td><code>pull x|y</code></td><td class="mono">2–1</td><td>Load a counter from the host</td></tr>
+      <tr><td><code>ctl</code> (opcode 7)</td><td class="mono">11–8 sub-op</td><td><code>mov osr|x|y, n</code>, <code>bits n</code>, <code>push b</code>, side-set set-up. No delay. Sub-operations 3–6, 8 and 11–15 are reserved: the Verilog gives them no meaning, and the simulator stops on them</td></tr>
     </tbody>
   </table></div>
   <p class="note read">Directives: <code>.div N</code> sets the tick divider and <code>.pin name 0-7</code> names a pin. Inputs are read as the pin stood on the previous tick, which is what a registered input gives you. Unused memory holds <code>0x0000</code>, which decodes as <code>jmp 0</code>. In assembly, <code>[n]</code> after an instruction is its delay and <code>;</code> starts a comment.</p>
@@ -244,27 +243,26 @@ ol.ex details summary { font-weight: 500; color: var(--engine); }
   <div class="eyebrow">4 · From ISA to hardware</div>
   <h2>The engine as Verilog</h2>
   <div class="read" style="display:flex;flex-direction:column;gap:10px">
-    <p>The simulator above is a loop: fetch, decode, act, once per tick. The hardware, <code>src/te16_core.v</code> (open it below), is the same loop as a register-transfer design in the single-cycle style of DDCA 7.3. Wires before one clocked block decide what this tick does; the block then updates every register at once.</p>
+    <p>The simulator above is a loop: fetch, decode, act, once per tick. The hardware, <code>src/polyglot_core.v</code> (open it below), is the same loop as a register-transfer design in the single-cycle style of DDCA 7.3. Wires before one clocked block decide what this tick does; the block then updates every register at once.</p>
     <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
       <li><b>Program RAM</b> (<code>reg [15:0] mem [0:63]</code>): written by the host through <code>prog_we</code>, read with no clock (<code>w = mem[pc]</code>), so an instruction is fetched and executed in the same cycle.</li>
       <li><b>Divider</b> (<code>divcnt</code>, <code>tick</code>): loads <code>div</code>, counts down and pulses <code>tick</code> at 1, so once every <code>div</code> clocks (0 acts as 1). Every register update is gated by <code>tick</code>, so the engine runs slower without needing a slower clock.</li>
       <li><b>Decoder</b>: plain wires that slice the word into <code>op</code>, <code>sub</code>, <code>a</code>, <code>pin</code> and the delay <code>d</code> (4 bits while side-set is on, 5 otherwise), as in the RISC-V decoder of DDCA 7.3.</li>
-      <li><b>What this tick does</b>: <code>ex</code> is a tick with no delay left. <code>gate</code> holds an <code>in</code> or <code>out</code> until the bit clock is due. <code>stall</code> is true for a gated <code>in</code>/<code>out</code>, an unmet <code>wait</code>, a <code>pull</code> with no byte, or an <code>eop</code> still under way: the same instruction is tried again next tick. <code>hold</code> keeps <code>pc</code> on an <code>out …, rep</code> or <code>in …, rep</code> with bits left.</li>
-      <li><b>State update</b>: one <code>always @(posedge clk)</code> block. On every tick the bit clock <code>pt</code> counts down and a pending Manchester mid-bit change happens. A delay tick then only counts <code>dly</code> down. Otherwise <code>case (op)</code> does the instruction's work, the CRC unit takes in a bit if asked, the pins are written, and <code>dly</code> and <code>pc</code> move on unless the instruction stalled.</li>
-      <li><b>Pins</b>: one loop over the 8 pins applies up to three writes in order: the instruction's pin, its partner (pin + 1, for <code>pair</code>, <code>both</code> and <code>eop</code>), then the side-set pin, which wins. <code>pin_out</code> and <code>pin_oe</code> leave the core separately; at the chip boundary a tri-state pad drives <code>pin_out</code> when <code>pin_oe</code> is 1 and floats otherwise.</li>
-      <li><b>The v1 units</b> are a few registers each in the same block: the CRC (<code>crc</code>, 32 bits, three checksums), the line coder (<code>mode</code>, <code>lvl</code>, <code>ones</code>: NRZI with bit stuffing, or Manchester) and the bit clock (<code>bp</code>, <code>pt</code>).</li>
+      <li><b>What this tick does</b>: <code>ex</code> is a tick with no delay left. <code>stall</code> is true for an unmet <code>wait</code> or a <code>pull</code> with no byte: the same instruction is tried again next tick. <code>hold</code> keeps <code>pc</code> on an <code>out …, rep</code> or <code>in …, rep</code> with bits left.</li>
+      <li><b>State update</b>: one <code>always @(posedge clk)</code> block. A delay tick only counts <code>dly</code> down. Otherwise <code>case (op)</code> does the instruction's work, the pins are written, and <code>dly</code> and <code>pc</code> move on unless the instruction stalled.</li>
+      <li><b>Pins</b>: one loop over the 8 pins applies up to three writes in order: the instruction's pin, its partner (pin + 1, for <code>pair</code> and <code>both</code>), then the side-set pin, which wins. <code>pin_out</code> and <code>pin_oe</code> leave the core separately; at the chip boundary a tri-state pad drives <code>pin_out</code> when <code>pin_oe</code> is 1 and floats otherwise.</li>
     </ul>
-    <p>"Lockstep" means running the Verilog and the JavaScript model side by side on the same inputs and comparing their state after every tick, so the first difference points to the exact tick and register that went wrong. <code>test/engine/lockstep.js</code> does this with Icarus Verilog: the five v0 and seven v1 programs (16 cases, each at 5 divider settings) and 5,000 random programs, 3.5 million ticks, every register compared after every tick. 35 deliberately broken copies of the engine (<code>test/engine/v1_broken.js</code>) all fail the comparison, so the check can catch bugs.</p>
+    <p>"Lockstep" means running the Verilog and the JavaScript model side by side on the same inputs and comparing their state after every tick, so the first difference points to the exact tick and register that went wrong. <code>test/verilog.test.js</code> does this with Icarus Verilog: the five v0 and five v1 programs (12 cases, each at 5 divider settings) and 400 random programs on every run, every register compared after every tick. 45 deliberately broken copies of the engine all fail the comparison, so the check can catch bugs.</p>
   </div>
   <div class="stats">
-    <div><b>3,621</b><span>generic Yosys cells for the whole engine</span></div>
-    <div><b>1,024 / 1,186</b><span>flip-flops that are program memory (64 × 16)</span></div>
-    <div><b>1,338</b><span>muxes, 1,008 of them the 64-to-1 read path</span></div>
+    <div><b>3,654</b><span>generic Yosys cells for the whole engine</span></div>
+    <div><b>1,024 / 1,123</b><span>flip-flops that are program memory (64 × 16)</span></div>
+    <div><b>733</b><span>muxes, 640 of them the 64-to-1 read path</span></div>
   </div>
-  <p class="note read">Where the area goes: 64 words × 16 bits is 1,024 bits, and stored in flip-flops each bit is one flip-flop. Reading one word out of 64 needs a 64-to-1 multiplexer for each of the 16 bits. The memory alone is 2,186 of the 3,621 cells; all of v1's logic is the other 1,435. These are generic cells from Yosys <code>synth -flatten</code>. The real chip build (IHP SG13CMOS5L, 8 × 4 tiles, 60 MHz) puts the whole chip at 156,706 µm², 13.0% of its area, with 2.00 ns to spare in each 16.7 ns clock (about 68 MHz at worst).</p>
-  <details><summary>src/te16_core.v</summary><pre class="src" id="vsrc">// TE-16 engine, instruction set v1 (docs/isa.md sections 4 and 11). One instruction per tick.
+  <p class="note read">Where the area goes: 64 words × 16 bits is 1,024 bits, and stored in flip-flops each bit is one flip-flop. Reading one word out of 64 needs a 64-to-1 multiplexer for each of the 16 bits. The memory on its own is about 2,870 of the 3,654 cells; the engine's logic is the other 780. These are generic cells from Yosys 0.71 <code>synth -flatten</code>. The last real chip build (IHP SG13CMOS5L, 8 × 4 tiles, 60 MHz), before USB and Ethernet were cut, put the whole chip at 156,706 µm², 13.0% of its area, with 2.00 ns to spare in each 16.7 ns clock; <code>docs/area.md</code> has every build.</p>
+  <details><summary>src/polyglot_core.v</summary><pre class="src" id="vsrc">// polyglot_core engine (docs/isa.md sections 4 and 11). One instruction per tick.
 `default_nettype none
-module te16_core (
+module polyglot_core (
     input  wire        clk, rst_n, run,
     input  wire [15:0] div,               // one tick every div clocks (0 acts as 1)
     input  wire        prog_we,
@@ -280,14 +278,12 @@ module te16_core (
 );
   reg [15:0] mem [0:63];
   reg [15:0] divcnt;
-  reg [5:0]  pc, pt;                       // pt: ticks to the next bit-clock edge
-  reg [4:0]  dly, wc, bp;                  // wc: ticks a timed wait has waited; bp: bit period
+  reg [5:0]  pc;
+  reg [4:0]  dly, wc;                      // wc: ticks a timed wait has waited
   reg [7:0]  x, y, osr, isr;
   reg [3:0]  ocnt;                         // bits left to send
-  reg [2:0]  icnt, ones, crem, spin, mpin; // crem: CRC bytes left to send
-  reg [1:0]  mode, ep, crcm;               // mode: 0 plain, 1 NRZI, 2 Manchester, 3 NRZI hunting SYNC
-  reg [31:0] crc;
-  reg        b, lvl, prev, fed, sen, sod, mpend, mpair;
+  reg [2:0]  icnt, spin;                   // icnt: bits received; spin: side-set pin
+  reg        b, sen, sod;                  // sen: side-set on; sod: side-set open drain
   integer    i;
 
   always @(posedge clk) if (prog_we) mem[prog_addr] &lt;= prog_data;
@@ -304,146 +300,81 @@ module te16_core (
   wire [2:0]  pin  = a[2:0], pin1 = pin + 3'd1;
   wire        inb  = pin_in[pin];
   wire JMP = op == 3'd0, WAIT = op == 3'd1, SET = op == 3'd2, OUT = op == 3'd3,
-       IN  = op == 3'd4, FIFO = op == 3'd6, CTL = op == 3'd7, EOP = CTL &amp;&amp; sub == 4'd8;
+       IN  = op == 3'd4, FIFO = op == 3'd6, CTL = op == 3'd7;
 
-  wire       ex    = tick &amp;&amp; dly == 5'd0;
-  wire       gate  = (OUT || IN) &amp;&amp; bp != 5'd0 &amp;&amp; pt != 6'd0;  // out/in wait for the bit clock
-  wire       nrzi  = mode[0];
-  wire [5:0] bpm1  = {1'b0, bp} - 6'd1;
-  wire [5:0] half1 = {2'b0, bp[4:1] - {3'd0, bp[4:1] != 4'd0}};
+  wire ex   = tick &amp;&amp; dly == 5'd0;
 
   // jmp [7:6] 0 always, 1 x--, 2 y--, 3 b  [5:0] address
   wire take = a[7] ? (a[6] ? b : y != 8'd0) : (!a[6] || x != 8'd0);
-  // wait [5] change [4] timed [3] level [2:0] pin
-  wire wok  = inb == (a[5] ? ~lvl : a[3]);
+  // wait [4] timed [3] level [2:0] pin
+  wire wok  = inb == a[3];
   wire wend = wok || (a[4] &amp;&amp; wc == d);
-  // out [7] rep [6] crc [5] pair [4] open drain [3] msb [2:0] pin
-  wire stuff = nrzi &amp;&amp; ones == 3'd6;       // NRZI: a 0 is owed after six 1s
-  wire obit  = a[3] ? osr[7] : osr[0];
-  wire ob    = obit &amp;&amp; !stuff;
-  wire od    = a[4] &amp;&amp; mode == 2'd0;
-  wire oval  = nrzi ? lvl ~^ ob : mode[1] ? ~obit : obit &amp;&amp; !a[4];
-  // in [5] rep [4] crc [3] msb [2:0] pin
-  wire       se0   = nrzi &amp;&amp; !inb &amp;&amp; !pin_in[pin1];
-  wire       ibit  = nrzi ? inb == lvl : inb;
-  wire       idata = !nrzi || !(se0 || mode[1] || ones == 3'd6);
-  wire       ifull = idata &amp;&amp; icnt == 3'd7;
-  wire [7:0] isr_sh = a[3] ? {isr[6:0], ibit} : {ibit, isr[7:1]};
-  wire       estuf = ep == 2'd0 &amp;&amp; stuff;
+  // out [7] rep [5] pair [4] open drain [3] msb [2:0] pin
+  wire obit = a[3] ? osr[7] : osr[0];
+  wire od   = a[4];
+  wire oval = obit &amp;&amp; !od;
+  // in [5] rep [3] msb [2:0] pin
+  wire       ifull  = icnt == 3'd7;
+  wire [7:0] isr_sh = a[3] ? {isr[6:0], inb} : {inb, isr[7:1]};
 
-  wire stall = gate || (WAIT &amp;&amp; !wend) || (FIFO &amp;&amp; !a[0] &amp;&amp; !a[3] &amp;&amp; !tx_valid)
-            || (EOP &amp;&amp; !(pt == 6'd0 &amp;&amp; ep[1]));
-  wire hold  = OUT ? stuff || (a[7] &amp;&amp; ocnt[3:1] != 3'd0) : IN &amp;&amp; a[5] &amp;&amp; !(se0 || ifull);
+  wire stall = (WAIT &amp;&amp; !wend) || (FIFO &amp;&amp; !a[0] &amp;&amp; !tx_valid);
+  wire hold  = OUT ? a[7] &amp;&amp; ocnt[3:1] != 3'd0 : IN &amp;&amp; a[5] &amp;&amp; !ifull;
   wire [4:0] post = (CTL || (WAIT &amp;&amp; a[4])) ? 5'd0 : d;
 
-  // pin writes: pin, pin+1 (pair, both, eop), then the side-set pin
-  wire epin = EOP &amp;&amp; pt == 6'd0;
-  wire wa   = SET || (OUT &amp;&amp; !gate) || epin;
-  wire wb   = (SET &amp;&amp; a[5]) || (OUT &amp;&amp; !gate &amp;&amp; a[5] &amp;&amp; !od) || epin;
-  wire ea   = SET ? !a[4] : OUT ? !(od &amp;&amp; obit) : !ep[1];
-  wire eb   = SET ? !a[4] : OUT || !ep[1];
-  wire va   = SET ? a[3] : OUT ? oval : estuf ? ~lvl : ep[0];
-  wire vb   = SET ? a[3] : OUT ? ~oval : estuf &amp;&amp; lvl;
+  // pin writes: pin, pin+1 (pair, both), then the side-set pin
+  wire wa   = SET || OUT;
+  wire wb   = (SET &amp;&amp; a[5]) || (OUT &amp;&amp; a[5] &amp;&amp; !od);
+  wire ea   = SET ? !a[4] : !(od &amp;&amp; obit);
+  wire eb   = !(SET &amp;&amp; a[4]);
+  wire va   = SET ? a[3] : oval;
+  wire vb   = SET ? a[3] : ~oval;
   wire keep = !OUT &amp;&amp; !ea;                 // letting go leaves pin_out alone
   wire       sset = CTL &amp;&amp; sub == 4'd10;
   wire [2:0] sp   = sset ? a[2:0] : spin;
   wire       so   = sset ? a[3] : sod;
 
-  // CRC: reflected, shifts right. 1 CRC-5/USB, 2 CRC-16/USB, 3 CRC-32
-  wire        cfeed = crcm != 2'd0 &amp;&amp; !gate &amp;&amp; (OUT ? !stuff &amp;&amp; a[6] : IN &amp;&amp; idata &amp;&amp; a[4]);
-  wire [31:0] poly  = crcm[1] ? (crcm[0] ? 32'hEDB88320 : 32'h0000A001) : 32'h00000014;
-  wire [15:0] res   = crcm[1] ? (crcm[0] ? 16'h20E3 : 16'hB001) : 16'h0006;
-  wire        crcok = !fed || (crc[15:0] == res &amp;&amp; (!crcm[1] || !crcm[0] || crc[31:16] == 16'hDEBB));
-
   assign tx_pop  = ex &amp;&amp; FIFO &amp;&amp; !a[0] &amp;&amp; tx_valid;
-  assign rx_push = ex &amp;&amp; ((FIFO &amp;&amp; a[0]) || (CTL &amp;&amp; sub == 4'd9) || (IN &amp;&amp; !gate &amp;&amp; nrzi &amp;&amp; ifull));
-  assign rx_data = CTL ? {7'd0, b} : IN ? isr_sh : isr;
+  assign rx_push = ex &amp;&amp; ((FIFO &amp;&amp; a[0]) || (CTL &amp;&amp; sub == 4'd9));
+  assign rx_data = CTL ? {7'd0, b} : isr;
 
   always @(posedge clk)
     if (!rst_n) begin
-      {pc, dly, wc, x, y, osr, isr, b, sen, mode, bp, pt, lvl, ones} &lt;= 0;
-      {icnt, ocnt, ep, mpend, crcm, crc, crem, fed} &lt;= 0;
-      pin_out &lt;= 8'd0; pin_oe &lt;= 8'd0; prev &lt;= 1'b1;
+      {pc, dly, wc, x, y, osr, isr, b, sen, icnt, ocnt} &lt;= 0;
+      pin_out &lt;= 8'd0; pin_oe &lt;= 8'd0;
     end else if (tick) begin
-      if (pt != 6'd0) pt &lt;= pt - 6'd1;
-      if (mpend &amp;&amp; pt == {2'b0, bp[4:1]}) begin   // Manchester: change in the middle of the bit
-        for (i = 0; i &lt; 8; i = i + 1)
-          if (mpin == i[2:0] || (mpair &amp;&amp; mpin + 3'd1 == i[2:0])) pin_out[i] &lt;= ~pin_out[i];
-        mpend &lt;= 1'b0;
-      end
       if (dly != 5'd0) dly &lt;= dly - 5'd1;
       else begin
-        if (IN) prev &lt;= inb;
-        if (gate) begin
-          if (IN &amp;&amp; inb != prev) pt &lt;= half1;        // an edge re-centres the sampling
-        end else case (op)
+        case (op)
           3'd0: if (take) begin
             if (a[7:6] == 2'd1) x &lt;= x - 8'd1;
             if (a[7:6] == 2'd2) y &lt;= y - 8'd1;
           end
-          3'd1: begin
-            if (a[4]) begin if (wend) b &lt;= wok; else wc &lt;= wc + 5'd1; end
-            if (wok &amp;&amp; a[5] &amp;&amp; bp != 5'd0) pt &lt;= half1;
-          end
+          3'd1: if (a[4]) begin if (wend) b &lt;= wok; else wc &lt;= wc + 5'd1; end
           3'd3: begin
-            if (nrzi) begin lvl &lt;= oval; ones &lt;= ob ? ones + 3'd1 : 3'd0; end
-            if (!stuff) begin
-              osr &lt;= a[3] ? {osr[6:0], 1'b0} : {1'b0, osr[7:1]};
-              if (ocnt != 4'd0) ocnt &lt;= ocnt - 4'd1;
-            end
-            if (mode == 2'd2) begin mpend &lt;= 1'b1; mpin &lt;= pin; mpair &lt;= a[5]; end
-            if (bp != 5'd0) pt &lt;= bpm1;
+            osr &lt;= a[3] ? {osr[6:0], 1'b0} : {1'b0, osr[7:1]};
+            if (ocnt != 4'd0) ocnt &lt;= ocnt - 4'd1;
           end
-          3'd4: begin
-            lvl &lt;= inb;
-            b   &lt;= nrzi ? se0 : inb;
-            if (idata) begin isr &lt;= nrzi &amp;&amp; ifull ? 8'd0 : isr_sh; icnt &lt;= icnt + 3'd1; end
-            if (nrzi &amp;&amp; !se0) ones &lt;= idata &amp;&amp; ibit ? ones + 3'd1 : 3'd0;
-            if (mode == 2'd3 &amp;&amp; !se0 &amp;&amp; ibit) mode &lt;= 2'd1;
-            if (bp != 5'd0) pt &lt;= bpm1;
-          end
+          3'd4: begin b &lt;= inb; isr &lt;= isr_sh; icnt &lt;= icnt + 3'd1; end
           // ld [7] x or y [6:0] value
           3'd5: if (a[7]) y &lt;= {1'b0, a[6:0]}; else x &lt;= {1'b0, a[6:0]};
-          // pull/push [3] nowait [2:1] 0 osr, 1 x, 2 y [0] push
+          // pull/push [2:1] 0 osr, 1 x, 2 y [0] push
           3'd6: if (a[0]) begin isr &lt;= 8'd0; icnt &lt;= 3'd0; end
-          else begin
-            if (a[3]) b &lt;= tx_valid;
-            if (tx_valid) case (a[2:1])
-              2'd1: x &lt;= tx_data;
-              2'd2: y &lt;= tx_data;
-              default: begin osr &lt;= tx_data; ocnt &lt;= 4'd8; end
-            endcase
-          end
+          else if (tx_valid) case (a[2:1])
+            2'd1: x &lt;= tx_data;
+            2'd2: y &lt;= tx_data;
+            default: begin osr &lt;= tx_data; ocnt &lt;= 4'd8; end
+          endcase
           // ctl [11:8] sub-operation [7:0] operand
           3'd7: case (sub)
             4'd0: begin osr &lt;= a; ocnt &lt;= 4'd8; end
             4'd1: x &lt;= a;
             4'd2: y &lt;= a;
-            4'd3: begin
-              crcm &lt;= a[1:0]; fed &lt;= 1'b0;
-              crc  &lt;= {{16{a[1] &amp; a[0]}}, {11{a[1]}}, {5{a[1] | a[0]}}};
-              crem &lt;= {a[1] &amp; a[0], a[1] &amp; !a[0], !a[1] &amp; a[0]};
-            end
-            4'd4: b &lt;= crcok;
-            4'd5: begin
-              osr &lt;= ~crc[7:0]; crc &lt;= crc &gt;&gt; 8;
-              ocnt &lt;= crem == 3'd0 ? 4'd0 : crcm == 2'd1 ? 4'd5 : 4'd8;
-              if (crem != 3'd0) crem &lt;= crem - 3'd1;
-            end
-            4'd6: begin mode &lt;= a[1:0]; lvl &lt;= a[2]; bp &lt;= a[7:3]; ones &lt;= 3'd0; icnt &lt;= 3'd0; end
             4'd7: ocnt &lt;= a[3:0];
-            4'd8: if (pt == 6'd0) begin                // eop: owed 0, SE0 for 2 bits, J, let go
-              if (estuf) begin lvl &lt;= ~lvl; ones &lt;= 3'd0; pt &lt;= bpm1; end
-              else if (ep == 2'd0) begin ep &lt;= 2'd1; pt &lt;= {bpm1[4:0], 1'b1}; end   // 2 bits
-              else if (ep == 2'd1) begin ep &lt;= 2'd2; pt &lt;= bpm1; end
-              else begin ep &lt;= 2'd0; lvl &lt;= 1'b1; end
-            end
             4'd10: begin sen &lt;= a[4]; sod &lt;= a[3]; spin &lt;= a[2:0]; end
-            default: ;
+            default: ;                                 // 9 push b: rx_push only; the rest reserved
           endcase
           default: ;                                   // set: pins only
         endcase
-        if (cfeed) begin crc &lt;= (crc &gt;&gt; 1) ^ (crc[0] ^ (OUT ? obit : ibit) ? poly : 32'd0); fed &lt;= 1'b1; end
         for (i = 0; i &lt; 8; i = i + 1) begin
           if (wa &amp;&amp; pin  == i[2:0]) begin pin_oe[i] &lt;= ea; if (!keep) pin_out[i] &lt;= va; end
           if (wb &amp;&amp; pin1 == i[2:0]) begin pin_oe[i] &lt;= eb; if (!keep) pin_out[i] &lt;= vb; end
@@ -467,7 +398,7 @@ endmodule
     <li><b>Two stop bits.</b> Make UART TX send 8N2. Which single number changes, and what happens to the gap between frames?
       <details><summary>Hint</summary>Two stop bits means the line stays high for at least 28 ticks before the next start bit. Only the stop bit's delay has to change. Remember that the <code>jmp</code>, <code>pull</code> and <code>ld</code> after it already add 3 high ticks.</details></li>
     <li><b>Framing error.</b> In UART RX, sample the stop bit with <code>in</code> and use <code>jmp b, …</code> to skip <code>push</code> when it reads 0. Watch out: an extra <code>in</code> shifts ISR one more place.
-      <details><summary>Hint</summary>After the bit loop you are in the middle of data bit 7, so the stop bit's middle is 14 ticks later. <code>jmp b</code> jumps when B is 1, so use it to jump <em>to</em> the <code>push</code> and let a 0 fall through to an error path. The catch: the extra <code>in</code> shifts the stop bit into ISR bit 7 and pushes data bit 0 out. TE-16 has no way to read a pin into B without shifting, so this exercise is really an ISA question: which small change fixes it (a <code>jmp pin</code> condition, or an <code>in</code> that only sets B)? v1 answers it without a new instruction: a timed wait with a limit of 1 tick, <code>wait 1, rx, 1</code>, sets B to the pin's level and leaves ISR alone.</details></li>
+      <details><summary>Hint</summary>After the bit loop you are in the middle of data bit 7, so the stop bit's middle is 14 ticks later. <code>jmp b</code> jumps when B is 1, so use it to jump <em>to</em> the <code>push</code> and let a 0 fall through to an error path. The catch: the extra <code>in</code> shifts the stop bit into ISR bit 7 and pushes data bit 0 out. polyglot_core has no way to read a pin into B without shifting, so this exercise is really an ISA question: which small change fixes it (a <code>jmp pin</code> condition, or an <code>in</code> that only sets B)? v1 answers it without a new instruction: a timed wait with a limit of 1 tick, <code>wait 1, rx, 1</code>, sets B to the pin's level and leaves ISR alone.</details></li>
     <li><b>Find the receive margin.</b> Move the mismatch slider until RX fails. This program has a window of about −5.75% to +5.25%. Why is it asymmetric? (Hint: how late after the real edge does <code>wait</code> notice it?)
       <details><summary>Hint</summary><code>wait</code> can only notice the edge late, never early, so every sample already sits slightly after the true middle. A slow far side (bits longer) drifts away from that offset, a fast one drifts towards it. Change <code>[19]</code> to <code>[18]</code> and measure again.</details></li>
     <li><b>SPI mode 1.</b> CPHA=1 shifts data on the rising edge and samples on the falling edge. Rewrite the bit loop. The peripheral model here is mode 0, so expect its received byte to change.
@@ -488,7 +419,7 @@ endmodule
 <script>
 (function () {
   'use strict';
-  const E = TE16;
+  const E = polyglot_core;
   const $ = s => document.querySelector(s);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const hex = n => '0x' + E.hex2(n);
@@ -518,7 +449,7 @@ endmodule
         <ul>
           <li>The line idles high. A frame is a <b>start bit (0)</b>, <b>8 data bits, LSB first</b>, and a <b>stop bit (1)</b>.</li>
           <li>The receiver sees the start bit's falling edge, then samples each bit in its middle.</li>
-          <li>In TE-16: <code>set</code> makes the start and stop bits, <code>out tx, lsb</code> shifts each data bit out of OSR, and <code>jmp x--</code> counts 8 bits.</li>
+          <li>In polyglot_core: <code>set</code> makes the start and stop bits, <code>out tx, lsb</code> shifts each data bit out of OSR, and <code>jmp x--</code> counts 8 bits.</li>
           <li>Every bit has to last exactly 14 ticks. Count them in the listing: <code>out … [12]</code> is 13 ticks and the <code>jmp</code> adds 1.</li>
         </ul>`,
       facts: `<div><b>Rate:</b> 60 MHz ÷ 37 ÷ 14 = 115,830 baud (+0.55%).</div>
@@ -593,7 +524,7 @@ endmodule
         <ul>
           <li>Four wires: <b>SCK</b> (clock), <b>MOSI</b> (controller out), <b>MISO</b> (peripheral out), <b>CS</b> (active-low select).</li>
           <li><b>Mode 0</b> (CPOL=0, CPHA=0): SCK idles low, both sides <b>sample on the rising edge</b> and <b>change data on the falling edge</b>.</li>
-          <li>It is full duplex: each SCK pulse moves one bit each way. In TE-16 that is <code>out mosi</code>, <code>set sck, 1</code>, <code>in miso</code>, <code>set sck, 0</code>.</li>
+          <li>It is full duplex: each SCK pulse moves one bit each way. In polyglot_core that is <code>out mosi</code>, <code>set sck, 1</code>, <code>in miso</code>, <code>set sck, 0</code>.</li>
           <li>Modes 1–3 move the sampling edge (CPHA) or the idle level (CPOL). On this engine, each mode is the same loop with the lines in a different order.</li>
         </ul>`,
       facts: `<div><b>Rate:</b> 60 MHz ÷ 2 ÷ 8 ticks = 3.75 MHz SCK, with high and low both 4 ticks.</div>
@@ -633,7 +564,7 @@ endmodule
         <li>STOP: <code>set sda, 0 [2]</code> first pulls SDA low while SCL is low (so this is not a START), releases SCL, waits for it to go high, then <code>set sda, z [4]</code> lets SDA rise while SCL is high. <code>push</code> hands the collected ACK bits to the host: 0 means every byte was acknowledged.</li>`,
       explain: `<h3>I2C: two shared wires that nobody drives high</h3>
         <ul>
-          <li><b>SCL</b> and <b>SDA</b> are open drain. A device either pulls a line low or lets go, and a pull-up resistor makes it 1. In TE-16 that is <code>set pin, 0</code>, <code>set pin, z</code> and <code>out sda, msb, od</code>.</li>
+          <li><b>SCL</b> and <b>SDA</b> are open drain. A device either pulls a line low or lets go, and a pull-up resistor makes it 1. In polyglot_core that is <code>set pin, 0</code>, <code>set pin, z</code> and <code>out sda, msb, od</code>.</li>
           <li>SDA changes only while SCL is low. The two exceptions are the markers: <b>START</b> (SDA falls while SCL is high) and <b>STOP</b> (SDA rises while SCL is high).</li>
           <li>A byte takes 9 clocks: 8 bits MSB first, then the receiver pulls SDA low to <b>ACK</b>. The first byte is <code>(address &lt;&lt; 1) | R/W</code>.</li>
           <li><b>Clock stretching:</b> a busy target holds SCL low. After releasing SCL, the controller must <code>wait 1, scl</code> before counting the high time.</li>
@@ -679,30 +610,26 @@ endmodule
       ['<code>.side scl 0 od</code>: <code>side 0</code> pulls SCL low, <code>side 1</code> lets it go. The bit loop is 3 instructions (was 5).', '<code>pull y</code>: the host says how many bytes; the old program had the count written into it.', '19 instructions, down from 28.']],
     i2c_read: ['I2C read', 'I2C read of N bytes from a register at 1 MHz, N from the host. Drag "bytes to read" and the clock-hold slider.',
       ['Write the address and register, repeated START, address + read, then read N bytes: acknowledge all but the last.', '39 instructions, down from 51, and the byte count is no longer fixed in the program.']],
-    usb: ['USB (low speed)', 'USB low speed, host side: sends an IN token to a model keyboard, decodes its DATA0 answer, then acknowledges. The host computer only says what to send; SYNC, the inserted 0s, the CRCs, the end of packet and the decoding all happen on the chip.',
-      ['<code>code nrzi, 20</code>: a 0 flips the line, six 1s get a 0 inserted, one bit every 20 ticks; <code>in</code>/<code>out</code> wait for that bit clock.', '<code>out dm, lsb, pair, crc, rep</code> sends a byte on both wires and into the CRC unit; <code>eop dm</code> ends the packet.', 'Receiving, <code>code hunt</code> skips the SYNC; each <code>in</code> re-centres on edges, drops inserted 0s and pushes whole bytes. Drag the device clock error (USB allows ±1.5%) and the answer delay.']],
-    eth: ['Ethernet (send)', 'Ethernet 10BASE-T send: the host gives a 60-byte frame; the chip adds the preamble, the Manchester code, the CRC-32 and the end of frame, at 10 Mbit/s.',
-      ['<code>code manchester, 6</code>: each <code>out</code> sends a whole bit, the opposite first, and the middle change comes 3 ticks in.', '<code>crc eth</code> and <code>mov osr, crc</code>: the CRC-32 is made on the chip.', 'While idle, a link pulse every 16 ms (not shown: the run stops after the frame). Zoom in: every level lasts 3 or 6 ticks.']],
   };
   for (const k in V1_TEXT) {
     const [tab, lead, notes] = V1_TEXT[k], S = E.V1[k];
     LABS['v1_' + k] = { tab, v1: true, program: E.PROGRAMS_V1[k], lead, controls: S.controls, build: S.build, check: S.check,
       explain: `<h3>Instruction set v1</h3><ul>${notes.map(n => `<li>${n}</li>`).join('')}</ul>`,
-      facts: `<div><b>Source:</b> <code>firmware/v1/${k === 'eth' ? 'eth_tx' : k}.asm</code> (its header says what the host sends and the speed).</div><div><b>Pins</b> are seen 1 + ceil(2 / div) ticks late, as on the chip.</div><div><b>Checker:</b> an independent model of the other device, from tools/engine.js.</div>`,
+      facts: `<div><b>Source:</b> <code>firmware/v1/${k}.asm</code> (its header says what the host sends and the speed).</div><div><b>Pins</b> are seen 1 + ceil(2 / div) ticks late, as on the chip.</div><div><b>Checker:</b> an independent model of the other device, from tools/engine.js.</div>`,
       walk: '<li>Read the program on the left: its header says what the host sends, and the comments give the timing the code cannot show.</li><li>Click the waveform to see the registers at any tick. Long runs: use Zoom.</li>' };
   }
 
   const state = { lab: 'uart_tx', src: {}, values: {}, run: null, cursor: 0, px: 6 };
   const example = k => LABS[k].program || E.PROGRAMS[k];
   for (const k in LABS) { state.src[k] = example(k); state.values[k] = Object.fromEntries(LABS[k].controls.map(c => [c.id, c.value])); }
-  try { const saved = localStorage.getItem('te16-tab'); if (saved && LABS[saved]) state.lab = saved; } catch (e) {}
+  try { const saved = localStorage.getItem('polyglot_core-tab'); if (saved && LABS[saved]) state.lab = saved; } catch (e) {}
 
   const tabs = $('#tabs');
   for (const k in LABS) {
     if (LABS[k].v1 && !tabs.querySelector('.tabsep')) { const sep = document.createElement('span'); sep.className = 'tabsep'; sep.textContent = 'Instruction set v1:'; tabs.appendChild(sep); }
     const b = document.createElement('button');
     b.role = 'tab'; b.id = 'tab-' + k; b.textContent = LABS[k].tab;
-    b.addEventListener('click', () => { state.lab = k; try { localStorage.setItem('te16-tab', k); } catch (e) {} renderPanel(); });
+    b.addEventListener('click', () => { state.lab = k; try { localStorage.setItem('polyglot_core-tab', k); } catch (e) {} renderPanel(); });
     tabs.appendChild(b);
   }
 

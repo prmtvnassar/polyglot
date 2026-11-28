@@ -1,21 +1,18 @@
-// TE-16 teaching engine: assembler, cycle model, and independent protocol models.
-// The same file runs in the browser (ref-only-learning/sim.html loads it directly) and in node (test/engine/).
+// polyglot_core teaching engine: assembler, cycle model, and independent protocol models.
+// The same file runs in the browser (ref-only-learning/sim.html loads it directly) and in node (test/).
 //
-// Instruction set v1 (2026-11-26, docs/isa.md section 11) adds to v0 only in bits v0 leaves at 0,
+// Instruction set v1 (docs/isa.md section 11) adds to v0 only in bits v0 leaves at 0,
 // so every v0 program assembles to the same words and runs the same way:
 //   side-set            .side name N [od]: every instruction also drives pin N (bit 12; delays 0-15)
-//   out ..., pair|crc|rep   pair: also drive pin+1 opposite; crc: feed the bit to the CRC unit;
-//                       rep: repeat until OSR is empty (one instruction sends a byte)
-//   in ..., crc|rep     crc: feed the CRC unit; rep: repeat until a byte is complete
+//   out ..., pair|rep   pair: also drive pin+1 opposite; rep: repeat until OSR is empty (one
+//                       instruction sends a byte)
+//   in ..., rep         repeat until a byte is complete
 //   set ..., both       also set pin+1 the same way, in the same tick
-//   wait lvl|change, pin [, N]   change: wait for the opposite of the last level read; N: give up after N ticks
-//   pull [x|y] [, nowait]        load a counter from the host; nowait: never stall, b = 1 if a byte came
+//   wait lvl, pin [, N] N: give up after N ticks; b = 1 if the level came
+//   pull [x|y]          load a counter from the host
 //   instruction 7 (ctl), sub-operation in bits 11-8, operand in bits 7-0, no delay:
-//     mov osr|x|y, n   mov osr, crc   crc off|usb5|usb16|eth   crcok   code mode, P [, level]
-//     bits n   eop pin   push b   (side configuration, inserted by the assembler)
-//   The line coder (code): none, nrzi (USB: 0 flips the line, a 0 after six 1s), manchester (Ethernet),
-//   hunt (nrzi that first skips a USB SYNC). With P > 0, in and out wait for the bit clock (one bit
-//   every P ticks), and a waiting in re-centres on every edge it sees.
+//     mov osr|x|y, n   bits n   push b   (side configuration, inserted by the assembler)
+//   Sub-operations 3-6, 8 and 11-15 are reserved: the simulator stops on them.
 (function (root) {
   'use strict';
   const CLK_HZ = 60e6;
@@ -23,13 +20,7 @@
   const OP = { jmp: 0, wait: 1, set: 2, out: 3, in: 4, ld: 5, fifo: 6, ctl: 7 };
   const COND = { '': 0, 'x--': 1, 'y--': 2, b: 3 };
   const NAMES = ['jmp', 'wait', 'set', 'out', 'in', 'ld', 'fifo', 'ctl'];
-  const CTL = { movosr: 0, movx: 1, movy: 2, crc: 3, crcok: 4, movcrc: 5, code: 6, bits: 7, eop: 8, pushb: 9, side: 10 };
-  const CRC_MODE = { off: 0, usb5: 1, usb16: 2, eth: 3 };
-  const CODE_MODE = { none: 0, nrzi: 1, manchester: 2, hunt: 3 };
-  // CRC unit: reflected polynomials, start values, widths, and the value left after a message plus its
-  // CRC has gone through (RevEng catalogue: CRC-5/USB, CRC-16/USB, CRC-32/ISO-HDLC).
-  const CRC_POLY = [0, 0x14, 0xA001, 0xEDB88320], CRC_INIT = [0, 0x1F, 0xFFFF, 0xFFFFFFFF];
-  const CRC_WIDTH = [0, 5, 16, 32], CRC_RESIDUE = [0, 0x06, 0xB001, 0xDEBB20E3];
+  const CTL = { movosr: 0, movx: 1, movy: 2, bits: 7, pushb: 9, side: 10 };
   // On the chip a pin change reaches the engine 2 clocks late (pin_sync.v) on top of the 1-tick
   // registered input the cycle model always has. In ticks that is 1 + ceil(2 / div).
   const chipLat = div => 1 + Math.ceil(2 / Math.max(1, div));
@@ -108,10 +99,10 @@
             op = OP.jmp; a = (COND[cond] << 6) | labels[target]; break;
           }
           case 'wait': {
-            if (it.args.length !== 2 && it.args.length !== 3) throw 'wait takes level (0, 1 or change), pin [, most ticks]';
+            if (it.args.length !== 2 && it.args.length !== 3) throw 'wait takes level (0 or 1), pin [, most ticks]';
             const lv = it.args[0];
-            if (!/^(0|1|change)$/.test(lv)) throw 'wait level must be 0, 1 or change';
-            op = OP.wait; a = (lv === 'change' ? 1 << 5 : +lv << 3) | pinOf(it.args[1]);
+            if (!/^(0|1)$/.test(lv)) throw 'wait level must be 0 or 1';
+            op = OP.wait; a = (+lv << 3) | pinOf(it.args[1]);
             if (it.args.length === 3) {
               const n = num(it.args[2]);
               if (!(n >= 1 && n <= maxDelay + 1)) throw `time limit must be 1-${maxDelay + 1} ticks`;
@@ -127,16 +118,16 @@
             op = OP.set; a = ((it.args.length === 3) << 5) | (mode << 3) | pinOf(it.args[0]); break;
           }
           case 'out': {
-            if (it.args.length < 2) throw 'out takes pin, lsb|msb [, od|pair] [, crc] [, rep]';
-            const f = flags(it, 2, ['od', 'pair', 'crc', 'rep']);
+            if (it.args.length < 2) throw 'out takes pin, lsb|msb [, od|pair] [, rep]';
+            const f = flags(it, 2, ['od', 'pair', 'rep']);
             if (f.od && f.pair) throw 'out cannot be both od and pair';
-            op = OP.out; a = (f.rep << 7) | (f.crc << 6) | (f.pair << 5) | (f.od << 4) | (dir(it.args[1]) << 3) | pinOf(it.args[0]);
+            op = OP.out; a = (f.rep << 7) | (f.pair << 5) | (f.od << 4) | (dir(it.args[1]) << 3) | pinOf(it.args[0]);
             break;
           }
           case 'in': {
-            if (it.args.length < 2) throw 'in takes pin, lsb|msb [, crc] [, rep]';
-            const f = flags(it, 2, ['crc', 'rep']);
-            op = OP.in; a = ((f.rep | 0) << 5) | ((f.crc | 0) << 4) | (dir(it.args[1]) << 3) | pinOf(it.args[0]); break;
+            if (it.args.length < 2) throw 'in takes pin, lsb|msb [, rep]';
+            const f = flags(it, 2, ['rep']);
+            op = OP.in; a = ((f.rep | 0) << 5) | (dir(it.args[1]) << 3) | pinOf(it.args[0]); break;
           }
           case 'ld': {
             want(it, 2);
@@ -145,33 +136,21 @@
             op = OP.ld; a = (reg << 7) | imm(it.args[1], 127); break;
           }
           case 'pull': {
-            const rest = it.args.filter(s => s !== 'nowait');
-            if (rest.length > 1 || it.args.length - rest.length > 1) throw 'pull takes [x|y] [, nowait]';
-            const reg = { undefined: 0, x: 1, y: 2 }[rest[0]];
+            if (it.args.length > 1) throw 'pull takes [x|y]';
+            const reg = { undefined: 0, x: 1, y: 2 }[it.args[0]];
             if (reg === undefined) throw 'pull loads OSR, x or y';
-            op = OP.fifo; a = ((rest.length !== it.args.length) << 3) | (reg << 1); break;
+            op = OP.fifo; a = reg << 1; break;
           }
           case 'push':
             if (it.args.length === 1 && it.args[0] === 'b') { sub = CTL.pushb; a = 0; break; }
             want(it, 0); op = OP.fifo; a = 1; break;
           case 'mov': {
             want(it, 2);
-            const r = it.args[0];
-            if (r === 'osr' && it.args[1] === 'crc') { sub = CTL.movcrc; a = 0; break; }
-            sub = { osr: CTL.movosr, x: CTL.movx, y: CTL.movy }[r];
+            sub = { osr: CTL.movosr, x: CTL.movx, y: CTL.movy }[it.args[0]];
             if (sub === undefined) throw 'mov loads osr, x or y';
             a = imm(it.args[1], 255); break;
           }
-          case 'crc': want(it, 1); if (!(it.args[0] in CRC_MODE)) throw 'crc mode is off, usb5, usb16 or eth'; sub = CTL.crc; a = CRC_MODE[it.args[0]]; break;
-          case 'crcok': want(it, 0); sub = CTL.crcok; a = 0; break;
-          case 'code': {
-            if (it.args.length < 2 || it.args.length > 3) throw 'code takes mode, ticks per bit [, starting level]';
-            if (!(it.args[0] in CODE_MODE)) throw 'code mode is none, nrzi, manchester or hunt';
-            const lvl = it.args.length === 3 ? imm(it.args[2], 1) : 1;
-            sub = CTL.code; a = (imm(it.args[1], 31) << 3) | (lvl << 2) | CODE_MODE[it.args[0]]; break;
-          }
           case 'bits': want(it, 1); sub = CTL.bits; a = imm(it.args[0], 8); break;
-          case 'eop': want(it, 1); sub = CTL.eop; a = pinOf(it.args[0]); break;
           default: throw `unknown instruction "${it.mnem}"`;
         }
         if (sub !== null) {
@@ -199,16 +178,15 @@
     const fl = (...f) => f.filter(Boolean).map(s => ', ' + s).join('');
     switch (op) {
       case 0: return `jmp ${['', 'x--, ', 'y--, ', 'b, '][a >> 6]}${a & 63}${tail}`;
-      case 1: return `wait ${(a >> 5) & 1 ? 'change' : (a >> 3) & 1}, ${pn(a & 7)}${timed ? ', ' + (d + 1) : ''}${tail}`;
+      case 1: return `wait ${(a >> 3) & 1}, ${pn(a & 7)}${timed ? ', ' + (d + 1) : ''}${tail}`;
       case 2: return `set ${pn(a & 7)}, ${['0', '1', 'z', '?'][(a >> 3) & 3]}${fl((a >> 5) & 1 && 'both')}${tail}`;
-      case 3: return `out ${pn(a & 7)}, ${(a >> 3) & 1 ? 'msb' : 'lsb'}${fl((a >> 5) & 1 ? 'pair' : (a >> 4) & 1 && 'od', (a >> 6) & 1 && 'crc', (a >> 7) && 'rep')}${tail}`;
-      case 4: return `in ${pn(a & 7)}, ${(a >> 3) & 1 ? 'msb' : 'lsb'}${fl((a >> 4) & 1 && 'crc', (a >> 5) & 1 && 'rep')}${tail}`;
+      case 3: return `out ${pn(a & 7)}, ${(a >> 3) & 1 ? 'msb' : 'lsb'}${fl((a >> 5) & 1 ? 'pair' : (a >> 4) & 1 && 'od', (a >> 7) && 'rep')}${tail}`;
+      case 4: return `in ${pn(a & 7)}, ${(a >> 3) & 1 ? 'msb' : 'lsb'}${fl((a >> 5) & 1 && 'rep')}${tail}`;
       case 5: return `ld ${a >> 7 ? 'y' : 'x'}, ${a & 127}${tail}`;
-      case 6: return (a & 1 ? 'push' : 'pull' + ['', ' x', ' y', ' ?'][(a >> 1) & 3] + ((a >> 3) & 1 ? ((a >> 1) & 3 ? ',' : '') + ' nowait' : '')) + tail;
+      case 6: return (a & 1 ? 'push' : 'pull' + ['', ' x', ' y', ' ?'][(a >> 1) & 3]) + tail;
       default: {
-        const s = ['mov osr, ' + a, 'mov x, ' + a, 'mov y, ' + a, 'crc ' + ['off', 'usb5', 'usb16', 'eth'][a & 3], 'crcok', 'mov osr, crc',
-          `code ${['none', 'nrzi', 'manchester', 'hunt'][a & 3]}, ${a >> 3}, ${(a >> 2) & 1}`, 'bits ' + a, 'eop ' + pn(a & 7), 'push b',
-          `side-set on pin ${a & 7}${(a >> 3) & 1 ? ' od' : ''}${(a >> 4) & 1 ? '' : ' (off)'}`][sub];
+        const s = { 0: 'mov osr, ' + a, 1: 'mov x, ' + a, 2: 'mov y, ' + a, 7: 'bits ' + a, 9: 'push b',
+          10: `side-set on pin ${a & 7}${(a >> 3) & 1 ? ' od' : ''}${(a >> 4) & 1 ? '' : ' (off)'}` }[sub];
         return (s || 'halt') + sd;
       }
     }
@@ -216,56 +194,35 @@
 
   // ---------- cycle model ----------
   // One loop iteration = one tick (clk / div). Every executed instruction takes 1 + delay ticks.
-  // wait, pull and paced in/out stall (repeat the same tick) until ready.
+  // wait and pull stall (repeat the same tick) until ready.
   // Inputs read at tick t see the bus as resolved at tick t - lat (default 1: a registered input).
   // Pass opts.lat = chipLat(div) to see pins as late as the chip does. opts.lite keeps only
   // { bus, conflict } per tick, for runs of millions of ticks.
-  // tools/engine.js and src/te16_core.v must do exactly the same thing on every tick:
-  // test/engine/lockstep.js compares them register by register.
+  // tools/engine.js and src/polyglot_core.v must do exactly the same thing on every tick:
+  // test/verilog.test.js compares them register by register.
   function simulate(prog, world, hostBytes, maxTicks, opts) {
     const lat = (opts && opts.lat) || 1, lite = !!(opts && opts.lite);
     const mem = new Array(MEM).fill(0);
     prog.words.forEach((w, i) => { mem[i] = w; });
     const st = { pc: 0, dly: 0, x: 0, y: 0, osr: 0, isr: 0, b: 0, out: 0, oe: 0, last: 0, wc: 0,
       sen: 0, spin: 0, sod: 0,                               // side-set configuration
-      mode: 0, P: 0, lvl: 0, prev: 1, ones: 0, icnt: 0, ocnt: 0, pt: 0, ep: 0,  // line coder and bit clock
-      mpend: 0, mpin: 0, mpair: 0,                           // Manchester: second half still to come
-      crcm: 0, crc: 0, crem: 0, fed: 0 };                    // CRC unit
+      icnt: 0, ocnt: 0 };                                    // bits received, bits left to send
     const txq = hostBytes.slice(), rx = [], hist = [];
     const trace = [];
     let idle = 0, halted = false;
     const bitAt = (v, p) => (v >> (p & 7)) & 1;
-    const half1 = () => Math.max(0, (st.P >> 1) - 1);   // ticks until half a bit from now
     const drive = (p, v) => { st.oe |= 1 << p; st.out = (st.out & ~(1 << p)) | (v << p); };
-    const crcFeed = bit => {
-      if (!st.crcm) return;
-      const fb = (st.crc ^ bit) & 1;
-      st.crc = ((st.crc >>> 1) ^ (fb ? CRC_POLY[st.crcm] : 0)) >>> 0;
-      st.fed = 1;
-    };
     for (let t = 0; t < maxTicks; t++) {
       const seen = t - lat >= 0 ? hist[t - lat] : 0xff;   // everything pulled up before tick 0
       const rec = lite ? {} : { t, seen, txValid: txq.length > 0 };
-      const pt0 = st.pt;
-      let ptNext = pt0 > 0 ? pt0 - 1 : 0, timing = false;
-      // Manchester: the middle of the bit, half a bit clock after the out
-      if (st.mpend && pt0 === (st.P >> 1)) {
-        const m = (1 << st.mpin) | (st.mpair ? 1 << ((st.mpin + 1) & 7) : 0);
-        st.out ^= m; st.mpend = 0;
-      }
+      let timing = false;
       if (st.dly > 0) { st.dly--; rec.kind = 'delay'; rec.pc = st.last; }
       else {
         const pc = st.pc, w = mem[pc], op = w >> 13, a = w & 255;
         const d = st.sen ? (w >> 8) & 15 : (w >> 8) & 31, sv = (w >> 12) & 1, sub = (w >> 8) & 15;
-        const pin = a & 7, inbit = bitAt(seen, pin), paced = st.P !== 0 && (op === 3 || op === 4);
+        const pin = a & 7, inbit = bitAt(seen, pin);
         let next = (pc + 1) % MEM, stall = false, post = d, hold = false, sen = st.sen;
-        const prevIn = st.prev;                      // what the last in saw on its pin
-        if (op === 4) st.prev = inbit;
-        if (paced && pt0 !== 0) {
-          stall = true; timing = true;
-          // a waiting in re-centres on an edge: the next sample comes half a bit after it
-          if (op === 4 && inbit !== prevIn) ptNext = half1();
-        } else switch (op) {
+        switch (op) {
           case 0: {
             const c = a >> 6;
             const take = c === 0 || (c === 1 && st.x !== 0) || (c === 2 && st.y !== 0) || (c === 3 && st.b === 1);
@@ -275,10 +232,9 @@
             break;
           }
           case 1: {
-            const timed = (a >> 4) & 1, change = (a >> 5) & 1;
-            const want = change ? st.lvl ^ 1 : (a >> 3) & 1;
+            const timed = (a >> 4) & 1, want = (a >> 3) & 1;
             if (timed) post = 0;                       // the delay field is the time limit
-            if (inbit === want) { if (timed) st.b = 1; if (change && st.P) ptNext = half1(); }
+            if (inbit === want) { if (timed) st.b = 1; }
             else if (timed && st.wc >= d) st.b = 0;    // gave up after d + 1 ticks
             else { stall = true; if (timed) { st.wc++; timing = true; } }
             break;
@@ -292,67 +248,31 @@
             break;
           }
           case 3: {
-            const msb = (a >> 3) & 1, od = (a >> 4) & 1, pair = (a >> 5) & 1, crc = (a >> 6) & 1, rep = a >> 7;
-            const q = (pin + 1) & 7;
-            if ((st.mode & 1) && st.ones === 6) {        // NRZI (modes 1 and 3): a 0 after six 1s; no data used
-              st.lvl ^= 1; drive(pin, st.lvl); if (pair) drive(q, st.lvl ^ 1);
-              st.ones = 0; hold = true;
-            } else {
-              const bit = msb ? (st.osr >> 7) & 1 : st.osr & 1;
-              st.osr = msb ? (st.osr << 1) & 255 : st.osr >> 1;
-              if (st.ocnt) st.ocnt--;
-              if (crc) crcFeed(bit);
-              if (st.mode & 1) {
-                st.lvl = bit ? st.lvl : st.lvl ^ 1;
-                st.ones = bit ? st.ones + 1 : 0;
-                drive(pin, st.lvl); if (pair) drive(q, st.lvl ^ 1);
-              } else if (st.mode === 2) {                // Manchester: first half is the opposite of the bit
-                drive(pin, bit ^ 1); if (pair) drive(q, bit);
-                st.mpend = 1; st.mpin = pin; st.mpair = pair;
-              } else if (od) { st.out &= ~(1 << pin); if (bit) st.oe &= ~(1 << pin); else st.oe |= 1 << pin; }
-              else { drive(pin, bit); if (pair) drive(q, bit ^ 1); }
-              hold = rep && st.ocnt !== 0;
-            }
-            if (paced) ptNext = st.P - 1;
+            const msb = (a >> 3) & 1, od = (a >> 4) & 1, pair = (a >> 5) & 1, rep = a >> 7;
+            const bit = msb ? (st.osr >> 7) & 1 : st.osr & 1;
+            st.osr = msb ? (st.osr << 1) & 255 : st.osr >> 1;
+            if (st.ocnt) st.ocnt--;
+            if (od) { st.out &= ~(1 << pin); if (bit) st.oe &= ~(1 << pin); else st.oe |= 1 << pin; }
+            else { drive(pin, bit); if (pair) drive((pin + 1) & 7, bit ^ 1); }
+            hold = rep && st.ocnt !== 0;
             break;
           }
           case 4: {
-            const msb = (a >> 3) & 1, crc = (a >> 4) & 1, rep = (a >> 5) & 1;
-            const shift = v => { st.isr = msb ? ((st.isr << 1) | v) & 255 : (st.isr >> 1) | (v << 7); };
-            let done = false;
-            if (st.mode & 1) {
-              const se0 = !inbit && !bitAt(seen, pin + 1);
-              st.b = se0 ? 1 : 0;
-              if (se0) done = true;
-              else {
-                const v = inbit === st.lvl ? 1 : 0;
-                if (st.mode === 3) { if (v) st.mode = 1; st.ones = 0; }          // skip SYNC up to its last bit
-                else if (st.ones === 6) st.ones = 0;                         // a stuffed 0: drop it
-                else {
-                  shift(v); st.ones = v ? st.ones + 1 : 0; if (crc) crcFeed(v);
-                  st.icnt = (st.icnt + 1) & 7;
-                  if (!st.icnt) { rx.push(st.isr); rec.pushed = st.isr; st.isr = 0; done = true; }   // a whole byte: to the host
-                }
-              }
-              st.lvl = inbit;
-            } else {
-              shift(inbit); st.b = inbit; st.lvl = inbit; if (crc) crcFeed(inbit);
-              st.icnt = (st.icnt + 1) & 7; done = st.icnt === 0;
-            }
-            hold = rep && !done;
-            if (paced) ptNext = st.P - 1;
+            const msb = (a >> 3) & 1, rep = (a >> 5) & 1;
+            st.isr = msb ? ((st.isr << 1) | inbit) & 255 : (st.isr >> 1) | (inbit << 7);
+            st.b = inbit;
+            st.icnt = (st.icnt + 1) & 7;
+            hold = rep && st.icnt !== 0;
             break;
           }
           case 5: if (a >> 7) st.y = a & 127; else st.x = a & 127; break;
           case 6: {
-            const reg = (a >> 1) & 3, nowait = (a >> 3) & 1;
+            const reg = (a >> 1) & 3;
             if (a & 1) { rx.push(st.isr); rec.pushed = st.isr; st.isr = 0; st.icnt = 0; }
             else if (txq.length) {
               const v = txq.shift(); rec.pulled = v;
               if (reg === 1) st.x = v; else if (reg === 2) st.y = v; else { st.osr = v; st.ocnt = 8; }
-              if (nowait) st.b = 1;
-            } else if (nowait) st.b = 0;
-            else stall = true;
+            } else stall = true;
             break;
           }
           default: {
@@ -361,24 +281,10 @@
               case 0: st.osr = a; st.ocnt = 8; break;
               case 1: st.x = a; break;
               case 2: st.y = a; break;
-              case 3: st.crcm = a & 3; st.crc = CRC_INIT[st.crcm]; st.crem = CRC_WIDTH[st.crcm]; st.fed = 0; break;
-              case 4: st.b = (!st.fed || st.crc === CRC_RESIDUE[st.crcm]) ? 1 : 0; break;
-              case 5: { const n = Math.min(8, st.crem); st.osr = ~st.crc & 255; st.crc >>>= 8; st.crem -= n; st.ocnt = n; break; }
-              case 6: st.mode = a & 3; st.lvl = (a >> 2) & 1; st.P = a >> 3; st.ones = 0; st.icnt = 0; break;
               case 7: st.ocnt = a & 15; break;
-              case 8: {                                   // end of a USB packet: SE0, SE0, J, then let go
-                const q = (pin + 1) & 7;
-                if (pt0 !== 0) { stall = true; timing = true; }
-                else if (st.ep === 0 && (st.mode & 1) && st.ones === 6) {
-                  st.lvl ^= 1; drive(pin, st.lvl); drive(q, st.lvl ^ 1); st.ones = 0; ptNext = (st.P - 1) & 63; stall = true; timing = true;
-                } else if (st.ep === 0) { drive(pin, 0); drive(q, 0); st.ep = 1; ptNext = (2 * st.P - 1) & 63; stall = true; timing = true; }
-                else if (st.ep === 1) { drive(pin, 1); drive(q, 0); st.ep = 2; ptNext = (st.P - 1) & 63; stall = true; timing = true; }
-                else { st.oe &= ~((1 << pin) | (1 << q)); st.lvl = 1; st.ep = 0; }
-                break;
-              }
               case 9: rx.push(st.b); rec.pushed = st.b; break;
               case 10: st.sen = (a >> 4) & 1; st.spin = a & 7; st.sod = (a >> 3) & 1; break;
-              default: stall = true; halted = true;
+              default: stall = true; halted = true;     // reserved: 3-6, 8, 11-15
             }
           }
         }
@@ -392,7 +298,6 @@
         if (stall) rec.kind = 'stall';
         else { rec.kind = 'exec'; st.dly = post; st.pc = hold ? pc : next; st.last = pc; st.wc = 0; }
       }
-      st.pt = ptNext;
       // resolve the bus: the engine's drive plus whatever the outside world drives
       const ext = world.drive(t);
       let v = 0, bad = false;
@@ -419,7 +324,7 @@
       else {
         rec.who = who;
         Object.assign(rec, { bus: v, x: st.x, y: st.y, osr: st.osr, isr: st.isr, b: st.b, out: st.out, oe: st.oe, nextPc: st.pc, dly: st.dly,
-          pt: st.pt, lvl: st.lvl, ones: st.ones, icnt: st.icnt, ocnt: st.ocnt, crc: st.crc, ep: st.ep });
+          icnt: st.icnt, ocnt: st.ocnt });
         trace.push(rec);
       }
       if (halted) { if (!lite) rec.halt = true; break; }
@@ -559,7 +464,7 @@
     };
   }
 
-  // I2C target that accepts writes and reads (moved here from test/engine/common.js so the page can use it).
+  // I2C target that accepts writes and reads (moved here from test/common.js so the page can use it).
   //   data: bytes it returns when read (cycles).  stretch: ticks it holds SCL low after every
   //   acknowledge clock.  refuse: 'reg' or 'read' makes it not acknowledge that byte.
   function i2cTarget(pins, addr7, data, stretch, refuse) {
@@ -639,169 +544,6 @@
       if (sdaCh) lastSdaChange = t;
     }
     return r;
-  }
-
-  // ---------- checksums (CRC RevEng catalogue parameters; checked against its "check" values in the tests) ----------
-  const bitsOf = bytes => bytes.flatMap(B => [0, 1, 2, 3, 4, 5, 6, 7].map(i => (B >> i) & 1));   // LSB first
-  const crcBits = (bits, rpoly, init, xorout) => {
-    let r = init;
-    for (const b of bits) { const fb = (r ^ b) & 1; r >>>= 1; if (fb) r ^= rpoly; }
-    return (r ^ xorout) >>> 0;
-  };
-  const crc5usb = bits => crcBits(bits, 0x14, 0x1f, 0x1f);                       // CRC-5/USB
-  const crc16usb = bytes => crcBits(bitsOf(bytes), 0xA001, 0xffff, 0xffff);      // CRC-16/USB
-  const crc32 = bytes => crcBits(bitsOf(bytes), 0xEDB88320, 0xffffffff, 0xffffffff);  // CRC-32/ISO-HDLC (Ethernet)
-  const numBits = (v, n) => Array.from({ length: n }, (_, i) => (v >> i) & 1);
-  const packBits = bits => { const out = []; for (let i = 0; i < bits.length; i += 8) { let v = 0; for (let k = 0; k < 8 && i + k < bits.length; k++) v |= bits[i + k] << k; out.push(v); } return out; };
-
-  // ---------- USB low speed, the host computer's half (encoding and decoding the engine leaves to it) ----------
-  const USB = {
-    PID: { OUT: 1, IN: 9, SOF: 5, SETUP: 13, DATA0: 3, DATA1: 11, ACK: 2, NAK: 10, STALL: 14 },
-    pidByte: pid => pid | ((~pid & 15) << 4),
-    pidBits: pid => numBits(USB.pidByte(pid), 8),
-    token: (pid, addr, endp) => { const f = [...numBits(addr, 7), ...numBits(endp, 4)]; return [...USB.pidBits(pid), ...f, ...numBits(crc5usb(f), 5)]; },
-    data: (pid, bytes) => [...USB.pidBits(pid), ...bitsOf(bytes), ...numBits(crc16usb(bytes), 16)],
-    handshake: pid => USB.pidBits(pid),
-    // packet bits (after SYNC) -> line levels, 1 = J, 0 = K: SYNC, bit stuffing, NRZI from idle J
-    line(bits) {
-      const all = [0, 0, 0, 0, 0, 0, 0, 1, ...bits], stuffed = [];
-      let ones = 0;
-      for (const b of all) { stuffed.push(b); ones = b ? ones + 1 : 0; if (ones === 6) { stuffed.push(0); ones = 0; } }
-      let lv = 1;
-      return stuffed.map(b => (lv = b ? lv : lv ^ 1));
-    },
-    // levels (J/K, ending before SE0) -> { pid, fields } or { error }
-    parse(levels) {
-      const bits = []; let prev = 1, ones = 0, skip = false;
-      for (const s of levels) {
-        const b = s === prev ? 1 : 0; prev = s;
-        if (skip) { if (b) return { error: 'bit stuffing broken' }; skip = false; ones = 0; continue; }
-        bits.push(b); ones = b ? ones + 1 : 0; if (ones === 6) skip = true;
-      }
-      if (bits.slice(0, 8).join('') !== '00000001') return { error: 'no SYNC' };
-      const body = bits.slice(8), val = (from, n) => body.slice(from, from + n).reduce((v, b, i) => v | (b << i), 0);
-      const pid = val(0, 4);
-      if (val(4, 4) !== (~pid & 15)) return { error: 'PID check bits wrong' };
-      const name = Object.keys(USB.PID).find(k => USB.PID[k] === pid) || '?';
-      if (pid === USB.PID.DATA0 || pid === USB.PID.DATA1) {
-        const n = (body.length - 24) / 8;
-        if (n !== Math.floor(n) || n < 0) return { error: `data length ${body.length - 8} bits is not whole bytes + CRC` };
-        const bytes = Array.from({ length: n }, (_, i) => val(8 + i * 8, 8));
-        return { pid, name, bytes, crcOk: val(8 + n * 8, 16) === crc16usb(bytes) };
-      }
-      if (body.length === 8) return { pid, name };
-      if (body.length === 24) { const f = body.slice(8, 19); return { pid, name, addr: val(8, 7), endp: val(15, 4), crcOk: val(19, 5) === crc5usb(f) }; }
-      return { error: `odd packet length ${body.length} bits` };
-    },
-    // what firmware/v1/usb.asm wants from the host: kind, PID byte, fields (no coding, no CRC)
-    send: {
-      handshake: pid => [0, USB.pidByte(pid)],
-      data: (pid, bytes) => [1, USB.pidByte(pid), bytes.length, ...bytes],
-      token: (pid, addr, endp, answer) => [answer ? 3 : 2, USB.pidByte(pid), addr, endp],
-    },
-  };
-
-  // A USB low-speed device on D-/D+, written from the line rules: it decodes the host's packets by
-  // their transitions, checks every bit lasts exactly tb ticks, and answers (if reply() says so)
-  // after gap bit times with its own clock off by err (a fraction, e.g. 0.015).
-  function usbDevice(pins, tb, opt) {
-    const m = { last: 'J', lastT: 0, rx: false, segs: [], received: [], events: [], errors: [], tx: null };
-    const state = bus => { const dm = bitOf(bus, pins.dm), dp = bitOf(bus, pins.dp); return dm && !dp ? 'J' : !dm && dp ? 'K' : !dm ? 'SE0' : 'SE1'; };
-    const tbd = tb * (1 + (opt.err || 0));
-    return { model: m,
-      drive(t) {
-        const e = [];
-        if (m.tx && t >= m.tx.start && t < m.tx.end) {
-          const s = m.tx.states[Math.floor((t - m.tx.start) / tbd)];
-          e[pins.dm] = s === 'J' ? 1 : 0; e[pins.dp] = s === 'K' ? 1 : 0;
-        } else e[pins.dp] = 'pd';          // the host's 15 kilohm pull-down; D- has the device's 1.5 kilohm pull-up
-        return e;
-      },
-      observe(t, bus) {
-        if (m.tx && t < m.tx.end + 2) { m.last = 'J'; m.lastT = t; return; }   // our own answer
-        const s = state(bus);
-        if (s === m.last) return;
-        const dur = t - m.lastT;
-        if (m.rx) m.segs.push([m.last, dur]);
-        else if (m.last === 'J' && s === 'K') { m.rx = true; m.segs = []; m.events.push({ t, label: 'SOP', kind: 'cond' }); }
-        if (m.rx && m.last === 'SE0' && s === 'J') {
-          m.rx = false;
-          const levels = [];
-          for (const [st, d] of m.segs.slice(0, -1)) {
-            if (d % tb) m.errors.push(`a ${st} lasted ${d} ticks, not a whole number of ${tb}-tick bits`);
-            for (let k = 0; k < Math.round(d / tb); k++) levels.push(st === 'J' ? 1 : 0);
-          }
-          const se0 = m.segs[m.segs.length - 1][1];
-          if (se0 < 2 * tb - 1 || se0 > 2 * tb) m.errors.push(`end of packet lasted ${se0} ticks, not 2 bits`);
-          const pkt = USB.parse(levels);
-          m.received.push(pkt);
-          m.events.push({ t, label: pkt.error ? 'bad packet: ' + pkt.error : pkt.name + (pkt.bytes ? ' ' + pkt.bytes.map(hex2).join(' ') : ''), kind: pkt.error ? 'nack' : 'byte' });
-          const ans = !pkt.error && opt.reply ? opt.reply(pkt) : null;
-          if (ans) {
-            const states = [...USB.line(ans).map(l => l ? 'J' : 'K'), 'SE0', 'SE0', 'J'];
-            const start = Math.round(t + tb + (opt.gap || 3) * tbd);
-            m.tx = { start, end: Math.round(start + states.length * tbd), states };
-            m.events.push({ t: start, label: 'device answers', kind: 'cond' });
-          }
-        }
-        m.last = s; m.lastT = t;
-      },
-      quiet: t => !m.rx && (!m.tx || t > m.tx.end) };
-  }
-
-  // ---------- Ethernet 10BASE-T, sending: the host's half and an independent receiver ----------
-  const ETH = {
-    // destination, source (6 bytes each), type, payload -> the frame the host gives (padded to 60)
-    body(dst, src, type, payload) {
-      const f = [...dst, ...src, type >> 8, type & 255, ...payload];
-      while (f.length < 60) f.push(0);
-      return f;
-    },
-    // the frame on the wire: body + its CRC-32, lowest byte first (what the receiver should see)
-    withFcs(f) { const c = crc32(f); return [...f, c & 255, (c >>> 8) & 255, (c >>> 16) & 255, c >>> 24]; },
-    // what firmware/v1/eth_tx.asm wants from the host: length (low, high), then the frame
-    hostBytes: f => [f.length & 255, f.length >> 8, ...f],
-  };
-  // Reads the TD+/TD- wires from a trace: frames (decoded and checked) and link pulses.
-  function decodeEth(trace, pins, half) {
-    const lv = x => { const p = bitOf(x.bus, pins.tdp), m = bitOf(x.bus, pins.tdm); return p && !m ? 1 : !p && m ? -1 : 0; };
-    const segs = [];
-    for (let t = 0; t < trace.length; t++) {
-      const v = lv(trace[t]);
-      if (segs.length && segs[segs.length - 1].v === v) segs[segs.length - 1].n++;
-      else segs.push({ v, t, n: 1 });
-    }
-    const frames = [], pulses = [];
-    for (let i = 0; i < segs.length; i++) {
-      if (segs[i].v === 0) continue;
-      let j = i; while (j < segs.length && segs[j].v !== 0) j++;
-      const run = segs.slice(i, j);
-      if (run.length === 1 && run[0].v === 1 && run[0].n <= 2 * half) { pulses.push({ t: run[0].t, n: run[0].n }); i = j; continue; }
-      const f = { t: run[0].t, errors: [] }, halves = [];
-      for (const s of run) { if (s.n % half) f.errors.push(`a level lasted ${s.n} ticks at tick ${s.t}`); for (let k = 0; k < Math.round(s.n / half); k++) halves.push(s.v); }
-      // The frame ends with the start of idle: a high level. Part of the last high run may be the
-      // last data half (a final 1 bit ends high), so take away whatever leaves an even count of halves.
-      const last = run[run.length - 1], L = Math.round(last.n / half);
-      const idleH = last.v !== 1 ? 0 : (halves.length - L) % 2 === 0 ? L : L - 1;
-      if (last.v !== 1) f.errors.push('frame does not end with a high start of idle');
-      f.idle = idleH * half;
-      halves.length -= idleH;
-      const bits = [];
-      for (let k = 0; k + 1 < halves.length; k += 2) {
-        if (halves[k] === -1 && halves[k + 1] === 1) bits.push(1);
-        else if (halves[k] === 1 && halves[k + 1] === -1) bits.push(0);
-        else { f.errors.push(`no transition in the middle of bit ${k / 2}`); break; }
-      }
-      const bytes = packBits(bits);
-      f.preambleOk = bytes.slice(0, 8).join() === [0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0xD5].join();
-      f.frame = bytes.slice(8);
-      const body = f.frame.slice(0, -4), fcs = f.frame.slice(-4);
-      const c = crc32(body);
-      f.crcOk = f.frame.length >= 64 && fcs.join() === [c & 255, (c >>> 8) & 255, (c >>> 16) & 255, c >>> 24].join();
-      frames.push(f);
-      i = j;
-    }
-    return { frames, pulses };
   }
 
   const hex2 = n => n.toString(16).toUpperCase().padStart(2, '0');
@@ -1022,126 +764,6 @@ next:   jmp y--, wbyte   side 0         ; after the address: send the register
         set sda, 0       side 1 [3]
         jmp wbyte        side 0
 `,
-    usb: `; USB low speed (1.5 Mbit/s) host. Host sends, per packet: kind, PID, then the fields:
-;   0 handshake          nothing more; no answer
-;   1 data               byte count (0-8), the bytes; answered
-;   2 token              address (0-127), endpoint (0-15); no answer
-;   3 token (IN)         address, endpoint; answered
-; Host gets, per answer: PID, data bytes and their 2 CRC bytes (checked here), then a status:
-; 1 = good, 0 = CRC wrong or no answer within about 19 bits.
-; .div 2: one bit = 20 ticks. While idle, an end of packet every 0.87 ms keeps the device awake.
-.div 2
-.pin dm 0                       ; D- ("pair" drives D+, pin 1, opposite)
-.pin dp 1
-
-idle:   code nrzi, 20           ; line at J, no 1s counted
-        mov y, 2
-outer:  mov x, 255
-inner:  pull y, nowait          ; kind -> y
-        jmp b, go
-        jmp x--, inner   [31]
-        jmp y--, outer
-        eop dm                  ; keep-alive
-        jmp idle
-
-go:     mov osr, 0x80           ; SYNC
-        out dm, lsb, pair, rep
-        pull                    ; PID
-        out dm, lsb, pair, rep
-        jmp y--, notack
-        jmp end                 ; kind 0
-notack: jmp y--, token
-        crc usb16               ; kind 1
-        pull y                  ; byte count
-dnext:  jmp y--, dbyte
-        mov osr, crc            ; CRC-16 low byte
-        out dm, lsb, pair, rep
-        ld y, 1                 ; a data packet is answered
-        jmp crc1
-token:  crc usb5                ; kinds 2 and 3: y = 0 or 1
-        pull                    ; address
-        bits 7
-        out dm, lsb, pair, crc, rep
-        pull                    ; endpoint
-        bits 4
-        out dm, lsb, pair, crc, rep
-crc1:   mov osr, crc            ; CRC-5, or CRC-16 high byte
-        out dm, lsb, pair, rep
-end:    eop dm
-        jmp y--, listen
-        jmp idle
-
-dbyte:  pull
-        out dm, lsb, pair, crc, rep
-        jmp dnext
-
-listen: code hunt, 20           ; skip the answer's SYNC
-        ld y, 11                ; give up after 12 x 32 ticks
-look:   wait change, dm, 32
-        jmp b, sop
-        jmp y--, look
-status: push b
-        jmp idle
-sop:    in dm, lsb, rep         ; PID -> host
-        crc usb16
-data:   in dm, lsb, crc         ; every 8 bits -> host; b = 1 at end of packet
-        jmp b, check
-        jmp data
-check:  wait 1, dm      [31]    ; the device's end of packet...
-        crcok
-        jmp status      [31]    ; ...and 2 bits of quiet before sending again
-`,
-    eth: `; Ethernet 10BASE-T send. Host sends: frame length, low byte then high byte (60-1514), then the
-; frame (destination to the end of the data). The chip adds preamble, Manchester code, CRC-32,
-; the end of frame and link pulses. .div 1: one bit = 6 ticks = 100 ns, 10 Mbit/s.
-.div 1
-.pin tdp 0                      ; TD+ ("pair" drives TD-, pin 1, opposite)
-.pin tdm 1
-
-rest:   set tdp, 0, both        ; idle: 0 V
-idle:   mov y, 110              ; link pulse every 111 x 256 x 34 ticks = 16.1 ms
-outer:  mov x, 255
-inner:  pull x, nowait          ; length low byte -> x
-        jmp b, frame
-        jmp x--, inner   [31]
-        jmp y--, outer
-        set tdp, 1       [4]    ; link pulse: 5 + jmp = 6 ticks, 100 ns
-        jmp rest
-
-frame:  pull y                  ; length high byte now, so the host can queue byte 1
-        crc eth
-        code manchester, 6
-        mov osr, 0x55           ; preamble: 7 x 0x55, unrolled (x and y hold the length)
-        out tdp, lsb, pair, rep
-        mov osr, 0x55
-        out tdp, lsb, pair, rep
-        mov osr, 0x55
-        out tdp, lsb, pair, rep
-        mov osr, 0x55
-        out tdp, lsb, pair, rep
-        mov osr, 0x55
-        out tdp, lsb, pair, rep
-        mov osr, 0x55
-        out tdp, lsb, pair, rep
-        mov osr, 0x55
-        out tdp, lsb, pair, rep
-        mov osr, 0xD5           ; start of frame
-        out tdp, lsb, pair, rep
-next:   jmp x--, byte           ; x bytes, then 256 per y
-        jmp y--, more
-        ld y, 3                 ; CRC-32, 4 bytes
-crcb:   mov osr, crc
-        out tdp, lsb, pair, rep
-        jmp y--, crcb
-        mov osr, 0xFF           ; start of idle: TD+ high
-        code none, 6
-        out tdp, lsb, pair [16] ; 17 + jmp = 18 ticks, 300 ns
-        jmp rest
-more:   mov x, 255
-byte:   pull                    ; at most 5 instructions between bits
-        out tdp, lsb, pair, crc, rep
-        jmp next
-`,
   };
 
   // ---------- v1 scenarios: what the host sends, who is on the other end, and what counts as working ----------
@@ -1243,48 +865,9 @@ byte:   pull                    ; at most 5 instructions between bits
         return [ok, `Engine pushed ${r.rx.map(hx).join(' ')} (${run.n} data bytes, then status 0 = all acknowledged).`];
       },
     },
-    usb: {
-      controls: [
-        { id: 'err', label: 'Device clock error', value: 0, type: 'range', min: -1.5, max: 1.5, step: 0.25, unit: '%' },
-        { id: 'gap', label: 'Device answers after (bit times)', value: 3, type: 'range', min: 2, max: 6.5, step: 0.5, unit: '' },
-        { id: 'report', label: 'Device sends this report (hex)', value: '00 00 04 00 00 00 00 00', type: 'text' },
-      ],
-      build(v, p) {
-        const report = parseHex(v.report);
-        if (report.length > 8) throw 'low speed sends at most 8 data bytes';
-        const tb = Math.round(CLK_HZ / p.div / 1.5e6);
-        const world = usbDevice({ dm: p.pins.dm ?? 0, dp: p.pins.dp ?? 1 }, tb, {
-          err: +v.err / 100, gap: +v.gap,
-          reply: pkt => pkt.name === 'IN' ? USB.data(USB.PID.DATA0, report) : null });
-        const host = [...USB.send.token(USB.PID.IN, 0, 1, true), ...USB.send.handshake(USB.PID.ACK)];
-        return { world, host, report, lat: chipLat(p.div), ticks: 140 * tb + report.length * 9 * tb };
-      },
-      check(r, p, run) {
-        const m = run.world.model;
-        run.events = m.events;
-        const got = m.received.map(k => k.error ? 'bad' : k.name).join(' then ');
-        const c = crc16usb(run.report), want = [USB.pidByte(USB.PID.DATA0), ...run.report, c & 255, c >> 8, 1];
-        const ok = got === 'IN then ACK' && m.errors.length === 0 && r.rx.join() === want.join() && !conflict(r);
-        return [ok, `Device received ${got || 'nothing'}${m.errors.length ? ' (' + m.errors[0] + ')' : ''}; the engine pushed ${r.rx.map(hex2).join(' ') || 'nothing'} (PID, data, CRC, status 1 = CRC good).`];
-      },
-    },
-    eth: {
-      controls: [{ id: 'text', label: 'Payload text (in a broadcast frame)', value: 'Hello from TE-16', type: 'text' }],
-      build(v, p) {
-        const body = ETH.body([255, 255, 255, 255, 255, 255], [0x02, 0x54, 0x45, 0x31, 0x36, 0x00], 0x88B5, [...v.text].map(c => c.charCodeAt(0) & 255));
-        return { world: uartTxWorld(), host: ETH.hostBytes(body), frame: ETH.withFcs(body), lat: chipLat(p.div), ticks: (body.length + 12) * 48 + 400 };
-      },
-      check(r, p, run) {
-        const pins = { tdp: p.pins.tdp ?? 0, tdm: p.pins.tdm ?? 1 }, half = Math.round(CLK_HZ / p.div / 20e6);
-        const d = decodeEth(r.trace, pins, half), f = d.frames[0];
-        run.events = d.frames.map(fr => ({ t: fr.t, label: `frame ${fr.frame.length} bytes ${fr.crcOk ? 'CRC good' : 'CRC BAD'}`, kind: fr.crcOk ? 'byte' : 'nack' }));
-        const ok = d.frames.length === 1 && f.errors.length === 0 && f.preambleOk && f.crcOk && f.frame.join() === run.frame.join() && f.idle === 6 * half;
-        return [ok, f ? `Receiver got a ${f.frame.length}-byte frame: preamble ${f.preambleOk ? 'good' : 'BAD'}, CRC-32 (made by the chip) ${f.crcOk ? 'good' : 'BAD'}, start of idle ${f.idle} ticks${f.errors.length ? '; ' + f.errors[0] : ''}. Link pulses come every 16 ms while idle.` : 'No frame on the wire.'];
-      },
-    },
   };
 
   const api = { CLK_HZ, MEM, NAMES, chipLat, assemble, disasm, simulate, decodeUart, uartTxWorld, uartRxWorld, spiWorld, i2cWorld,
-    i2cTarget, i2cRules, crc5usb, crc16usb, crc32, bitsOf, packBits, CRC_POLY, CRC_INIT, CRC_RESIDUE, USB, usbDevice, ETH, decodeEth, PROGRAMS, PROGRAMS_V1, V1, hex2 };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TE16 = api;
+    i2cTarget, i2cRules, PROGRAMS, PROGRAMS_V1, V1, hex2 };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.polyglot_core = api;
 })(this);

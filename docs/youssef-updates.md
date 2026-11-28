@@ -43,7 +43,7 @@ A running log of what I did, added and changed. Newest first.
 
 - Chip clock 50 to 60 MHz: `info.yaml`, `src/config.json` (16.666 ns), `tools/engine.js`, `firmware/` dividers (UART 37, I2C 60, SPI 2), chip test, docs, `sim.html`. FPGA stays at 50 MHz (board crystal). Engine tests, lint and the chip test pass at 60 MHz.
 - Local copy of the GitHub checks in WSL (`~/harden/ci.sh`, outside the repo): chip build, precheck, gate-level test, docs, FPGA. Needed because GitHub Actions minutes ran out.
-- Beginner-level comments in `src/te16_core.v` (Verilog basics, every signal and instruction); code unchanged.
+- Beginner-level comments in `src/polyglot_core.v` (Verilog basics, every signal and instruction); code unchanged.
 
 ## 2026-11-24
 
@@ -64,5 +64,5 @@ A running log of what I did, added and changed. Newest first.
 
 ## 2026-11-20
 
-- Y-01 to Y-03: engine in `src/te16_core.v` and `src/te16_imem.v`, pin cleaning in `src/pin_sync.v` with its test, twist shortlist. All tests pass on both engines.
+- Y-01 to Y-03: engine in `src/polyglot_core.v` and `src/polyglot_core_imem.v`, pin cleaning in `src/pin_sync.v` with its test, twist shortlist. All tests pass on both engines.
 - `ref-only-learning/engine-explained.md` (the engine from first principles, how to design an instruction set) and `github-teamwork.md` (team rules).

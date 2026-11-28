@@ -1,6 +1,6 @@
-// Replays the software model's per-tick pin inputs into te16_core and prints the engine's
+// Replays the software model's per-tick pin inputs into polyglot_core and prints the engine's
 // state after every tick, plus every byte it takes from or gives to the host.
-// lockstep.js compares this output with the software model line by line.
+// verilog.test.js compares this output with the software model line by line.
 `timescale 1ns/1ps
 `default_nettype none
 module tb_lockstep;
@@ -17,7 +17,7 @@ module tb_lockstep;
   reg pop, psh; reg [7:0] pushed, pulled;
   wire tx_valid = head < ntx;
 
-  te16_core dut(.clk(clk), .rst_n(rst_n), .div(div), .run(run),
+  polyglot_core dut(.clk(clk), .rst_n(rst_n), .div(div), .run(run),
     .prog_we(prog_we), .prog_addr(prog_addr), .prog_data(prog_data),
     .pin_in(pin_in), .pin_out(pin_out), .pin_oe(pin_oe),
     .tx_valid(tx_valid), .tx_data(txb[head[11:0]]), .tx_pop(tx_pop),
@@ -52,14 +52,8 @@ module tb_lockstep;
         if (psh) $fdisplay(f, "push %02x", pushed);
         @(negedge clk);
       end
-`ifdef V1
-      $fdisplay(f, "%0d pc=%0d dly=%0d x=%0d y=%0d osr=%02x isr=%02x b=%0d oe=%02x out=%02x pt=%0d lvl=%0d ones=%0d icnt=%0d ocnt=%0d crc=%08x ep=%0d",
-        t, dut.pc, dut.dly, dut.x, dut.y, dut.osr, dut.isr, dut.b, pin_oe, pin_out,
-        dut.pt, dut.lvl, dut.ones, dut.icnt, dut.ocnt, dut.crc, dut.ep);
-`else
-      $fdisplay(f, "%0d pc=%0d dly=%0d x=%0d y=%0d osr=%02x isr=%02x b=%0d oe=%02x out=%02x",
-        t, dut.pc, dut.dly, dut.x, dut.y, dut.osr, dut.isr, dut.b, pin_oe, pin_out);
-`endif
+      $fdisplay(f, "%0d pc=%0d dly=%0d x=%0d y=%0d osr=%02x isr=%02x b=%0d oe=%02x out=%02x icnt=%0d ocnt=%0d",
+        t, dut.pc, dut.dly, dut.x, dut.y, dut.osr, dut.isr, dut.b, pin_oe, pin_out, dut.icnt, dut.ocnt);
     end
     $fclose(f);
     $finish;

@@ -6,7 +6,7 @@ Rules for two people (and their AI assistants) sharing one repo without stepping
 
 1. **One task, one branch, one pull request.** Never work directly on a branch someone else is using.
 2. **Never push to someone else's branch.** Open a pull request into it and let them merge.
-3. **Run the tests before every push.** `bash test/engine/run.sh`. Red tests never go to a shared branch.
+3. **Run the tests before every push.** `bash test/run.sh`. Red tests never go to a shared branch.
 4. **Small pull requests.** One idea each. Big ones don't get reviewed; they get skimmed.
 5. **Commit only what you mean to.** Look at `git status` and `git diff --staged` before every commit.
 6. **Write down decisions where the other person will see them**, not in chat.
@@ -143,7 +143,7 @@ Chat disappears; these files are read by both people and both assistants at the 
 
 **Don't edit files the other person owns without telling them.** Here: Rohan owns `firmware/`, the assembler and simulator; Youssef owns `src/`, the chip build and the board. If you must touch the other side (a test that moved, a doc that names your file), say so in the pull request.
 
-**Don't edit the reference.** `test/engine/reference/te16_core.v` is the known-good engine the tests compare against. Change it and the tests stop meaning anything.
+**Change the engine and the simulator together.** `test/verilog.test.js` compares `src/polyglot_core.v` with `tools/engine.js` on every tick. (Until 2026-11-28 a separate reference engine played this role; it is retired.)
 
 **A finding before a change.** For the instruction set: write the test result that shows the need in `docs/results.md`, then change it.
 
@@ -161,7 +161,7 @@ git switch youssef/y-09-fpga && git pull
 git switch -c youssef/y-04-pin-wiring
 
 # 2. work, testing as you go
-bash test/engine/run.sh
+bash test/run.sh
 
 # 3. commit in small steps, looking first
 git status
@@ -171,7 +171,7 @@ git commit -m "Wire pin cleaning and the engine to the chip pins" -m "Why... Tes
 
 # 4. bring in anything that changed meanwhile, test again
 git fetch && git merge origin/youssef/y-09-fpga
-bash test/engine/run.sh
+bash test/run.sh
 
 # 5. push your own branch and open the pull request
 git push -u origin youssef/y-04-pin-wiring
@@ -188,11 +188,11 @@ git branch -d youssef/y-04-pin-wiring
 | Thing | Rule |
 | --- | --- |
 | Shared branch | None agreed since `stage-1-revamp` was deleted. Until we pick one, `youssef/y-09-fpga` is the base: it carries every choice so far (optimized core, 60 MHz, 8x4). The examples above use it |
-| Instruction set v1 | `youssef/isa-v1-usb-ethernet`, on top of `youssef/y-09-fpga`. Not agreed with Rohan yet (D-06) |
+| Instruction set v1 | On `pivoted-main`, without USB and Ethernet (cut 2026-11-28; `docs/results.md`) |
 | Rohan's working branch | `thxgiving-break-rohan-01`. Don't push to it; open a pull request into it |
 | Default branch | `main` (older; not where current work happens) |
 | Line endings | LF everywhere (`.gitattributes`). Windows line endings break the assembler |
-| Before every push | `bash test/engine/run.sh` (needs `node`, `iverilog`; `verilator` for lint) |
-| Testing your own Verilog | `ENGINE_V=src/te16_core.v bash test/engine/run.sh` |
+| Before every push | `bash test/run.sh` (needs `node`, `iverilog`; `verilator` for lint) |
+| Testing another Verilog file | `ENGINE_V=path/to/engine.v bash test/run.sh` |
 | Commits and pushes by an assistant | Only when asked |
 | Chip checks | GitHub Actions minutes are used up, so the chip build, precheck and gate-level test run on Youssef's laptop with the same tools. Ask Youssef for a run before merging a change to `src/` |

@@ -1,7 +1,7 @@
 
 3. Printing statistics.
 
-=== te16_core ===
+=== polyglot_core ===
 
    Number of wires:               1727
    Number of wire bits:           2843

@@ -13,7 +13,7 @@ Research for D-06 (extra protocols) and D-01 (our twist), 2026-11-26, done by an
 | 5 | Wait with a time limit | SMBus resets after 35 ms of clock held low; framing by clock idle | Done in v1 (`wait ..., N`) | [TI SLAA249](https://ti.com/lit/pdf/slaa249) |
 | 6 | Auto-baud | LIN: a long break, then 0x55; time the edges to set the speed | An edge-timing counter that loads the divider | [TI SDAA220](https://www.ti.com/document-viewer/lit/html/SDAA220/GUID-BEBF6F02-AE4B-49B7-BB06-2A97BAACE56F) |
 | 7 | One-wire half-duplex UART | Dynamixel servos: send and receive on one wire in turn | Open drain or pin direction | [Robotis](https://emanual.robotis.com/docs/en/dxl/protocol2/) |
-| 8 | 10BASE-T link pulse + Manchester send | Ethernet from pins and 3 resistors | Done in v1 (`eth_tx.asm`) | [kingyoPiyo](https://github.com/kingyoPiyo/Pico-10BASE-T) |
+| 8 | 10BASE-T link pulse + Manchester send | Ethernet from pins and 3 resistors | Built in v1 (`eth_tx.asm`), cut on 2026-11-28 with USB (`docs/results.md`) | [kingyoPiyo](https://github.com/kingyoPiyo/Pico-10BASE-T) |
 | 9 | Side-set | Clock and data in one instruction | Done in v1 | [Pico i2c.pio](https://rust-digger.code-maven.com/src/pio-0.2.1/tests/pico-examples/i2c.pio) |
 | 10 | Wired-AND arbitration (CAN style) | On an open-drain line a 0 wins, so the lowest ID wins with no collision | Compare the bit sent with the bit read back, then branch | [Cornell lecture](https://ocw.ece.cornell.edu/files/2019/06/3140_L05.-Bus-Protocols.pdf) |
 

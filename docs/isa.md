@@ -7,7 +7,7 @@ This page is the contract between the two of us:
 - **Rohan** writes the programs (assembly) for UART send, UART receive, SPI and I2C.
 - **Youssef** writes the Verilog that runs them.
 
-The starting point is the trial engine (reference Verilog in `test/engine/reference/te16_core.v`, assembler and simulator in `tools/engine.js`). Sections 1 to 7 describe it exactly as it is, and it is fully tested (section 8). Your own versions and your own twist go on top of it (sections 9 and 10).
+The starting point was the trial engine. Sections 1 to 7 describe its seven instructions exactly; section 11 is what the engine (`src/polyglot_core.v`, simulator in `tools/engine.js`) adds on top. Section 8 says how it is tested.
 
 ## 1. What the engine has
 
@@ -64,7 +64,7 @@ In the details field, the pin number is always bits 2-0, and bit 3 is always the
 | 5 | `ld x, n` or `ld y, n` | Load a counter with a number from 0 to 127 |
 | 6 | `pull` | Take the next byte from the host into the send register. Stalls if there is none |
 | 6 | `push` | Give the receive register to the host, then clear it |
-| 7 | (not used) | Stops the engine. Kept free for later |
+| 7 | (not used in v0) | v0 stops the engine. v1 uses it as `ctl` (section 11) |
 
 Add `[n]` at the end of any line to hold for `n` extra ticks.
 
@@ -113,7 +113,7 @@ The engine alone is not a chip. These six things sit outside it. All are Verilog
 | Pin drivers | Connect the engine's 8 values to `uio_out`, its 8 "drive" switches to `uio_oe`, and `uio_in` to the pin cleaning | Tiny Tapeout gives 8 two-way pins. Only these can both send and receive |
 | Pull-up resistors | On the board, on the I2C lines (not Verilog) | On I2C nobody drives high. The resistor makes a released line read 1 |
 | Byte queues | A small queue each way between host and engine. The host must grab a received byte on the same clock edge the engine hands it over | That same edge clears the receive register |
-| Program loading | Stop the engine, write all 64 instructions, then start it | Reset does not clear program memory. On a real chip it starts with random contents |
+| Program loading | Reset, write all 64 instructions, set the divider, then start | Reset does not clear program memory (on a real chip it starts with random contents). Stopping keeps `pc` and the pins, so switching programs needs a reset |
 | Host link | Some way for the host to load a program, set the divider, start and stop, and move bytes | **Not decided yet.** The engine's raw connections need 23 wires for loading alone, which the chip does not have |
 
 One more thing to check, not build: the engine does everything for one instruction inside a single 16.7 nanosecond clock. Nobody has measured whether that fits. The first FPGA build will tell us.
@@ -126,18 +126,16 @@ One more thing to check, not build: the engine does everything for one instructi
 - Each extra bit of width costs 64 more flip-flops. Doubling the depth doubles the memory.
 - The largest program (I2C read) uses 51 of the 64, so 64 is the smallest size that works. 32 would not.
 
-For the sprint: keep 64 × 16 in flip-flops, inside `src/te16_core.v`.
+For the sprint: keep 64 × 16 in flip-flops, inside `src/polyglot_core.v`.
 
-## 8. The reference: what is tested and how
-
-The reference is the known-good version. Do not edit it; copy from it.
+## 8. How it is tested
 
 | What | Where |
 | --- | --- |
-| Engine Verilog | `test/engine/reference/te16_core.v` |
+| Engine Verilog | `src/polyglot_core.v` |
 | Assembler and software copy of the engine | `tools/engine.js` (edited directly) |
-| Five programs | `firmware/` (the tested originals are in commit `784b0dc`) |
-| Tests | `test/engine/` |
+| Programs | `firmware/` (the five originals; commit `784b0dc` has them as first written) and `firmware/v1/` |
+| Tests | `test/` |
 | Run and edit programs in a browser, nothing to install | `ref-only-learning/sim.html` |
 
 | Program | Does | Instructions |
@@ -153,18 +151,19 @@ The seven instructions cover all three protocols with no additions. Only one pro
 Run every test with one command (needs `node` and `iverilog`):
 
 ```
-bash test/engine/run.sh
+bash test/run.sh
 ```
 
 What it checks:
 
 | Test | What it proves |
 | --- | --- |
-| Programs | Every byte value, 0 to 255, goes through every program and arrives correctly at a separate model of the other device. UART send: every bit is exactly 14 ticks. UART receive: works when the sender's clock is 5% fast or slow. SPI: data is steady around every clock edge. I2C: all 128 addresses, a target that holds the clock low for 0 to 20 ticks, a target that refuses at each possible point, and the 100 kHz timing rules |
-| Verilog against the software copy | Both run the same program with the same pin inputs. Every register is compared after every tick. Covers the five programs and 400 random programs (5,000 were run once: 3.2 million ticks, no difference) |
-| Broken copies | 32 copies of the Verilog, each with one deliberate bug. The tests catch all 32, which shows the tests can fail |
+| Programs (`test/programs.test.js`) | Every byte value, 0 to 255, goes through every program and arrives correctly at a separate model of the other device. UART send: every bit is exactly 14 ticks. UART receive: works when the sender's clock is 5% fast or slow. SPI: data is steady around every clock edge. I2C: all 128 addresses, a target that holds the clock low for 0 to 20 ticks, a target that refuses at each possible point, and the 100 kHz timing rules. The `firmware/v1/` programs the same way, with the chip's pin delay |
+| Verilog against the software copy (`test/verilog.test.js`) | Both run the same program with the same pin inputs. Every register is compared after every tick. Covers every program in `firmware/` and `firmware/v1/` at 5 divider settings, and 400 random programs |
+| Broken copies (`test/verilog.test.js`) | 45 copies of the Verilog, each with one deliberate bug: 31 in the original instructions, 14 in the v1 additions. The tests catch all 45, which shows they can fail |
 | Control | Reset, stop and start, loading, and the divider at 0 to 5 and at its largest value, 65,535 |
-| Lint | No warnings. Synthesis gives 1,106 flip-flops and no latches |
+| Lint | No Verilator warnings |
+| Chip test (`test/cocotb_test.py`, `cd test && make`) | UART send, UART receive and SPI at 15 MHz through the chip's pins and the loader. Also runs on the gate-level netlist after a chip build |
 
 Known limits:
 
@@ -172,47 +171,33 @@ Known limits:
 - If an I2C target does not answer, the program stops that transfer and starts the next one with whatever byte the host sends next. The host must not send the next transfer's bytes early.
 - `sim.html`'s built-in I2C target only accepts writes, so it cannot show `i2c_read.asm` working. The tests can.
 - UART cannot send and receive at the same time with one engine.
-- Nothing here has run on real hardware. Section 6 is not built.
+- Nothing here has run on real hardware. From section 6, pin cleaning, the pin drivers and a temporary loader are built (`src/project.v`); byte queues and the real host link are not.
 
 ## 9. Where your own work goes
 
-| Yours | Folder | Start from |
-| --- | --- | --- |
-| Programs (Rohan) | `firmware/` | The five programs already there; edit them in place |
-| Engine Verilog (Youssef) | `src/` | `test/engine/reference/te16_core.v` |
-| Assembler and software copy, only if you change the instructions | `tools/engine.js` | Edit it in place |
-
-The same tests run on your versions. Point them at your files:
+| Yours | Where |
+| --- | --- |
+| Programs (Rohan) | `firmware/`, `firmware/v1/` |
+| Engine Verilog (Youssef) | `src/polyglot_core.v` |
+| Assembler and software copy | `tools/engine.js` |
 
 ```
-bash test/engine/run.sh                                      # programs in firmware/
-ENGINE_V=src/te16_core.v               bash test/engine/run.sh
-ENGINE_JS=other/engine.js            bash test/engine/run.sh   # default is tools/engine.js
+bash test/run.sh                                   # everything
+FIRMWARE=some/folder bash test/run.sh              # the five original programs from another folder
+ENGINE_V=other/engine.v bash test/run.sh           # another Verilog engine (the broken copies are skipped)
 ```
-
-They can be combined. Programs always come from `firmware/` (or `FIRMWARE=` another folder); an engine not set uses the reference, so each of you can test alone before the other is finished.
 
 Rules the tests rely on:
 
 - **Programs** keep the five file names and pin numbers of the originals. `i2c_read.asm` keeps one `ld y, 1 ` line for the byte count.
-- **Verilog** has a top module named `te16_core` with the same connections as the reference, and registers named `pc`, `dly`, `x`, `y`, `osr`, `isr`, `b` and `mem`. Splitting it into several files is fine.
-- **Assembler and software copy** keep the same function names as `engine.js`.
-
-Order of work:
-
-| Step | Rohan | Youssef |
-| --- | --- | --- |
-| 1 | Make the five programs in `firmware/` your own, keeping `bash test/engine/run.sh` passing | Write your own engine in `src/`, until `ENGINE_V=...` passes |
-| 2 | Pick the twist together (section 10) | Pick the twist together |
-| 3 | Add the twist to the assembler and software copy; write a program that uses it | Add the twist to the Verilog; build section 6 |
-| 4 | Run all tests with all three settings | Run all tests with all three settings |
-| 5 | Tang board, together | Tang board, together |
+- **Verilog** has a top module named `polyglot_core` with the connections of `src/polyglot_core.v`, and registers named `pc`, `dly`, `x`, `y`, `osr`, `isr`, `b`, `icnt`, `ocnt` and `mem`.
+- **Changing an instruction** means changing `tools/engine.js` and `src/polyglot_core.v` together: `test/verilog.test.js` compares them tick by tick. Its broken copies find their bug sites by exact text in `src/polyglot_core.v`; after an edit, a "SETUP ERROR" means a pattern needs updating.
 
 Fastest way to see real pins move on the board: build one program into the FPGA image first, then add the host link.
 
 ## 10. Your own twist
 
-`ref-only-learning/choices.html` lists every open design choice in detail. This is the short version: what room is left, and what each twist costs.
+`ref-only-learning/choices.html` lists every open design choice in detail. This is the short version: what room is left, and what each twist costs. Written for v0 on 15 November; for the room left now, see the end of section 11.
 
 ### Room left in the instruction word
 
@@ -271,28 +256,25 @@ No change to programs or instructions.
 3. Write a program in `firmware/` that uses it.
 4. Run the tests with all three settings.
 
-The random-program test fills the unused bits with random values, except the bits instruction set v1 uses (section 11): those are cleared until the Verilog has v1, then the mask in `test/engine/lockstep.js` comes out.
+The random-program test (`test/verilog.test.js`) uses only encodings that have a meaning; section 11 lists the rest.
 
-## 11. Instruction set v1 (proposal, branch `youssef/isa-v1-usb-ethernet`)
+## 11. Instruction set v1 (the current engine)
 
-Not agreed with Rohan yet (D-06). Everything here lives in bits v0 leaves at 0, plus instruction 7 (v0's halt). A v0 program assembles to the same words and runs the same way on the v1 engine; the five original programs and the reference stay valid. Findings behind each addition: `docs/results.md`, "Instruction set v1". Sourced protocol facts: `docs/usb-ethernet-facts.md`.
+Everything here lives in bits v0 leaves at 0, plus instruction 7 (v0's halt). A v0 program assembles to the same words and runs the same way on the v1 engine; the five original programs stay valid. Findings behind each addition: `docs/results.md`, "Instruction set v1".
 
-**Goal: the host computer does no protocol work.** It sends payload bytes and counts and reads results. Checksums, line coding, inserted bits, framing, timing, link pulses and keep-alives all happen on the chip. The one exception: a USB answer includes its 2 CRC bytes (already checked) before the status byte.
+**Cut on 2026-11-28:** the checksum unit (CRC-5/USB, CRC-16/USB, CRC-32), the line coder (NRZI with bit stuffing, Manchester, SYNC hunting), the bit clock, `eop`, `wait change`, `pull ..., nowait`, and the USB and Ethernet programs that were their only users. Why, and what it saved: `docs/results.md`, top section. Commit `a366702` has them.
 
 ### Additions to the seven instructions
 
 | Written as | Bits | What it does | Why |
 | --- | --- | --- | --- |
 | `.side pin N [od]`, then `side 0`/`side 1` on every line | bit 12 (delays become 0-15) | Every instruction also sets that pin, in the same tick, also while it stalls; it wins over the instruction's own write. With `od`, `side 1` lets go. The assembler puts the set-up instruction (ctl 10) in slot 0 | The clock pin no longer costs instructions: SPI and I2C bit loops go from 5 instructions to 3 |
-| `out pin, dir, pair` | `out` bit 5 | Also drives pin+1 with the opposite level | USB D-/D+ and Ethernet TD+/TD- must switch in the same tick |
-| `out ..., crc` / `in ..., crc` | `out` bit 6 / `in` bit 4 | The bit also goes into the CRC unit | Checksums on the chip |
-| `out ..., rep` | `out` bit 7 | Repeats until OSR is empty (`ocnt` = 0). `pull` and `mov osr` set 8 bits, `bits n` sets n, `mov osr, crc` sets what is left of the CRC | One instruction sends a byte: UART send 8 to 6 instructions, and USB fits in 64 |
-| `in ..., rep` | `in` bit 5 | Repeats until a byte is complete (or, receiving NRZI, the end of packet) | The same, receiving |
-| `set pin, v, both` | `set` bit 5 | Also sets pin+1 the same way, in the same tick | USB end of packet and Ethernet idle without a one-tick glitch (measured: a K bit 61 ticks long) |
-| `wait lvl, pin, N` | `wait` bit 4; the delay field holds N - 1 | Gives up after N ticks (1-32, or 1-16 with side-set); b = 1 if the level came | A stuck line no longer hangs a program; USB answer timeout |
-| `wait change, pin [, N]` | `wait` bit 5 | Waits for the opposite of the last level read or sent. With a bit clock, the next sample is set half a bit later | USB start of packet |
+| `out pin, dir, pair` | `out` bit 5 | Also drives pin+1 with the opposite level | Differential pairs (RS-485) must switch in the same tick |
+| `out ..., rep` | `out` bit 7 | Repeats until OSR is empty (`ocnt` = 0). `pull` and `mov osr` set 8 bits, `bits n` sets n | One instruction sends a byte: UART send 8 to 6 instructions |
+| `in ..., rep` | `in` bit 5 | Repeats until a byte is complete | The same, receiving |
+| `set pin, v, both` | `set` bit 5 | Also sets pin+1 the same way, in the same tick | Two lines change together, with no one-tick glitch between them |
+| `wait lvl, pin, N` | `wait` bit 4; the delay field holds N - 1 | Gives up after N ticks (1-32, or 1-16 with side-set); b = 1 if the level came | A stuck line no longer hangs a program. A 1-tick limit reads a pin into b without shifting |
 | `pull x`, `pull y` | `pull` bits 2-1 | Loads a counter (8 bits) from the host | Byte counts come from the host, not the program |
-| `pull [x\|y], nowait` | `pull` bit 3 | Never stalls; b = 1 if a byte came (the register is untouched otherwise) | Keep-alive and link-pulse timers keep running while waiting for the host |
 
 ### Instruction 7: `ctl`
 
@@ -302,21 +284,10 @@ Bits 11-8 pick the sub-operation, bits 7-0 are its operand, bit 12 is the side-s
 | --- | --- | --- |
 | 0 | `mov osr, n` | OSR = n, 8 bits to send |
 | 1, 2 | `mov x, n` / `mov y, n` | Load a counter with 0-255 |
-| 3 | `crc usb5` / `usb16` / `eth` / `off` | Start the CRC unit: CRC-5/USB, CRC-16/USB, CRC-32 (RevEng catalogue parameters) |
-| 4 | `crcok` | b = 1 if the CRC unit holds the value left after a correct message plus its CRC, or if nothing went in since `crc` |
-| 5 | `mov osr, crc` | OSR = the next 8 CRC bits, inverted, lowest first; sets how many bits to send |
-| 6 | `code mode, P [, level]` | Line coder: `none`, `nrzi`, `manchester`, `hunt`. P = ticks per bit (0 = no bit clock). Level: the starting line level (default 1) |
 | 7 | `bits n` | Send only n bits from OSR (with `rep`) |
-| 8 | `eop pin` | USB end of packet on pin and pin+1: waits for the bit clock, inserts a last 0 if one is due, SE0 for 2 bits, J for 1 bit, then lets go |
 | 9 | `push b` | Pushes 0 or 1 (a status) to the host |
 | 10 | (from `.side`) | Side-set: on, pin, open drain |
-| 11-15 | | Reserved. The Verilog gives them no meaning (they run as a step that does nothing); the simulator stops on them. Do not use |
-
-### The line coder and bit clock
-
-- **Bit clock.** With P > 0, every `in` and `out` waits until P ticks have passed since the last one. Loop overhead between bits is free as long as it is under P ticks. A waiting `in` that sees its pin differ from what the last `in` saw re-centres: the sample comes half a bit later.
-- **NRZI (USB).** `out`: a 0 flips the line, a 1 keeps it. After six 1s the next `out` sends an inserted 0 first and uses no data. `in`: 1 if the line did not change; inserted 0s are dropped; every 8 bits go straight to the host; b = 1 on SE0 (pin and pin+1 both low). `hunt` first skips a USB SYNC.
-- **Manchester (Ethernet).** `out` sends the opposite of the bit first and changes the line half a bit clock later.
+| 3-6, 8, 11-15 | | Reserved. The Verilog gives them no meaning (they run as a step that does nothing); the simulator stops on them. Do not use |
 
 ### The programs (`firmware/v1/`)
 
@@ -327,13 +298,9 @@ Bits 11-8 pick the sub-operation, bits 7-0 are its operand, bit 12 is the side-s
 | `spi.asm` | 15 (13) | 15 MHz (3.75 MHz) | byte count, bytes |
 | `i2c_write.asm` | 19 (28) | 1 MHz, 400 kHz or 100 kHz by `.div` (100 kHz) | byte count, address, data |
 | `i2c_read.asm` | 39 (51) | the same | address, register, address, byte count |
-| `usb.asm` | 53 (none) | 1.5 Mbit/s, low speed, host side | kind, PID, fields |
-| `eth_tx.asm` | 42 (none) | 10 Mbit/s, 10BASE-T, sending only | length, frame |
 
 **Pins are seen late on the chip.** `pin_sync.v` adds 2 clocks, so at `.div 1` the engine sees a pin 3 ticks after it changes. The v1 tests and pages simulate this (`chipLat` in `tools/engine.js`). It is why `spi.asm` reads each MISO bit one bit later.
 
-**The host link is now the limit.** At 10 Mbit/s Ethernet needs a byte every 48 clocks; the temporary loader moves one in about 185. The chip test runs Ethernet at `.div 8` for that reason. D-02 must fix it.
+Room left after v1: `pull`/`push` 5 bits, `in` 3, `wait` 3, `set` 2 and one mode, `out` 1, ctl sub-operations 3-6, 8 and 11-15. None of them has a meaning in the Verilog, and the random-program test leaves them out.
 
-Room left after v1: `pull`/`push` 4 bits, `in` 2, `wait` 2, `set` 2 and one mode, ctl sub-operations 11-15. The reserved `set` mode 3 and ctl 11-15 have no meaning in the Verilog; the random-program test leaves them out.
-
-Tests: `test/engine/v1.test.js` (programs against independent models), `test/engine/lockstep.js` (the Verilog against the model, every register every tick, including random v1 programs), `test/engine/v1_broken.js` (31 broken copies of the v1 Verilog, each caught), and the chip test (`test/cocotb_test.py`: Ethernet with Python's own CRC-32, SPI at 15 MHz). To watch the programs run: `node tools/watch.js all`, or `ref-only-learning/sim.html`.
+Tests: `test/programs.test.js` (programs against independent models), `test/verilog.test.js` (the Verilog against the model, every register every tick, including random v1 programs, then 45 broken copies), and the chip test (`test/cocotb_test.py`: UART, and SPI at 15 MHz through the pins). To watch the programs run: `node tools/watch.js all`, or `ref-only-learning/sim.html`.

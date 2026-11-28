@@ -4,7 +4,7 @@ A walk through everything built so far, slow enough that you can redo it on pape
 
 Every number here was measured in this repo (tests, assembler output, yosys synthesis, the IHP chip build), first on 2026-11-20 and again on 2026-11-27 for instruction set v1. Where something is an estimate, it says so.
 
-**Two versions of the instruction set.** Parts 1 to 7 teach **v0**, the seven-instruction trial engine: small enough to run by hand, and still the base of everything. **v1** (branch `youssef/isa-v1-usb-ethernet`, `docs/isa.md` section 11) keeps every v0 word as it is and adds side-set, a CRC unit, a line coder and a bit clock, so the chip also speaks USB and Ethernet while the host only sends data. Part 8 explains v1 the same slow way. A v0 program runs unchanged on the v1 engine.
+**Two versions of the instruction set.** Parts 1 to 7 teach **v0**, the seven-instruction trial engine: small enough to run by hand, and still the base of everything. **v1** (`docs/isa.md` section 11) keeps every v0 word as it is and adds side-set, whole-byte shifts and byte counts from the host. Part 8 explains v1 the same slow way. A v0 program runs unchanged on the v1 engine. v1 first also had a CRC unit, a line coder and a bit clock for USB and Ethernet; those were cut on 2026-11-28 (`docs/results.md`).
 
 **How to read it**
 
@@ -14,7 +14,7 @@ Every number here was measured in this repo (tests, assembler output, yosys synt
 | Encode and run a program by hand                   | Parts 3 and 4       |
 | Know exactly what every wire and flip-flop does    | Part 5              |
 | Design your own instruction set and cost it        | Parts 6 and 7       |
-| See how v1 adds USB and Ethernet, and what it cost | Part 8              |
+| See what v1 adds, and what it cost                 | Part 8              |
 | Look up a piece of Verilog or assembly syntax      | Part 9              |
 | Understand every line of the Verilog               | Part 10             |
 | Understand every line of every program             | Part 11             |
@@ -43,7 +43,7 @@ SPI is the same idea with a clock wire next to the data wire. I2C is the same id
 
 So instead of building three protocol circuits, we build **one tiny machine whose whole job is "set a pin, wait exactly N ticks, read a pin"**, and give it a different short program for each protocol.
 
-USB and Ethernet are the same idea plus three chores no short program can do on its own: a checksum over every bit (CRC), a rule for how bits become line changes (line coding), and exact bit timing at 1.5 and 10 million bits per second. v1 adds a small hardware block for each chore (Part 8). The programs still decide everything else.
+v1 first also sent USB and Ethernet, with hardware for the chores a short program cannot do (a checksum over every bit, line coding, exact bit timing). Those blocks served only those two protocols and were cut on 2026-11-28 (Part 8).
 
 ### 1.2 Three ways to build it, and why we chose the third
 
@@ -63,14 +63,14 @@ The Raspberry Pi RP2040 chip has the same kind of block (called PIO). Ours is sm
                    v              |
           +--------------------------------------------+
 program   | program memory: 64 words x 16 bits         |
-loading ->| (inside src/te16_core.v)                    |
+loading ->| (inside src/polyglot_core.v)                    |
           |        | word at address pc                |
           |        v                                   |
           | decode --> do one thing per tick           |
           |            registers: pc, dly, x, y,       |
           |            osr (send), isr (receive), b    |
-          | v1 only:   CRC unit, line coder,           |
-          |            bit clock, side-set pin         |
+          | v1 only:   side-set pin, bit counters      |
+          |            for whole-byte shifts           |
           |               |                ^           |
           +---------------|----------------|-----------+
                           v                |
@@ -126,12 +126,9 @@ Two instructions can wait for the outside world:
 
 While waiting, the instruction **repeats every tick and changes nothing**. When the condition is true it runs for real, and only then does its delay start.
 
-v1 adds three more ways to wait, and one way not to:
+v1 adds one more way to wait:
 
 - `wait 1, pin, N` gives up after N ticks and sets `b` to say whether the level came. A stuck line no longer hangs the program.
-- With the bit clock on (`code ..., P`), `in` and `out` wait for the next bit boundary, P ticks after the last one.
-- `eop` waits through the parts of a USB end of packet.
-- `pull ..., nowait` never waits: `b` = 1 if a byte came. Programs use it to keep a timer running while the host is quiet.
 
 ### 2.4 Turning a protocol speed into numbers
 
@@ -144,10 +141,8 @@ You pick `div` and the number of ticks per bit so that `div × ticks per bit = c
 | SPI (v0)                      | free choice                   | div 2 (33 ns ticks), 8 ticks per bit = 3.75 MHz | exact                                             |
 | UART 3,000,000 (v1)           | 20                            | div 1 × 20 ticks                                | exact                                             |
 | SPI (v1, side-set)            | free choice                   | div 1 × 4 ticks = 15 MHz                        | exact                                             |
-| USB low speed 1.5 Mbit/s (v1) | 40                            | div 2 × bit clock of 20 ticks                   | exact. USB allows 1.5%                            |
-| Ethernet 10 Mbit/s (v1)       | 6                             | div 1 × bit clock of 6 ticks                    | exact. Each half bit is 3 clocks, 50 ns           |
 
-60 MHz divides evenly into USB's and Ethernet's bit times; 50 MHz would not have fit Ethernet (5 clocks per bit, no whole half bit).
+60 MHz also divided evenly into USB's and Ethernet's bit times, while they were in v1; 50 MHz would not have fit Ethernet (5 clocks per bit, no whole half bit).
 
 **On paper:** to hit a speed, factor the clocks per bit into `div × ticks`, keeping ticks small enough that the delay field (0 to 31) can express them. Then check how much time the loop's other instructions eat (Part 4 shows this).
 
@@ -266,15 +261,12 @@ After the stop bit (`set tx,1 [13]`, 14 ticks) come `jmp start` (1), `pull` (1) 
 | `push` never waits | It is a one-clock pulse to the host. If nobody takes it, it is gone |
 | `jmp b` only tests for 1 | Only 4 conditions fit in 2 bits. "b is 0" did not make the cut |
 | The program counter wraps 63 → 0 | pc is 6 bits, and 63 + 1 overflows to 0 |
-| v1: `wait change` waits for the opposite of the **last level read or sent**, not of the pin's level now | The engine keeps one bit, `lvl`, for the line coder anyway; comparing with it is one gate |
-| v1: with the bit clock on, a slow loop body costs nothing, until it is longer than P ticks | `in`/`out` wait for the bit boundary. Past P ticks the bit comes late and the timing breaks |
-| v1: the CRC bytes are sent **without** the `crc` flag | Feeding the CRC its own bytes changes it while it is being sent. The tests caught exactly this |
 
 ---
 
 ## Part 5. The hardware, wire by wire
 
-Files: `src/te16_core.v` (the engine, with its program memory) and `src/pin_sync.v` (pin cleaning). The reference copy the tests trust is `test/engine/reference/te16_core.v`, and it is v0. This part describes v0 and quotes the reference; `src/te16_core.v` is the v1 engine, built the same way, and Part 8.6 lists what it adds.
+Files: `src/polyglot_core.v` (the engine, with its program memory) and `src/pin_sync.v` (pin cleaning). This part describes v0 and quotes the original reference engine (retired on 2026-11-28; the git history has it). `src/polyglot_core.v` is the v1 engine, built the same way, and Part 8.6 lists what it adds.
 
 ### 5.1 Every flip-flop, and why it exists
 
@@ -323,14 +315,14 @@ Each clock, the engine does all of this at once. Nothing is spread over several 
         dly <- dly - 1
 ```
 
-In the reference (`test/engine/reference/te16_core.v`) this is:
+In the original reference engine this is:
 
 - **Fetch**: `wire [15:0] w = mem[pc];`. The memory answers within the same clock.
 - **Decode**: `op = w[15:13]`, `d = w[12:8]`, `a = w[7:0]`, `pin = a[2:0]` and so on. These are only names for wires; they cost no gates.
 - **Stall**: one wire, `stall = (op == 3'd1 && inbit != a[3]) || (op == 3'd6 && !a[0] && !tx_valid) || (op == 3'd7)`.
 - **Execute**: one `always @(posedge clk)` block with one `case` branch per instruction, in the same order as the table in 3.2.
 
-Our v1 engine, `src/te16_core.v`, has the same shape: wires that decide what this tick does (`stall`, `hold`, the pin values), then one clocked block with one `case` branch per instruction.
+Our v1 engine, `src/polyglot_core.v`, has the same shape: wires that decide what this tick does (`stall`, `hold`, the pin values), then one clocked block with one `case` branch per instruction.
 
 The longest chain of logic in one clock is: memory read → decode → pick a pin → stall → exec → choose each register's next value. All of it must settle within one clock, **16.7 ns** at 60 MHz. The IHP chip build measured it, in the slow corner (1.08 V, 125 °C):
 
@@ -359,7 +351,7 @@ Cost: a 16-bit subtractor, a 15-bit zero test and 16 flip-flops. The reference c
 
 ### 5.4 Program memory
 
-Program memory is `reg [15:0] mem [0:63]` inside `src/te16_core.v`: 64 words × 16 bits built from flip-flops.
+Program memory is `reg [15:0] mem [0:63]` inside `src/polyglot_core.v`: 64 words × 16 bits built from flip-flops.
 
 - **Write side**: one word per clock, used only while loading. A small decoder turns the 6-bit address into 64 "write this word" signals (about 150 gates).
 - **Read side**: picking 1 word out of 64 takes a tree of 2-input multiplexers: 63 per bit × 16 bits = **1,008 multiplexers**. Yosys measured exactly 1,008.
@@ -396,9 +388,9 @@ Synthesis (yosys) turns the Verilog into basic gates and flip-flops. Rerun it wi
 | Transistors in those gates | 15,764 (yosys: NAND and NOR = 4 transistors each, NOT = 2) | not remeasured |
 | Transistors including flip-flops | about 40,000 to 45,000. **Estimate**: yosys does not count flip-flops, and a flip-flop is roughly 20 to 26 transistors | |
 
-The first v1 Verilog had more engine logic than memory (2,594 cells); written to the minimum it has 1,435, against 588 for v0. The real chip build tells a milder story, because memory flip-flops are big cells and logic gates are small: v1 is **11% more area** than v0 (156,706 µm² against 140,741 µm², 13.0% of the 8x4 tiles). Command for v1: `yosys -p "read_verilog src/te16_core.v; synth -flatten -top te16_core; stat"`.
+The first v1 Verilog had more engine logic than memory (2,594 cells); written to the minimum it has 1,435, against 588 for v0. The real chip build tells a milder story, because memory flip-flops are big cells and logic gates are small: v1 is **11% more area** than v0 (156,706 µm² against 140,741 µm², 13.0% of the 8x4 tiles). Command for v1: `yosys -p "read_verilog src/polyglot_core.v; synth -flatten -top polyglot_core; stat"`.
 
-To draw the engine at block level, with the memory as one box: `yosys -p "read_verilog src/te16_core.v; proc; opt; show te16_core"`. The memory shows as its read and write cells. The v1 picture is large; zoom in.
+To draw the engine at block level, with the memory as one box: `yosys -p "read_verilog src/polyglot_core.v; proc; opt; show polyglot_core"`. The memory shows as its read and write cells. The v1 picture is large; zoom in.
 
 These are generic gates, not Tiny Tapeout's real cell library. Real area and real timing come from the chip build (task Y-05).
 
@@ -450,9 +442,9 @@ pull   [   op   |    delay     | -| -| -| -| W| x/y | p]
 ctl    [   op   | S|   subop   |     operand 0-255     ]
 ```
 
-New one-letter fields: `R` rep, `C` crc, `P` pair, `H` change, `N` time limit, `B` both, `W` nowait, `S` side-set value. In `pull`, `x/y` picks where the byte goes (osr, x or y).
+New one-letter fields: `R` rep, `P` pair, `N` time limit, `B` both, `S` side-set value. (The diagram also shows `C` crc, `H` change and `W` nowait, which were cut on 2026-11-28; those bits are free again.) In `pull`, `x/y` picks where the byte goes (osr, x or y).
 
-Left after v1: `pull`/`push` 4 bits, `in` 2, `wait` 2, `set` 2 and one mode, `ctl` sub-operations 11-15. Any further addition starts from these. Our Verilog gives the free `set` mode and `ctl` 11-15 no meaning at all, which costs nothing.
+Left after v1: `pull`/`push` 5 bits, `in` 3, `wait` 3, `set` 2 and one mode, `out` 1, `ctl` sub-operations 3-6, 8 and 11-15. Any further addition starts from these. Our Verilog gives all of them no meaning at all, which costs nothing.
 
 ### 6.3 The cost sheet (rules of thumb, from our measurements)
 
@@ -506,7 +498,6 @@ Fastest bit for a loop = (number of instructions in the loop) × (one tick at `d
 | SPI (`out`, `set`, `in`, `set`, `jmp`) | 5 | 83 ns | 12 MHz |
 | SPI with side-set (v1) | 3, held to 4 ticks | 67 ns | 15 MHz |
 
-With v1's bit clock the formula stops mattering for USB and Ethernet: the bit time is P ticks whatever the loop does, as long as the loop fits inside it.
 
 The ceiling is also set by the other side of the wire (UART receive tolerates about 2 to 5% clock error) and by the pin delay (5.5).
 
@@ -541,30 +532,24 @@ This really happened: the optimized core (`youssef/y-09-fpga`) cut x and y to 7 
 
 ---
 
-## Part 8. Instruction set v1: USB and Ethernet, with the host doing nothing
+## Part 8. Instruction set v1: what it adds
 
-Branch `youssef/isa-v1-usb-ethernet`. The full specification is `docs/isa.md` section 11; protocol facts with their sources are in `docs/usb-ethernet-facts.md`. Not agreed with Rohan yet (D-06).
+The full specification is `docs/isa.md` section 11. v1 was first built so the chip could also send USB and Ethernet with the host doing no protocol work. On 2026-11-28 the parts only those two programs used (the CRC unit, the line coder, the bit clock, `eop`, `wait change`, `pull ..., nowait`) were cut, with the two programs (`docs/results.md`). This part describes what is left; commit `a366702` has the rest.
 
-### 8.1 The goal, and the rule that shaped it
+### 8.1 The rule that shaped it
 
-**Goal:** the host sends payload bytes and counts, and reads results. It computes no checksum, inserts no bits, and keeps no timers. Everything protocol-shaped happens on the chip.
-
-**Rule:** v1 may only use bits that v0 leaves at 0, plus op 7. So every v0 program, and the reference engine, stay valid. This is why the new features are flags in spare bits (`rep`, `crc`, `pair`) and sub-operations of one new instruction (`ctl`), rather than a new word layout.
+**Rule:** v1 may only use bits that v0 leaves at 0, plus op 7. So every v0 program stays valid. This is why the new features are flags in spare bits (`rep`, `pair`) and sub-operations of one new instruction (`ctl`), rather than a new word layout.
 
 ### 8.2 What was added, and why
 
 | Added                                     | What it does                                                         | The problem it solves                                                                     |
 | ----------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Side-set (`.side`, `side 0/1`)            | Every instruction also sets one pin, in the same tick                | SPI and I2C spent whole instructions on clock edges                                       |
-| `out ..., pair` / `set ..., both`         | Drive a pin and the next one together (opposite levels, or the same) | USB D-/D+ and Ethernet TD+/TD- must switch in the same tick, or the far end sees a glitch |
-| `out ..., rep` / `in ..., rep`            | One instruction moves a whole byte                                   | 64 slots: USB needs 53 of them even so                                                    |
+| `out ..., pair` / `set ..., both`         | Drive a pin and the next one together (opposite levels, or the same) | A differential pair (RS-485) must switch in the same tick, or the far end sees a glitch   |
+| `out ..., rep` / `in ..., rep`            | One instruction moves a whole byte                                   | 64 slots: UART send drops from 8 instructions to 6                                        |
 | `pull x`, `pull y`, `mov x, n`            | Load a counter from the host or with 0-255                           | Byte counts written into the program                                                      |
-| `pull ..., nowait`                        | Take a byte if one is there, never stall                             | Link-pulse and keep-alive timers must keep running while the host is quiet                |
-| `wait ..., N` / `wait change`             | Give up after N ticks / wait for the line to change                  | A stuck line hung the program; USB packets start with a change, not a level               |
-| CRC unit (`crc`, `crcok`, `mov osr, crc`) | Checksum of every bit sent or received                               | The engine has no arithmetic: a CRC in instructions would be hundreds per byte            |
-| Line coder (`code nrzi/manchester/hunt`)  | Turns bits into line changes and back                                | USB and Ethernet do not send bits as plain levels                                         |
-| Bit clock (`code ..., P`)                 | `in`/`out` happen exactly every P ticks                              | At 6 clocks per Ethernet bit, there is no time for counting instructions                  |
-| `eop pin`, `push b`, `bits n`             | USB end of packet, a status byte, a short final byte                 | Framing and results without the host                                                      |
+| `wait ..., N`                             | Give up after N ticks; `b` says whether the level came               | A stuck line hung the program                                                             |
+| `push b`, `bits n`                        | A status byte, a short final byte                                    | Results and odd-length frames without the host                                            |
 
 ### 8.3 Encoding by hand, again
 
@@ -586,55 +571,6 @@ Side-set, from `firmware/v1/spi.asm` (`.side sck 0`):
 - Slot 0 is `EA10`, put there by the assembler: op 111 (`ctl`), bit 12 = 0, sub-operation 1010 (10, side set-up), operand `0001 0000` = on, not open drain, pin 0.
 - `in miso, msb side 1` is `900A`: op 100, then **bit 12 = 1** (the clock goes high in this same tick), delay 0000, details `0000 1010` (msb, pin 2).
 
-### 8.4 The CRC unit
-
-A CRC (cyclic redundancy check) is a checksum built from shifts and exclusive-ors, one bit at a time, which is exactly what fits next to a shift register. Each bit that goes out or comes in with the `crc` flag does this, in the same tick:
-
-```
-fb  = crc[0] XOR bit
-crc = (crc >> 1) XOR (fb ? polynomial : 0)
-```
-
-| `crc ...` | Used for | Polynomial (reversed form) | Starts at | Correct packet leaves |
-| --- | --- | --- | --- | --- |
-| `usb5` | USB token packets | `0x14` | `0x1F` | `0x06` |
-| `usb16` | USB data packets | `0xA001` | `0xFFFF` | `0xB001` |
-| `eth` | Ethernet frames | `0xEDB88320` | `0xFFFFFFFF` | `0xDEBB20E3` |
-
-The values are the RevEng CRC catalogue's; the tests check the unit against its published check values.
-
-- **Sending:** after the data, `mov osr, crc` loads the next 8 CRC bits, inverted (both standards send the CRC inverted), and the program sends them with plain `out ..., rep`, **without** the `crc` flag.
-- **Receiving:** feed the data **and** its CRC through the unit. If nothing was damaged, the register always ends at the same constant (the last column). `crcok` compares with it and sets `b`. The receiver never has to know where the data ends and the CRC begins.
-
-Hardware: a 32-bit register, a 3-bit count of CRC bytes still to send, and one exclusive-or per bit selected by the polynomial. One unit serves all three checksums.
-
-### 8.5 The line coder and the bit clock
-
-**NRZI (USB).** A 0 is sent as a change of the line, a 1 as no change. After six 1s in a row, the sender inserts a 0 (bit stuffing) so the line keeps changing and the receiver keeps in step. The receiver drops that inserted 0.
-
-```
-bits   1   0   0   1   1   1   1   1   1  [0]  1
-      ____    ____________________________
-line      |___|                           |_______
-```
-
-`[0]` is the stuffed bit: after six 1s the line must change.
-
-The engine counts 1s in `ones` (3 bits); when it reaches 6, the next `out` sends the stuffed 0 and keeps its own bit for the next bit time. Receiving, `code hunt` first skips the USB start pattern (SYNC), then every 8 good bits go to the host by themselves, and `b` = 1 when both wires go low (the end of packet, called SE0).
-
-**Manchester (Ethernet).** Every bit has a change in its middle: a 1 is low then high, a 0 high then low, each half 50 ns. The engine drives the opposite of the bit first and flips the pin half a bit clock later, without an instruction.
-
-```
-bits    1     0     1     1     0
-         ______      ___   ______
-TD+   ___|     |_____|  |__|     |__
-         ^     ^     ^     ^     ^
-```
-
-`^` marks the change in the middle of each bit, the one that carries the data. A change between two bits only sets up the next one.
-
-**The bit clock.** `code mode, P` sets P ticks per bit. A 6-bit counter `pt` counts down; an `in` or `out` waits for it to reach 0, then reloads it with P - 1. So the program's own instructions between two bits are free, as long as they take under P ticks. When a waiting `in` sees its pin change, it reloads `pt` with P/2 - 1: the next sample lands in the middle of the bit. That is how a USB receiver stays in step with a device whose clock is up to 1.5% off.
-
 ### 8.6 What v1 added to the hardware
 
 The v0 registers (5.1), plus:
@@ -643,13 +579,9 @@ The v0 registers (5.1), plus:
 | --- | --- | --- |
 | `wc` | 5 | ticks a timed `wait` has waited |
 | `sen`, `sod`, `spin` | 1 + 1 + 3 | side-set: on, open drain, which pin |
-| `mode`, `bp`, `lvl` | 2 + 5 + 1 | line coder mode (3 = NRZI still skipping a SYNC), bit clock period, last line level |
-| `ones`, `icnt`, `ocnt`, `pt`, `ep` | 3 + 3 + 4 + 6 + 2 | 1s in a row, bits received, bits left to send, bit clock count, end-of-packet step |
-| `mpend`, `mpair`, `mpin` | 1 + 1 + 3 | Manchester's second half: pending, on a pair, which pin |
-| `crcm`, `crc`, `crem`, `fed` | 2 + 32 + 3 + 1 | CRC: which one, the register, bytes left to send, anything fed yet |
-| `prev` | 1 | the level the last `in` saw on its pin, to see changes |
+| `icnt`, `ocnt` | 3 + 4 | bits received, bits left to send |
 
-Together, 80 more flip-flops. Yosys counts 156 in the v1 engine against 76 in v0. (Earlier versions had more: `hunt` had its own flip-flop, now `mode` 3; `prev` kept all 8 pins; `crem` counted bits, not bytes.) In the Verilog, wires before one clocked block decide what each tick does. The result equals `tools/engine.js` after every tick, which the tests check register by register.
+Together, 17 more flip-flops: 93 in the v1 engine against 76 in v0 (yosys also keeps a 6-bit copy of `pc`, 5.6). Before the USB and Ethernet cut there were 156. In the Verilog, wires before one clocked block decide what each tick does. The result equals `tools/engine.js` after every tick, which the tests check register by register.
 
 ### 8.7 The programs
 
@@ -660,21 +592,18 @@ Together, 80 more flip-flops. Yosys counts 156 in the v1 engine against 76 in v0
 | `spi.asm`       | 15 (13)                | 15 MHz (3.75 MHz)                                              | byte count, bytes                      |
 | `i2c_write.asm` | 19 (28)                | 1 MHz, 400 kHz or 100 kHz by `.div` (100 kHz)                  | byte count, address, data              |
 | `i2c_read.asm`  | 39 (51)                | the same                                                       | address, register, address, byte count |
-| `usb.asm`       | 53 (none)              | 1.5 Mbit/s, low speed, host side, with keep-alive              | kind, PID, fields                      |
-| `eth_tx.asm`    | 42 (none)              | 10 Mbit/s, 10BASE-T, sending only, with link pulses            | length, frame                          |
 
 Each file starts with what the host sends and the speed, and comments the lines whose reason the code cannot show. Part 11 walks through each of them, line by line. Watch them run with `node tools/watch.js all`, or in `sim.html`'s v1 tabs.
 
 ### 8.8 What v1 does not do yet
 
-- **The host link is the limit.** Ethernet at 10 Mbit/s needs a byte every 48 clocks; the temporary loader in `src/project.v` moves one in about 185. The chip test runs Ethernet at `.div 8` for that reason. D-02 has to fix it.
-- **One exception to "the host does nothing":** a USB answer includes its 2 CRC bytes (already checked on the chip) before the status byte.
-- **Ethernet receive** needs a comparator on the board, a small hardware decoder and a faster host link: `docs/ethernet-receive.md`.
+- **The host link is the temporary loader:** one byte each way, about 185 clocks per byte (D-02).
+- **USB and Ethernet** were built, then cut on 2026-11-28 (`docs/results.md`); commit `a366702` has them.
 - **Ideas found but not built** (WS2812 LEDs, SPI daisy chains, 1-Wire): `docs/protocol-tricks.md`.
 
 ## Part 9. Syntax reminder
 
-Everything Parts 10 and 11 use, in one place. Every example is a real line from `src/te16_core.v` or `firmware/v1/`.
+Everything Parts 10 and 11 use, in one place. Every example is a real line from `src/polyglot_core.v` or `firmware/v1/`.
 
 ### 9.1 Verilog
 
@@ -685,7 +614,7 @@ Everything Parts 10 and 11 use, in one place. Every example is a real line from 
 
 **A module and its ports**
 
-- `module te16_core ( ... ); ... endmodule` is one block of hardware with a name. The list in brackets is its ports: the wires that cross its edge.
+- `module polyglot_core ( ... ); ... endmodule` is one block of hardware with a name. The list in brackets is its ports: the wires that cross its edge.
 - `input wire [15:0] div` is a 16-bit input. `[15:0]` is the width: bits numbered 15 (left, most significant) down to 0. No width means 1 bit.
 - `output reg [7:0] pin_out` is an output held in flip-flops, because the clocked block assigns it. `output wire tx_pop` is an output made by logic, given its value by an `assign`.
 - Several names can share one declaration: `input wire clk, rst_n, run`.
@@ -755,17 +684,15 @@ label:  instruction operands, flags   side 0  [n]   ; comment
 **Instructions** (`|` separates the choices)
 
 - `jmp label`, `jmp x--, label`, `jmp y--, label`, `jmp b, label`.
-- `wait 0|1, pin` or `wait change, pin`. With a time limit: `wait 1, scl, N` gives up after N ticks (1 to 32, or 1 to 16 with `.side`). A wait with a limit takes no `[n]`: the limit is stored in the delay field.
+- `wait 0|1, pin`. With a time limit: `wait 1, scl, N` gives up after N ticks (1 to 32, or 1 to 16 with `.side`). A wait with a limit takes no `[n]`: the limit is stored in the delay field.
 - `set pin, 0|1|z`, and `set pin, 0|1|z, both` for the pin and the next one together.
-- `out pin, lsb|msb`, then any of: `od` or `pair` (not both), `crc`, `rep`.
-- `in pin, lsb|msb`, then any of: `crc`, `rep`.
+- `out pin, lsb|msb`, then any of: `od` or `pair` (not both), `rep`.
+- `in pin, lsb|msb`, then `rep` if wanted.
 - `ld x|y, 0-127`.
-- `pull`, `pull x`, `pull y`, each with `, nowait` if wanted. `push`, and `push b`.
-- `mov osr|x|y, 0-255`, and `mov osr, crc`.
-- `crc off|usb5|usb16|eth`, and `crcok`.
-- `code none|nrzi|manchester|hunt, P` and an optional `, level`: P is ticks per bit (0 = no bit clock); level is the line's starting level (1 if left out).
-- `bits n` (0 to 8), and `eop pin`.
-- `mov`, `push b`, `crc`, `crcok`, `code`, `bits` and `eop` are all `ctl` (opcode 7). They take no `[n]`, because their delay bits hold the sub-operation, and they take 1 tick (`eop` stalls through its steps).
+- `pull`, `pull x`, `pull y`. `push`, and `push b`.
+- `mov osr|x|y, 0-255`.
+- `bits n` (0 to 8).
+- `mov`, `push b` and `bits` are all `ctl` (opcode 7). They take no `[n]`, because their delay bits hold the sub-operation, and they take 1 tick.
 
 ### 9.3 `side` and `[n]`, step by step
 
@@ -812,16 +739,18 @@ In `900A`: op 4 (`in`), side value 1, delay 0, operand bit 3 = 1 (`msb`), pin 2 
 
 ---
 
-## Part 10. `src/te16_core.v`, line by line
+## Part 10. `src/polyglot_core.v`, line by line
+
+> **Out of date.** This part walks through `src/polyglot_core.v` as it was at commit `a366702`, before USB and Ethernet were cut. The line numbers, and everything about the CRC, the line coder, the bit clock and `eop`, no longer match the file. The remaining instructions work the same way.
 
 The file has two halves. **Lines 1 to 96** declare registers and **wires**: logic that is worked out all the time from the registers and inputs as they are now. **Lines 98 to 193** are **one clocked block**: at each rising edge it stores new register values, using those wires. Every line number below is the file's. The syntax is in 9.1.
 
 ### 10.1 Lines 1-16: the module and its connections
 
 ```verilog
-// TE-16 engine, instruction set v1 (docs/isa.md sections 4 and 11). One instruction per tick.
+// polyglot_core engine, instruction set v1 (docs/isa.md sections 4 and 11). One instruction per tick.
 `default_nettype none
-module te16_core (
+module polyglot_core (
     input  wire        clk, rst_n, run,
     input  wire [15:0] div,               // one tick every div clocks (0 acts as 1)
     input  wire        prog_we,
@@ -839,7 +768,7 @@ module te16_core (
 
 - **1** A comment: what the file is.
 - **2** `` `default_nettype none ``: a misspelled name becomes an error (9.1).
-- **3** The module is called `te16_core`. `src/project.v` and the testbenches connect to it by this name and by the port names below.
+- **3** The module is called `polyglot_core`. `src/project.v` and the testbenches connect to it by this name and by the port names below.
 - **4** `clk` is the 60 MHz clock; flip-flops change only on its rising edge. `rst_n` is reset, active when 0 (the `_n` says "active low"); it acts only at a clock edge. `run` = 1 lets the engine run; 0 freezes it, so the host can load a program safely.
 - **5** `div`: how many clocks make one tick (2.1). 16 bits, so up to 65,535.
 - **6-8** The program write port: on a clock with `prog_we` = 1, the word `prog_data` goes into slot `prog_addr` (0 to 63).
@@ -1326,7 +1255,7 @@ go:     ...                 ; the loop body
         jmp y--, go         ; runs N - 1 more times: N passes in all
 ```
 
-The other way round, used by `usb.asm` and `eth_tx.asm`: test at the top and jump back to the test. That runs exactly N times, N = 0 included, with no extra `jmp` first:
+The other way round (the cut USB and Ethernet programs used it): test at the top and jump back to the test. That runs exactly N times, N = 0 included, with no extra `jmp` first:
 
 ```
 next:   jmp y--, body       ; y = N: N passes, then fall through
@@ -1646,285 +1575,18 @@ next:   jmp y--, wbyte   side 0         ; after the address: send the register
 
 **The Verilog it leans on:** everything `i2c_write` does, plus `pull y` in the middle of a transfer, stalling with `side 0` so SCL is held low while the host thinks (10.23, 9.3); `ld` loading 7 bits (10.22); and `ld x, 0` as a one-tick step: with no `nop` instruction, any instruction that changes nothing useful serves. 51 slots in v0, 39 here.
 
-### 11.8 `usb.asm`: USB low speed host, 53 slots
+### 11.8 Which program uses which v1 choice
 
-**For:** talking to a USB low-speed device (a keyboard or a mouse) as the host. **Host sends, per packet:** its kind, the packet type (PID) byte, then the fields:
+| v1 choice | Its Verilog | UART tx | UART rx | SPI | I2C write | I2C read |
+| --- | --- | --- | --- | --- | --- | --- |
+| `rep` | `hold` keeps `pc` | yes | yes | | | |
+| side-set | the last pin write, every tick | | | yes | yes (open drain) | yes (open drain) |
+| `pull x/y` | `case (a[2:1])` in op 6 | | | yes | yes | yes |
+| timed wait | `wc`, `wend` | | | | | |
+| `pair` / `both` | pin B, `wb` | | | | | |
+| `push b`, `bits` | `ctl` 9, 7 | | | | | |
 
-| Kind | Packet | Then the host sends | Answer expected |
-| --- | --- | --- | --- |
-| 0 | handshake (ACK, NAK, STALL) | nothing | no |
-| 1 | data (DATA0, DATA1) | byte count (0-8), the bytes | yes |
-| 2 | token, no answer (OUT, SETUP) | device address, endpoint | no |
-| 3 | token, answer expected (IN) | device address, endpoint | yes |
-
-**Gets back, per answer:** the PID byte, any data bytes, the 2 CRC bytes (data packets only, already checked), then a status byte: 1 good, 0 bad CRC or no answer.
-
-USB uses two wires, D+ and D-, always at opposite levels while a bit is sent. At low speed the idle state, called J, is D- high (the device's pull-up holds it there), and K is the opposite. Bits are sent as changes (NRZI): a 0 flips the line, a 1 keeps it, and after six 1s in a row a 0 is inserted so the line keeps changing. A packet is SYNC (00000001), a PID, the fields, a CRC, and an end of packet: both wires low (SE0) for 2 bits, then J. While idle, the host must send an end of packet at least every 1 ms (keep-alive), or the device goes to sleep after 3 ms.
-
-```
-; USB low speed (1.5 Mbit/s) host. Host sends, per packet: kind, PID, then the fields:
-;   0 handshake          nothing more; no answer
-;   1 data               byte count (0-8), the bytes; answered
-;   2 token              address (0-127), endpoint (0-15); no answer
-;   3 token (IN)         address, endpoint; answered
-; Host gets, per answer: PID, data bytes and their 2 CRC bytes (checked here), then a status:
-; 1 = good, 0 = CRC wrong or no answer within about 19 bits.
-; .div 2: one bit = 20 ticks. While idle, an end of packet every 0.87 ms keeps the device awake.
-.div 2
-.pin dm 0                       ; D- ("pair" drives D+, pin 1, opposite)
-.pin dp 1
-
-idle:   code nrzi, 20           ; line at J, no 1s counted
-        mov y, 2
-outer:  mov x, 255
-inner:  pull y, nowait          ; kind -> y
-        jmp b, go
-        jmp x--, inner   [31]
-        jmp y--, outer
-        eop dm                  ; keep-alive
-        jmp idle
-
-go:     mov osr, 0x80           ; SYNC
-        out dm, lsb, pair, rep
-        pull                    ; PID
-        out dm, lsb, pair, rep
-        jmp y--, notack
-        jmp end                 ; kind 0
-notack: jmp y--, token
-        crc usb16               ; kind 1
-        pull y                  ; byte count
-dnext:  jmp y--, dbyte
-        mov osr, crc            ; CRC-16 low byte
-        out dm, lsb, pair, rep
-        ld y, 1                 ; a data packet is answered
-        jmp crc1
-token:  crc usb5                ; kinds 2 and 3: y = 0 or 1
-        pull                    ; address
-        bits 7
-        out dm, lsb, pair, crc, rep
-        pull                    ; endpoint
-        bits 4
-        out dm, lsb, pair, crc, rep
-crc1:   mov osr, crc            ; CRC-5, or CRC-16 high byte
-        out dm, lsb, pair, rep
-end:    eop dm
-        jmp y--, listen
-        jmp idle
-
-dbyte:  pull
-        out dm, lsb, pair, crc, rep
-        jmp dnext
-
-listen: code hunt, 20           ; skip the answer's SYNC
-        ld y, 11                ; give up after 12 x 32 ticks
-look:   wait change, dm, 32
-        jmp b, sop
-        jmp y--, look
-status: push b
-        jmp idle
-sop:    in dm, lsb, rep         ; PID -> host
-        crc usb16
-data:   in dm, lsb, crc         ; every 8 bits -> host; b = 1 at end of packet
-        jmp b, check
-        jmp data
-check:  wait 1, dm      [31]    ; the device's end of packet...
-        crcok
-        jmp status      [31]    ; ...and 2 bits of quiet before sending again
-```
-
-| Slot | Word | Instruction | What it does | Ticks |
-| --- | --- | --- | --- | --- |
-| 0 | `E6A5` | `idle: code nrzi, 20` | NRZI, a bit every 20 ticks, line level J, no 1s counted. Every path back to idle passes here, so each packet starts clean | 1 |
-| 1 | `E202` | `mov y, 2` | Keep-alive timer, outer loop: 3 passes | 1 |
-| 2 | `E1FF` | `outer: mov x, 255` | Inner loop: 256 passes | 1 |
-| 3 | `C00C` | `inner: pull y, nowait` | A packet from the host? Its kind goes into y and b = 1. None: b = 0, no stall | 1 |
-| 4 | `00C9` | `jmp b, go` | A packet: send it | 1 |
-| 5 | `1F43` | `jmp x--, inner [31]` | One inner pass is 1 + 1 + 32 = 34 ticks | 32 |
-| 6 | `0082` | `jmp y--, outer` | 3 × 256 × 34 = 26,112 ticks = 0.87 ms | 1 |
-| 7 | `E800` | `eop dm` | Nothing to send for 0.87 ms: an end of packet keeps the device awake | about 3 bits |
-| 8 | `0000` | `jmp idle` | Start the timer again | 1 |
-| 9 | `E080` | `go: mov osr, 0x80` | SYNC: 0x80 sent lowest bit first is 00000001 | 1 |
-| 10 | `60A0` | `out dm, lsb, pair, rep` | 8 bits, NRZI, on D- with D+ opposite, one per 20 ticks | 8 bits |
-| 11 | `C000` | `pull` | The PID byte | 1 |
-| 12 | `60A0` | `out dm, lsb, pair, rep` | Send it | 8 bits |
-| 13 | `008F` | `jmp y--, notack` | Kind is not 0: y − 1, to `notack`. Kind 0 (handshake) falls through | 1 |
-| 14 | `0020` | `jmp end` | Handshake: nothing more to send | 1 |
-| 15 | `0097` | `notack: jmp y--, token` | Kind 2 or 3: y − 1 (now 0 or 1), to `token`. Kind 1 (data) falls through | 1 |
-| 16 | `E302` | `crc usb16` | Start CRC-16: it covers the data, not the PID | 1 |
-| 17 | `C004` | `pull y` | The byte count, 0 to 8 | 1 |
-| 18 | `00A3` | `dnext: jmp y--, dbyte` | A byte left: y − 1, send it (slot 35). None: fall through to the CRC | 1 |
-| 19 | `E500` | `mov osr, crc` | The CRC-16 low byte, inverted | 1 |
-| 20 | `60A0` | `out dm, lsb, pair, rep` | Send it, without the `crc` flag | 8 bits |
-| 21 | `A081` | `ld y, 1` | A data packet is always answered: y = 1 makes `end` listen | 1 |
-| 22 | `001E` | `jmp crc1` | The high byte goes out through the same two lines as CRC-5 | 1 |
-| 23 | `E301` | `token: crc usb5` | Start CRC-5 | 1 |
-| 24 | `C000` | `pull` | The device address | 1 |
-| 25 | `E707` | `bits 7` | Send only 7 bits of it | 1 |
-| 26 | `60E0` | `out dm, lsb, pair, crc, rep` | 7 address bits, also into the CRC | 7 bits |
-| 27 | `C000` | `pull` | The endpoint | 1 |
-| 28 | `E704` | `bits 4` | 4 bits | 1 |
-| 29 | `60E0` | `out dm, lsb, pair, crc, rep` | 4 endpoint bits, into the CRC | 4 bits |
-| 30 | `E500` | `crc1: mov osr, crc` | The last CRC part: CRC-5 (5 bits) or CRC-16's high byte (8 bits); `crem` decides | 1 |
-| 31 | `60A0` | `out dm, lsb, pair, rep` | Send it | 5 or 8 bits |
-| 32 | `E800` | `end: eop dm` | End of packet: an owed stuffed 0, SE0 for 2 bits, J for 1 bit, let go | about 3 bits |
-| 33 | `00A6` | `jmp y--, listen` | y = 1: an answer is expected | 1 |
-| 34 | `0000` | `jmp idle` | No answer: back to idle | 1 |
-| 35 | `C000` | `dbyte: pull` | The next data byte | 1 |
-| 36 | `60E0` | `out dm, lsb, pair, crc, rep` | Send it, into the CRC | 8 bits |
-| 37 | `0012` | `jmp dnext` | Back to the test at the top | 1 |
-| 38 | `E6A7` | `listen: code hunt, 20` | Receive: skip the next SYNC, then decode NRZI | 1 |
-| 39 | `A08B` | `ld y, 11` | 12 tries | 1 |
-| 40 | `3F30` | `look: wait change, dm, 32` | Wait up to 32 ticks for D- to leave J (the answer's SYNC begins). b = 1 if it did; the next sample is set half a bit later | up to 32 |
-| 41 | `00ED` | `jmp b, sop` | The answer started | 1 |
-| 42 | `00A8` | `jmp y--, look` | Try again: 12 × 32 ticks is about 19 bits | 1 |
-| 43 | `E900` | `status: push b` | The status byte: b (1 good, 0 bad or no answer) | 1 |
-| 44 | `0000` | `jmp idle` | Back to idle | 1 |
-| 45 | `8020` | `sop: in dm, lsb, rep` | SYNC skipped bit by bit until its final 1, then 8 bits: the PID, which goes straight to the host | SYNC + 8 bits |
-| 46 | `E302` | `crc usb16` | The CRC covers what follows the PID | 1 |
-| 47 | `8010` | `data: in dm, lsb, crc` | One bit: decoded, an inserted 0 dropped, into the CRC; every 8 bits go to the host; b = 1 at SE0 | 1 bit |
-| 48 | `00F2` | `jmp b, check` | End of packet | 1 |
-| 49 | `002F` | `jmp data` | The next bit | 1 |
-| 50 | `3F08` | `check: wait 1, dm [31]` | Wait for D- high again (the device's end of packet finishing), then 31 ticks | 32 + the wait |
-| 51 | `E400` | `crcok` | b = 1 if the CRC is right, or if nothing came after the PID (a handshake) | 1 |
-| 52 | `1F2B` | `jmp status [31]` | 32 more ticks of quiet: at least 2 bits before the next packet. Then the status | 32 |
-
-**How it runs.** At `.div 2` a tick is 1/30 µs, so 20 ticks per bit is 1.5 Mbit/s, exactly low speed. Every `out` and `in` waits for the bit clock, so the `pull`, `jmp` and `mov` instructions between bytes happen inside the 20 ticks of a bit and the line never notices them.
-
-**How the kind is decoded, with no compare instruction.** The kind is in y. `jmp y--, notack` falls through only for kind 0. At `notack` y is kind − 1, so `jmp y--, token` falls through only for kind 1. At `token` y is kind − 2: 0 for OUT and SETUP, 1 for IN. That same number later says whether to listen (`jmp y--, listen`). Two jumps decode four kinds, and the answer flag comes free.
-
-**The Verilog it leans on:**
-
-- **NRZI and stuffing in `out`** (10.9, 10.20): `lvl ~^ ob` turns bits into changes; after six 1s, `stuff` sends a 0 instead, leaves `osr` alone, and `hold` keeps `pc` so the real bit goes next. The program never sees stuffing.
-- **`pair`** (10.12): D+ gets the opposite of D- in the same tick (`vb = ~oval`). Two separate `set`s would leave a tick with both wires equal, which USB reads as part of an end of packet.
-- **The bit clock** (10.6, 10.20): every `out` and `in` waits for `pt` = 0 and reloads it with `bpm1`.
-- **The CRC unit** (10.13, 10.24, 10.25): `crc usb16`/`usb5` start it after SYNC and PID; `mov osr, crc` hands out the inverted bytes, and `crem` says how many. The CRC bytes are sent **without** the `crc` flag: fed back in, they would change the high byte before it is sent. The tests caught exactly that.
-- **`bits n`** (10.24) for the 7-bit address and the 4-bit endpoint.
-- **`pull y, nowait`** (10.23): no stall, so the keep-alive timer keeps counting while the host is quiet.
-- **`eop`** (10.24): one instruction that stalls through its steps, each timed by the bit clock.
-- **`wait change, dm, 32`** (10.8, 10.19): a time limit and a re-centre on success.
-- **NRZI receive in `in`** (10.10, 10.21): changes decoded, SYNC skipped in mode 3, inserted 0s dropped, whole bytes pushed (10.14), and `b` = 1 at SE0.
-- **Re-centring on edges** (10.17, line 114): with it, a device clock 1.5% off still decodes, because NRZI guarantees a change at least every 7 bits.
-- **`crcok`** (10.13): data plus a correct CRC always leaves the same constant, so the receiver never has to know where the data ends.
-
-### 11.9 `eth_tx.asm`: Ethernet 10BASE-T send, 42 slots
-
-**For:** sending Ethernet frames on a twisted pair through a few resistors, with no Ethernet chip. **Host sends:** the frame length (low byte, high byte), then the frame from the destination address to the end of the data, padded to 60 bytes. **Gets back:** nothing. The chip adds the preamble, the CRC-32, the end of frame and the link pulses.
-
-10BASE-T sends 10 Mbit/s on one pair, TD+ and TD-, always at opposite levels while sending. Every bit has a change in its middle (Manchester code): a 1 is low then high, a 0 high then low, each half 50 ns. A frame is 7 bytes of 0x55 (the preamble), 0xD5 (the start of frame), the frame itself, and a CRC-32. After it the line goes high for about 3 bit times, then 0 V. While idle, a 100 ns link pulse every 16 ms ± 8 ms tells the other end a cable is there.
-
-```
-; Ethernet 10BASE-T send. Host sends: frame length, low byte then high byte (60-1514), then the
-; frame (destination to the end of the data). The chip adds preamble, Manchester code, CRC-32,
-; the end of frame and link pulses. .div 1: one bit = 6 ticks = 100 ns, 10 Mbit/s.
-.div 1
-.pin tdp 0                      ; TD+ ("pair" drives TD-, pin 1, opposite)
-.pin tdm 1
-
-rest:   set tdp, 0, both        ; idle: 0 V
-idle:   mov y, 110              ; link pulse every 111 x 256 x 34 ticks = 16.1 ms
-outer:  mov x, 255
-inner:  pull x, nowait          ; length low byte -> x
-        jmp b, frame
-        jmp x--, inner   [31]
-        jmp y--, outer
-        set tdp, 1       [4]    ; link pulse: 5 + jmp = 6 ticks, 100 ns
-        jmp rest
-
-frame:  pull y                  ; length high byte now, so the host can queue byte 1
-        crc eth
-        code manchester, 6
-        mov osr, 0x55           ; preamble: 7 x 0x55, unrolled (x and y hold the length)
-        out tdp, lsb, pair, rep
-        mov osr, 0x55
-        out tdp, lsb, pair, rep
-        mov osr, 0x55
-        out tdp, lsb, pair, rep
-        mov osr, 0x55
-        out tdp, lsb, pair, rep
-        mov osr, 0x55
-        out tdp, lsb, pair, rep
-        mov osr, 0x55
-        out tdp, lsb, pair, rep
-        mov osr, 0x55
-        out tdp, lsb, pair, rep
-        mov osr, 0xD5           ; start of frame
-        out tdp, lsb, pair, rep
-next:   jmp x--, byte           ; x bytes, then 256 per y
-        jmp y--, more
-        ld y, 3                 ; CRC-32, 4 bytes
-crcb:   mov osr, crc
-        out tdp, lsb, pair, rep
-        jmp y--, crcb
-        mov osr, 0xFF           ; start of idle: TD+ high
-        code none, 6
-        out tdp, lsb, pair [16] ; 17 + jmp = 18 ticks, 300 ns
-        jmp rest
-more:   mov x, 255
-byte:   pull                    ; at most 5 instructions between bits
-        out tdp, lsb, pair, crc, rep
-        jmp next
-```
-
-| Slot | Word | Instruction | What it does | Ticks |
-| --- | --- | --- | --- | --- |
-| 0 | `4020` | `rest: set tdp, 0, both` | TD+ and TD- low in the same tick: 0 V, the idle line | 1 |
-| 1 | `E26E` | `idle: mov y, 110` | Link-pulse timer, outer loop: 111 passes | 1 |
-| 2 | `E1FF` | `outer: mov x, 255` | Inner loop: 256 passes | 1 |
-| 3 | `C00A` | `inner: pull x, nowait` | A frame? Its length low byte goes into x, b = 1. None: b = 0 | 1 |
-| 4 | `00C9` | `jmp b, frame` | Send the frame | 1 |
-| 5 | `1F43` | `jmp x--, inner [31]` | One inner pass is 34 ticks | 32 |
-| 6 | `0082` | `jmp y--, outer` | 111 × 256 × 34 ticks = 16.1 ms | 1 |
-| 7 | `4408` | `set tdp, 1 [4]` | Link pulse: TD+ high | 5 |
-| 8 | `0000` | `jmp rest` | TD+ still high for this tick (5 + 1 = 6 ticks = 100 ns), then `rest` brings it low | 1 |
-| 9 | `C004` | `frame: pull y` | The length high byte, taken now so the host can load the first frame byte during the preamble (the host link holds one byte) | 1, plus the wait |
-| 10 | `E303` | `crc eth` | Start CRC-32 | 1 |
-| 11 | `E636` | `code manchester, 6` | Manchester, a bit every 6 ticks, the middle change 3 ticks in | 1 |
-| 12-25 | `E055`, `60A0` | `mov osr, 0x55` and `out tdp, lsb, pair, rep`, 7 times | Preamble: 56 bits of 1010…, written out because x and y hold the length and no counter is left | 7 × 8 bits |
-| 26 | `E0D5` | `mov osr, 0xD5` | Start of frame: 10101011, lowest first | 1 |
-| 27 | `60A0` | `out tdp, lsb, pair, rep` | Send it | 8 bits |
-| 28 | `0067` | `next: jmp x--, byte` | A byte left in this count: x − 1, send it (slot 39) | 1 |
-| 29 | `00A6` | `jmp y--, more` | x ran out: 256 more if y is not 0 | 1 |
-| 30 | `A083` | `ld y, 3` | The frame is out: CRC-32 next, 4 bytes | 1 |
-| 31 | `E500` | `crcb: mov osr, crc` | The next CRC byte, inverted, lowest first | 1 |
-| 32 | `60A0` | `out tdp, lsb, pair, rep` | Send it (no `crc` flag) | 8 bits |
-| 33 | `009F` | `jmp y--, crcb` | 4 bytes | 1 |
-| 34 | `E0FF` | `mov osr, 0xFF` | End of frame: TD+ high… | 1 |
-| 35 | `E634` | `code none, 6` | …as a plain bit, but still on the bit clock, so it starts exactly when the last CRC bit ends | 1 |
-| 36 | `7020` | `out tdp, lsb, pair [16]` | TD+ high, TD- low | 17 |
-| 37 | `0000` | `jmp rest` | Still high for this tick: 17 + 1 = 18 ticks = 300 ns, then `rest` brings both low | 1 |
-| 38 | `E1FF` | `more: mov x, 255` | The next 256 bytes (this one and 255 more) | 1 |
-| 39 | `C000` | `byte: pull` | The next frame byte | 1 |
-| 40 | `60E0` | `out tdp, lsb, pair, crc, rep` | 8 bits, Manchester, into the CRC | 8 bits |
-| 41 | `001C` | `jmp next` | Back to the count test | 1 |
-
-**How it runs.** At `.div 1` a bit is 6 ticks = 100 ns: 10 Mbit/s. The length is a 16-bit number split over x (low byte) and y (high byte): x counts bytes from the top test at `next`, and each time x runs out, y lends 256 more through `more`. Between two bits there are 5 spare ticks, because each `out` waits for the bit clock and then takes 1 tick. Between bytes, `jmp next`, `jmp x--` and `pull` use 3 of them; at a 256-byte boundary `jmp y--` and `mov x` join them, using all 5. No instruction can be added there.
-
-**The Verilog it leans on:**
-
-- **The Manchester middle change needs no instruction** (10.16): `out` sends the opposite of the bit and sets `mpend`; half a bit later, before any instruction runs, the engine flips the pins, even while the next instruction stalls or holds a delay.
-- **The bit clock** (10.6, 10.20) makes the byte loop free, and `code none, 6` keeps it running into the end of the frame.
-- **CRC-32 in the same unit as USB** (10.24): `crc eth` loads the start value and 4 bytes to send. The chip test checks the result against Python's own `zlib.crc32`.
-- **`set ..., both` and `pair`** (10.12): both wires change in the same tick, so idle is a clean 0 V and TD- is always the exact opposite of TD+ while sending. One `rest` ends both the frame and a link pulse; the `jmp rest` before it holds the line for a tick, so both delays are one shorter.
-- **`pull x, nowait`** (10.23): the link-pulse timer keeps running, and the length's low byte lands straight in x.
-- **The host link is the limit, not the engine.** At `.div 1` a `pull` must find a byte every 48 clocks; the temporary loader needs about 185. The chip test runs this program at `.div 8`. A real host link (D-02) must keep up.
-
-### 11.10 Which program uses which v1 choice
-
-| v1 choice | Its Verilog | UART tx | UART rx | SPI | I2C write | I2C read | USB | Ethernet |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `rep` | `hold` keeps `pc` (10.11) | yes | yes | | | | yes | yes |
-| side-set | the last pin write, every tick (10.26) | | | yes | yes (open drain) | yes (open drain) | | |
-| `pull x/y` | `case (a[2:1])` in op 6 (10.23) | | | yes | yes | yes | yes | yes |
-| `nowait` | `b <= tx_valid`, no stall (10.23) | | | | | | yes | yes |
-| timed / `change` wait | `wc`, `wok` (10.8) | | | | | | yes | |
-| `pair` / `both` | pin B, `wb` (10.12) | | | | | | yes | yes |
-| CRC unit | `crc`, `poly`, `crcok` (10.13) | | | | | | CRC-5, CRC-16 | CRC-32 |
-| NRZI / hunt | `ones`, `lvl`, `mode` 3 (10.9, 10.10) | | | | | | yes | |
-| Manchester | `mpend`, flipped at half a bit (10.16) | | | | | | | yes |
-| bit clock | `pt`, `bp`, `gate` (10.6) | | | | | | yes | yes |
-| `eop`, `push b`, `bits` | `ctl` 8, 9, 7 (10.24) | | | | | | yes | |
-
-Every column has at least one v1 choice in it, and every v1 choice is used by a program the tests run on the Verilog. A feature no program uses would be area spent for nothing.
+Timed wait, `pair`/`both`, `push b` and `bits` are not used by these five programs. They stay because they are small and planned uses need them (a 1-Wire presence pulse, a stuck bus, RS-485, status bytes); the random programs in `test/verilog.test.js` still check them against the simulator on every tick.
 
 ---
 
@@ -1932,27 +1594,26 @@ Every column has at least one v1 choice in it, and every v1 choice is used by a 
 
 | Test | What it proves |
 | --- | --- |
-| Programs (`test/engine/programs.test.js`) | Every byte value goes through every v0 program, judged by separate models of the other device (42,662 checks). Needs only `node` |
-| v1 programs (`test/engine/v1.test.js`) | The same for `firmware/v1/`, with the chip's pin delay: USB packets, CRCs and keep-alive timing, Ethernet frames and link-pulse timing (5,234 checks) |
-| Lockstep (`test/engine/lockstep.js`) | The Verilog and the software model run the same program with the same pin inputs, and every register is compared after every tick. 400 random programs by default, 5,000 checked. On the v1 engine it also compares the v1 registers, and the random programs use all eight instructions, with defined encodings only (5,000 checked: 3.5 million ticks) |
-| Broken copies | 32 copies of the reference Verilog, each with one bug. All caught, so the tests can fail. `test/engine/v1_broken.js` does the same with 35 broken copies of the v1 engine; all caught |
+| Programs (`test/programs.test.js`) | Every byte value goes through every program, judged by separate models of the other device: the five v0 programs (42,662 checks) and `firmware/v1/` with the chip's pin delay (4,873 checks). Needs only `node` |
+| Verilog against the model (`test/verilog.test.js`) | The Verilog and the software model run the same program with the same pin inputs, and every register is compared after every tick: every program, and 400 random programs by default using all eight instructions with defined encodings only |
+| Broken copies (`test/verilog.test.js`) | 45 copies of `src/polyglot_core.v`, each with one bug (31 in the original instructions, 14 in v1). All caught, so the tests can fail |
 | Control (`test/testbenches/tb_control.v`) | Reset, stop and start, loading, the divider from 0 to 65,535 |
 | Pin cleaning (`test/testbenches/tb_pinsync.v`) | Every pin arrives exactly 2 clocks late |
 | Lint (`verilator -Wall`) | No warnings |
-| Chip test (`test/cocotb_test.py`) | The whole chip through its pins and loader: 4 tests, including an Ethernet frame whose CRC-32 must equal Python's own, and SPI at 15 MHz. Also run on the chip build's gate netlist (gate-level test) |
+| Chip test (`test/cocotb_test.py`) | The whole chip through its pins and loader: UART send, UART receive, and SPI at 15 MHz. Also run on the chip build's gate netlist (gate-level test) |
 
-One command runs the engine tests: `bash test/engine/run.sh`, and `ENGINE_V=src/te16_core.v` points it at our engine. The chip test is `make` in `test/`.
+One command runs the engine tests: `bash test/run.sh`. The chip test is `make` in `test/`.
 
 ## Part 13. What is done and what is not
 
 | Done | Not yet |
 | --- | --- |
-| Instruction set v0 written down (`docs/isa.md`) | v1 agreed with Rohan (D-06) |
-| Our engine (`src/`), tick-for-tick equal to the reference | Host link: how the host loads programs and moves bytes fast enough (D-02, Y-08) |
+| Instruction set v0 written down (`docs/isa.md`) | The protocol compiler (D-01) |
+| Our engine (`src/polyglot_core.v`), tick-for-tick equal to the simulator | Host link: how the host loads programs and moves bytes fast enough (D-02, Y-08) |
 | Engine connected to the chip pins with a temporary loader (Y-04) | Byte queues between host and engine (Y-07) |
-| Pin cleaning, tested | Ethernet receive |
+| Pin cleaning, tested | `mov` between registers |
 | Chip builds on IHP at 8x4 and 60 MHz: v0 and v1 both pass every check | Anything on real hardware |
-| Instruction set v1 with USB and Ethernet send, in the model, the Verilog and the chip build | The twist (D-01) |
+| Instruction set v1 in the model, the Verilog and the chip build; USB and Ethernet cut (2026-11-28) | |
 | v1 engine and programs cut to the minimum (branch `rtl-redone`) | |
 
 ---
@@ -1967,7 +1628,7 @@ One command runs the engine tests: `bash test/engine/run.sh`, and `ENGINE_V=src/
 | Cell | One basic gate or flip-flop after synthesis |
 | CMOS | The kind of transistor circuit chips are made of. A NAND gate is 4 transistors |
 | Combinational | Logic with no memory: the output follows the inputs within the same clock |
-| CRC | Cyclic redundancy check: a checksum built from shifts and exclusive-ors, one bit at a time. v1 has a unit for USB's two and Ethernet's one |
+| CRC | Cyclic redundancy check: a checksum built from shifts and exclusive-ors, one bit at a time. v1 had a unit for USB's two and Ethernet's one, cut on 2026-11-28 |
 | `ctl` | v1's op 7: a sub-operation in bits 11-8 and an operand in bits 7-0 |
 | Delay field | Bits 12-8 of an instruction: extra ticks to hold after it runs |
 | Divider | Counter that turns 60 MHz clocks into slower ticks |
@@ -1975,7 +1636,7 @@ One command runs the engine tests: `bash test/engine/run.sh`, and `ENGINE_V=src/
 | Host | Whatever feeds the engine bytes and programs (later: a microcontroller on the board) |
 | I2C | Two-wire bus; wires are only ever pulled low, and resistors pull them high |
 | `isr` / `osr` | Receive / send shift registers, one byte each |
-| Line coder | v1: hardware that turns bits into line changes and back (NRZI, Manchester) |
+| Line coder | Hardware that turns bits into line changes and back (NRZI, Manchester). v1 had one, cut on 2026-11-28 |
 | Link pulse | Ethernet: a 100 ns pulse every 16 ms ± 8 ms while idle, so the far end knows a cable is there |
 | Lint | A tool that reads code and warns about likely mistakes without running it |
 | Lockstep | Running two versions side by side and comparing them every step |

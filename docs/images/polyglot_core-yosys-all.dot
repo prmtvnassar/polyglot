@@ -1,5 +1,5 @@
-digraph "te16_core" {
-label="te16_core";
+digraph "polyglot_core" {
+label="polyglot_core";
 rankdir="LR";
 remincross=true;
 n1640 [ shape=diamond, label="b", color="black", fontcolor="black"];
