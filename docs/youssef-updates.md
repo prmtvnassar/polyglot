@@ -2,6 +2,25 @@
 
 A running log of what I did, added and changed. Newest first.
 
+## 2026-11-28
+
+- **v1 register cleanup: 8 fewer flip-flops (1,198 to 1,190), same programs.** Decisions and why:
+  - **`hunt` became `mode` 3** ("NRZI, still skipping SYNC"; it drops to 1 when SYNC ends). Why: `mode` had an unused value, and NRZI is now just `mode[0]`, which reads more simply.
+  - **`prev` went from 8 bits to 1**: the level the last `in` saw on its pin, updated on every tick an `in` is tried. Why: only the `in`'s own pin was ever compared. Not "the named pin every tick": in the USB loop a `jmp` runs between samples, and its "pin" field is part of its address. Difference: after another instruction, an `in` now compares with the last `in` tick, so it also sees an edge that came during that instruction. USB receive still passes against the device model.
+  - **Not done**, though possible: Manchester's pin in the side-set registers (−4) and dropping `crem` (−6). Why: they save 10 flip-flops but make the code harder to read and add traps (a program using both features would silently break).
+- **Verilog tidy-up (`13ff581`).** The CRC update was written three times and the `out` pin pair four times; each is now written once. Every file got step-by-step comments (a reading guide, the 7 steps of a tick, each register and instruction). Why: the file was unreadable; the duplicates were the only real cuts an over-engineering audit found. yosys formal equivalence proved the logic unchanged against the last commit.
+- **Chip build of `13ff581`: timing margin 1.74 to 3.38 ns (about 67 to 75 MHz)**, 163,463 µm², 0 layout errors. Why it matters: merging duplicated logic shortened the slowest paths, which yosys cell counts (−215) could not show. Lesson: judge every Verilog change by the chip build. Precheck and gate-level test did not run (laptop ran out of memory).
+- **Layout pictures**: `tools/render_gds.py` draws a build's GDS in the IHP layer colours; v1 in `docs/images/chip-v1-13ff581*.png`. Why: the GDS itself is generated and never committed.
+- Yosys on the chip top and the FPGA top, and Verilator `-Wall`: no errors. The one warning (`project.v` is not named after its module) is required by Tiny Tapeout.
+- Learning files checked against the code: the divider snippet, the yosys command, a flip-flop split and leftover 50 MHz numbers were wrong; fixed.
+
+## 2026-11-27
+
+- Committed and pushed instruction set v1 (`fc80510`) after the engine tests passed on both engines.
+- Branch cleanup. Deleted the local-only branches `REF-01-uart-tx`, `stage-1-revamp`, `week1_tasks_rohan`, `youssef-engine-pinsync` (backup: `D:\protocol-emulator-old-branches.bundle`) and `master` on GitHub (no commits of its own; backup `D:\protocol-emulator-master.bundle`). Why: stale copies confused which branch is current. GitHub now has `main`, `thxgiving-break-rohan-01`, `youssef/y-09-fpga`, `youssef/isa-v1-usb-ethernet`.
+- Learning files updated for v1 without new files: `engine-explained.md` (Part 8 on v1, Part 9 on every program and the Verilog it depends on, diagrams redrawn in plain ASCII), v1 notes in `choices.html`, current branches in `github-teamwork.md`.
+- Ethernet receive stays a proposal (`docs/ethernet-receive.md`). It needs D-06 (do we want it), D-02 sized for 1.25 MB/s, a Manchester decoder before the December 13 freeze, and a comparator on the board. D-02 and D-06 are decided with Rohan.
+
 ## 2026-11-26
 
 - Instruction set v1 on `youssef/isa-v1-usb-ethernet` (`docs/isa.md` section 11), with the Verilog. Decisions and why:

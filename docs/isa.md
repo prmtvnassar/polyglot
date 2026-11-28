@@ -314,7 +314,7 @@ Bits 11-8 pick the sub-operation, bits 7-0 are its operand, bit 12 is the side-s
 
 ### The line coder and bit clock
 
-- **Bit clock.** With P > 0, every `in` and `out` waits until P ticks have passed since the last one. Loop overhead between bits is free as long as it is under P ticks. A waiting `in` that sees its pin change re-centres: the sample comes half a bit after the change.
+- **Bit clock.** With P > 0, every `in` and `out` waits until P ticks have passed since the last one. Loop overhead between bits is free as long as it is under P ticks. A waiting `in` that sees its pin differ from what the last `in` saw re-centres: the sample comes half a bit later.
 - **NRZI (USB).** `out`: a 0 flips the line, a 1 keeps it. After six 1s the next `out` sends an inserted 0 first and uses no data. `in`: 1 if the line did not change; inserted 0s are dropped; every 8 bits go straight to the host; b = 1 on SE0 (pin and pin+1 both low). `hunt` first skips a USB SYNC.
 - **Manchester (Ethernet).** `out` sends the opposite of the bit first and changes the line half a bit clock later.
 

@@ -228,7 +228,7 @@
     prog.words.forEach((w, i) => { mem[i] = w; });
     const st = { pc: 0, dly: 0, x: 0, y: 0, osr: 0, isr: 0, b: 0, out: 0, oe: 0, last: 0, wc: 0,
       sen: 0, spin: 0, sod: 0,                               // side-set configuration
-      mode: 0, hunt: 0, P: 0, lvl: 0, ones: 0, icnt: 0, ocnt: 0, pt: 0, ep: 0,  // line coder and bit clock
+      mode: 0, P: 0, lvl: 0, prev: 1, ones: 0, icnt: 0, ocnt: 0, pt: 0, ep: 0,  // line coder and bit clock
       mpend: 0, mpin: 0, mpair: 0,                           // Manchester: second half still to come
       crcm: 0, crc: 0, crem: 0, fed: 0 };                    // CRC unit
     const txq = hostBytes.slice(), rx = [], hist = [];
@@ -245,7 +245,6 @@
     };
     for (let t = 0; t < maxTicks; t++) {
       const seen = t - lat >= 0 ? hist[t - lat] : 0xff;   // everything pulled up before tick 0
-      const before = t - lat - 1 >= 0 ? hist[t - lat - 1] : 0xff;
       const rec = lite ? {} : { t, seen, txValid: txq.length > 0 };
       const pt0 = st.pt;
       let ptNext = pt0 > 0 ? pt0 - 1 : 0, timing = false;
@@ -260,10 +259,12 @@
         const d = st.sen ? (w >> 8) & 15 : (w >> 8) & 31, sv = (w >> 12) & 1, sub = (w >> 8) & 15;
         const pin = a & 7, inbit = bitAt(seen, pin), paced = st.P !== 0 && (op === 3 || op === 4);
         let next = (pc + 1) % MEM, stall = false, post = d, hold = false, sen = st.sen;
+        const prevIn = st.prev;                      // what the last in saw on its pin
+        if (op === 4) st.prev = inbit;
         if (paced && pt0 !== 0) {
           stall = true; timing = true;
           // a waiting in re-centres on an edge: the next sample comes half a bit after it
-          if (op === 4 && bitAt(seen ^ before, pin)) ptNext = half1();
+          if (op === 4 && inbit !== prevIn) ptNext = half1();
         } else switch (op) {
           case 0: {
             const c = a >> 6;
@@ -293,7 +294,7 @@
           case 3: {
             const msb = (a >> 3) & 1, od = (a >> 4) & 1, pair = (a >> 5) & 1, crc = (a >> 6) & 1, rep = a >> 7;
             const q = (pin + 1) & 7;
-            if (st.mode === 1 && st.ones === 6) {        // NRZI: a 0 after six 1s; no data used
+            if ((st.mode & 1) && st.ones === 6) {        // NRZI (modes 1 and 3): a 0 after six 1s; no data used
               st.lvl ^= 1; drive(pin, st.lvl); if (pair) drive(q, st.lvl ^ 1);
               st.ones = 0; hold = true;
             } else {
@@ -301,7 +302,7 @@
               st.osr = msb ? (st.osr << 1) & 255 : st.osr >> 1;
               if (st.ocnt) st.ocnt--;
               if (crc) crcFeed(bit);
-              if (st.mode === 1) {
+              if (st.mode & 1) {
                 st.lvl = bit ? st.lvl : st.lvl ^ 1;
                 st.ones = bit ? st.ones + 1 : 0;
                 drive(pin, st.lvl); if (pair) drive(q, st.lvl ^ 1);
@@ -319,13 +320,13 @@
             const msb = (a >> 3) & 1, crc = (a >> 4) & 1, rep = (a >> 5) & 1;
             const shift = v => { st.isr = msb ? ((st.isr << 1) | v) & 255 : (st.isr >> 1) | (v << 7); };
             let done = false;
-            if (st.mode === 1) {
+            if (st.mode & 1) {
               const se0 = !inbit && !bitAt(seen, pin + 1);
               st.b = se0 ? 1 : 0;
               if (se0) done = true;
               else {
                 const v = inbit === st.lvl ? 1 : 0;
-                if (st.hunt) { if (v) st.hunt = 0; st.ones = 0; }          // skip SYNC up to its last bit
+                if (st.mode === 3) { if (v) st.mode = 1; st.ones = 0; }          // skip SYNC up to its last bit
                 else if (st.ones === 6) st.ones = 0;                         // a stuffed 0: drop it
                 else {
                   shift(v); st.ones = v ? st.ones + 1 : 0; if (crc) crcFeed(v);
@@ -363,12 +364,12 @@
               case 3: st.crcm = a & 3; st.crc = CRC_INIT[st.crcm]; st.crem = CRC_WIDTH[st.crcm]; st.fed = 0; break;
               case 4: st.b = (!st.fed || st.crc === CRC_RESIDUE[st.crcm]) ? 1 : 0; break;
               case 5: { const n = Math.min(8, st.crem); st.osr = ~st.crc & 255; st.crc >>>= 8; st.crem -= n; st.ocnt = n; break; }
-              case 6: st.mode = (a & 3) === 3 ? 1 : a & 3; st.hunt = (a & 3) === 3 ? 1 : 0; st.lvl = (a >> 2) & 1; st.P = a >> 3; st.ones = 0; st.icnt = 0; break;
+              case 6: st.mode = a & 3; st.lvl = (a >> 2) & 1; st.P = a >> 3; st.ones = 0; st.icnt = 0; break;
               case 7: st.ocnt = a & 15; break;
               case 8: {                                   // end of a USB packet: SE0, SE0, J, then let go
                 const q = (pin + 1) & 7;
                 if (pt0 !== 0) { stall = true; timing = true; }
-                else if (st.ep === 0 && st.mode === 1 && st.ones === 6) {
+                else if (st.ep === 0 && (st.mode & 1) && st.ones === 6) {
                   st.lvl ^= 1; drive(pin, st.lvl); drive(q, st.lvl ^ 1); st.ones = 0; ptNext = (st.P - 1) & 63; stall = true; timing = true;
                 } else if (st.ep === 0) { drive(pin, 0); drive(q, 0); st.ep = 1; ptNext = (2 * st.P - 1) & 63; stall = true; timing = true; }
                 else if (st.ep === 1) { drive(pin, 1); drive(q, 0); st.ep = 2; ptNext = (st.P - 1) & 63; stall = true; timing = true; }

@@ -640,13 +640,13 @@ The v0 registers (5.1), plus:
 | --- | --- | --- |
 | `wc` | 5 | ticks a timed `wait` has waited |
 | `sen`, `sod`, `spin` | 1 + 1 + 3 | side-set: on, open drain, which pin |
-| `mode`, `hunt`, `bp`, `lvl` | 2 + 1 + 5 + 1 | line coder mode, SYNC hunting, bit clock period, last line level |
+| `mode`, `bp`, `lvl` | 2 + 5 + 1 | line coder mode (3 = NRZI still skipping a SYNC), bit clock period, last line level |
 | `ones`, `icnt`, `ocnt`, `pt`, `ep` | 3 + 3 + 4 + 6 + 2 | 1s in a row, bits received, bits left to send, bit clock count, end-of-packet step |
 | `mpend`, `mpair`, `mpin` | 1 + 1 + 3 | Manchester's second half: pending, on a pair, which pin |
 | `crcm`, `crc`, `crem`, `fed` | 2 + 32 + 6 + 1 | CRC: which one, the register, bits left to send, anything fed yet |
-| `prev` | 8 | pin levels at the last tick, to see changes |
+| `prev` | 1 | the level the last `in` saw on its pin, to see changes |
 
-Together, 91 more flip-flops. Yosys counts 168 in the v1 engine against 76 in v0. In the Verilog, every register's next value is worked out in one plain block, in the same order as `tools/engine.js`, so the tests can compare every register after every tick.
+Together, 83 more flip-flops. Yosys counts 160 in the v1 engine against 76 in v0. (Until 2026-11-28 it was 91: `hunt` had its own flip-flop, now `mode` 3, and `prev` kept all 8 pins.) In the Verilog, every register's next value is worked out in one plain block, in the same order as `tools/engine.js`, so the tests can compare every register after every tick.
 
 ### 8.7 The programs
 
@@ -1008,8 +1008,8 @@ check:  wait 1, dm      [31]    ; the device finishes its end of packet
 - **`pull y, nowait`**: `else if (a[3]) n_b = 1'b0;` no byte means no stall, just `b = 0`. So the keep-alive timer keeps counting while the host is quiet. A plain `pull` would stall, the device would see no keep-alive for 3 ms and go to sleep.
 - **`eop` is one instruction that stalls through four steps,** with the step in `ep`: a last stuffed 0 if one is due, both wires low for 2 bits (`n_pt = {bp, 1'b0} - 6'd1`), J for 1 bit, then let go. Each step is timed by the bit clock, not by instructions.
 - **`wait change, dm, 32`: a time limit and a re-centre.** `want = a[5] ? ~lvl : a[3]` waits for the opposite of the last level; the delay field holds the limit (`wc >= d` gives up and clears `b`). On success it sets `n_pt = half1`, so the first sample lands half a bit later, in the middle.
-- **Receive decoding in `in`.** In NRZI mode `in` decodes a change as 0 and no change as 1. It skips the SYNC while `hunt` is set, drops stuffed bits (`ones == 6`), and pushes every complete byte straight to the host (`n_icnt == 0` gives `rx_push = 1`). It also sets `b` when both wires are low (`se0`), which ends the `data` loop.
-- **Staying in step with the device.** A waiting `in` that sees its pin change moves the sample point to the middle of the bit: `if (op == OP_IN && (pin_in[pin] ^ prev[pin])) n_pt = half1;`. The `prev` register (the pins at the last tick) exists for this line. With it, a device clock 1.5% off still decodes, because NRZI guarantees a change at least every 7 bits.
+- **Receive decoding in `in`.** In NRZI mode `in` decodes a change as 0 and no change as 1. It skips the SYNC while `mode` is 3 (then sets it to 1), drops stuffed bits (`ones == 6`), and pushes every complete byte straight to the host (`n_icnt == 0` gives `rx_push = 1`). It also sets `b` when both wires are low (`se0`), which ends the `data` loop.
+- **Staying in step with the device.** A waiting `in` that sees its pin change moves the sample point to the middle of the bit: `if (op == OP_IN && inbit != prev) n_pt = half1;`. The `prev` register (the level the last `in` saw on its pin) exists for this line. With it, a device clock 1.5% off still decodes, because NRZI guarantees a change at least every 7 bits.
 - **`crcok` checks without knowing where the data ends:** `n_b = !fed || crc == crc_res(crcm)`. Data plus a correct CRC always leaves `0xB001`. `!fed` makes a handshake (no data after the PID) count as good.
 - **`push b`** sends the status as a byte of its own (`rx_data = {7'd0, b}`), so the host gets the result without decoding anything.
 
@@ -1091,7 +1091,7 @@ crcb:   mov osr, crc
 | timed / `change` wait | `wc`, `want = ~lvl` | | | | | | yes | |
 | `pair` / `both` | writes `pin1` in the same tick | | | | | | yes | yes |
 | CRC unit | `crc`, `crc_poly`, `crc_res` | | | | | | CRC-5, CRC-16 | CRC-32 |
-| NRZI / hunt | `ones`, `lvl`, `hunt` in `out`/`in` | | | | | | yes | |
+| NRZI / hunt | `ones`, `lvl`, `mode` 3 in `out`/`in` | | | | | | yes | |
 | Manchester | `mpend`, flipped at half a bit | | | | | | | yes |
 | bit clock | `pt`, `bp`, `paced` | | | | | | yes | yes |
 | `eop`, `push b`, `bits` | `ctl` 8, 9, 7 | | | | | | yes | |

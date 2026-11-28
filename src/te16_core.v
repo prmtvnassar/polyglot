@@ -41,7 +41,7 @@
 //   The next-state block runs in a fixed order, and the order matters, because later steps
 //   see what earlier steps wrote (in `always @*`, `=` takes effect immediately, like normal
 //   code):
-//       step 1  every tick: remember the pins, run the bit clock, Manchester mid-bit change
+//       step 1  every tick: run the bit clock, Manchester mid-bit change
 //       step 2  if a delay is counting down, count it and stop there
 //       step 3  if the bit clock is not due yet, stall
 //       step 4  otherwise do the instruction (the big `case (op)`)
@@ -115,14 +115,16 @@ module te16_core (
 
   // ---- line coder and bit clock (USB and Ethernet) ----
   reg  [1:0]  mode;            // how `out`/`in` put bits on the wire:
-                               //   0 = plain, 1 = NRZI (USB), 2 = Manchester (Ethernet)
+                               //   0 = plain, 1 = NRZI (USB), 2 = Manchester (Ethernet),
+                               //   3 = NRZI receive still skipping the SYNC at a packet's
+                               //       start; it becomes 1 when the SYNC ends.
+                               //   So mode[0] = 1 means NRZI (modes 1 and 3).
   reg  [4:0]  bp;              // bit clock period in ticks (0 = bit clock off)
   reg  [5:0]  pt;              // ticks until the next bit boundary; counts down every tick.
                                //   A paced `out`/`in` stalls until it reaches 0
   reg         lvl;             // the line's level: last level sent (NRZI out) or read (in).
                                //   NRZI sends a 0 as "change the level", a 1 as "keep it"
   reg  [2:0]  ones;            // 1s in a row. USB inserts a 0 after six 1s ("bit stuffing")
-  reg         hunt;            // NRZI receive is still skipping the SYNC at a packet's start
   reg  [1:0]  ep;              // `eop` (USB end of packet) is a short sequence; ep = which part
 
   // ---- Manchester: every bit is "opposite, then the bit", changing in the middle ----
@@ -141,9 +143,10 @@ module te16_core (
   reg         fed;             // at least one bit has gone in since `crc ...` started it
 
   // ---- edge detection ----
-  reg  [7:0]  prev;            // every pin's level at the last tick. A paced `in` that sees its
-                               //   pin differ from prev knows an edge just happened. Resets to
-                               //   all 1s so idle-high lines do not look like an edge at start
+  reg         prev;            // the level the last `in` saw on its pin, updated on every tick
+                               //   an `in` is tried (stalled or run). A paced `in` that now sees
+                               //   a different level knows an edge happened. Resets to 1 so an
+                               //   idle-high line does not look like an edge at the start
 
   // ===================================================================================
   // PROGRAM MEMORY: 64 slots x 16 bits, in its own module (src/te16_imem.v)
@@ -240,8 +243,8 @@ module te16_core (
   // (n_out and n_oe are the next pin_out and pin_oe.)
   reg  [5:0]  n_pc, n_pt, n_crem;
   reg  [4:0]  n_dly, n_wc, n_bp;
-  reg  [7:0]  n_x, n_y, n_osr, n_isr, n_out, n_oe, n_prev;
-  reg         n_b, n_sen, n_sod, n_hunt, n_lvl, n_mpend, n_mpair, n_fed;
+  reg  [7:0]  n_x, n_y, n_osr, n_isr, n_out, n_oe;
+  reg         n_b, n_sen, n_sod, n_lvl, n_mpend, n_mpair, n_fed, n_prev;
   reg  [2:0]  n_spin, n_ones, n_icnt, n_mpin;
   reg  [1:0]  n_mode, n_ep, n_crcm;
   reg  [3:0]  n_ocnt;
@@ -270,7 +273,7 @@ module te16_core (
     n_pc = pc; n_dly = dly; n_wc = wc; n_x = x; n_y = y; n_osr = osr; n_isr = isr; n_b = b;
     n_out = pin_out; n_oe = pin_oe;
     n_sen = sen; n_sod = sod; n_spin = spin;
-    n_mode = mode; n_hunt = hunt; n_bp = bp; n_lvl = lvl; n_ones = ones; n_pt = pt; n_ep = ep;
+    n_mode = mode; n_bp = bp; n_lvl = lvl; n_ones = ones; n_pt = pt; n_ep = ep;
     n_icnt = icnt; n_ocnt = ocnt;
     n_mpend = mpend; n_mpair = mpair; n_mpin = mpin;
     n_crcm = crcm; n_crc = crc; n_crem = crem; n_fed = fed;
@@ -284,8 +287,6 @@ module te16_core (
     if (rst_n && tick) begin
 
       // ---- step 1: things that happen on every tick, whatever the instruction ----
-
-      n_prev = pin_in;                                      // remember the pins (edge detection)
 
       n_pt = pt != 6'd0 ? pt - 6'd1 : 6'd0;                 // the bit clock counts down to 0
 
@@ -302,12 +303,14 @@ module te16_core (
       if (dly != 5'd0) n_dly = dly - 5'd1;
       else begin
 
+        if (op == OP_IN) n_prev = inbit;                    // remember what this `in` sees
+
         // ---- step 3: a paced out/in waits for the bit boundary ----
         if (paced && pt != 6'd0) begin
           stall = 1'b1;
           // A paced `in` that sees its pin change re-centres: the next sample is half a bit
           // after the edge. This keeps a receiver in step with a sender whose clock differs.
-          if (op == OP_IN && (pin_in[pin] ^ prev[pin])) n_pt = half1;
+          if (op == OP_IN && inbit != prev) n_pt = half1;
         end else case (op)
 
           // ---- step 4: the instruction ----
@@ -379,7 +382,7 @@ module te16_core (
           //   How the bit becomes a level depends on the line coder (`mode`).
           // ----------------------------------------------------------------------------
           OP_OUT: begin
-            if (mode == 2'd1 && ones == 3'd6) begin
+            if (mode[0] && ones == 3'd6) begin
               // NRZI after six 1s in a row: USB requires an inserted 0 (a change of level).
               // Send it now and use no data; `hold` runs this same out again next bit.
               n_lvl = ~lvl; n_out[pin] = ~lvl; n_oe[pin] = 1'b1;
@@ -391,7 +394,7 @@ module te16_core (
               if (ocnt != 4'd0) n_ocnt = ocnt - 4'd1;
               crc_go = a[6]; crc_in = bit_;
 
-              if (mode == 2'd1) begin
+              if (mode[0]) begin
                 // NRZI: a 0 changes the level, a 1 keeps it; count 1s for bit stuffing
                 n_lvl  = bit_ ? lvl : ~lvl;
                 n_ones = bit_ ? ones + 3'd1 : 3'd0;
@@ -413,7 +416,7 @@ module te16_core (
             end
 
             // pair: pin+1 always shows the opposite of pin (not for plain open drain)
-            if (a[5] && (mode == 2'd1 || mode == 2'd2 || !a[4])) begin
+            if (a[5] && (mode != 2'd0 || !a[4])) begin
               n_out[pin1] = ~n_out[pin]; n_oe[pin1] = 1'b1;
             end
 
@@ -429,17 +432,17 @@ module te16_core (
           //   With NRZI on (USB) it decodes as it goes: see the branch below.
           // ----------------------------------------------------------------------------
           OP_IN: begin
-            if (mode == 2'd1) begin
+            if (mode[0]) begin
               // NRZI receive (USB). Pin and pin+1 are D- and D+.
               se0 = !inbit && !pin_in[pin1];
               n_b = se0;
               if (se0) done = 1'b1;                         // both low: end of packet, stop
               else begin
                 v = inbit == lvl;                           // no change = 1, change = 0
-                if (hunt) begin
+                if (mode == 2'd3) begin
                   // Still in the SYNC pattern (seven 0s then a 1). Skip bits until the 1;
-                  // the packet's real bits start after it.
-                  if (v) n_hunt = 1'b0;
+                  // the packet's real bits start after it, in plain NRZI (mode 1).
+                  if (v) n_mode = 2'd1;
                   n_ones = 3'd0;
                 end
                 else if (ones == 3'd6) n_ones = 3'd0;      // the inserted 0 after six 1s: drop it
@@ -530,7 +533,7 @@ module te16_core (
               //   operand bits 1-0: 0 plain, 1 NRZI, 2 Manchester, 3 NRZI + hunt for SYNC
               //   bit 2: the line's starting level.   bits 7-3: P, the bit period in ticks
               4'd6: begin
-                n_mode = a[1:0] == 2'd3 ? 2'd1 : a[1:0]; n_hunt = a[1:0] == 2'd3;
+                n_mode = a[1:0];
                 n_lvl = a[2]; n_bp = a[7:3]; n_ones = 3'd0; n_icnt = 3'd0;
               end
 
@@ -543,7 +546,7 @@ module te16_core (
               // bit clock first.
               4'd8: begin
                 if (pt != 6'd0) stall = 1'b1;
-                else if (ep == 2'd0 && mode == 2'd1 && ones == 3'd6) begin
+                else if (ep == 2'd0 && mode[0] && ones == 3'd6) begin
                   // part 0: six 1s were just sent, so the inserted 0 is still owed: send it
                   n_lvl = ~lvl; n_out[pin] = ~lvl; n_out[pin1] = lvl; n_oe[pin] = 1'b1; n_oe[pin1] = 1'b1;
                   n_ones = 3'd0; n_pt = {1'b0, bp} - 6'd1; stall = 1'b1;
@@ -606,14 +609,14 @@ module te16_core (
   always @(posedge clk) begin
     if (!rst_n) begin
       pc <= 6'd0; dly <= 5'd0; wc <= 5'd0; x <= 8'd0; y <= 8'd0; osr <= 8'd0; isr <= 8'd0; b <= 1'b0;
-      pin_out <= 8'd0; pin_oe <= 8'd0; sen <= 1'b0; sod <= 1'b0; spin <= 3'd0; mode <= 2'd0; hunt <= 1'b0;
+      pin_out <= 8'd0; pin_oe <= 8'd0; sen <= 1'b0; sod <= 1'b0; spin <= 3'd0; mode <= 2'd0;
       bp <= 5'd0; lvl <= 1'b0; ones <= 3'd0; icnt <= 3'd0; ocnt <= 4'd0; pt <= 6'd0; ep <= 2'd0;
       mpend <= 1'b0; mpair <= 1'b0; mpin <= 3'd0; crcm <= 2'd0; crc <= 32'd0; crem <= 6'd0; fed <= 1'b0;
-      prev <= 8'hff;
+      prev <= 1'b1;
     end else begin
       pc <= n_pc; dly <= n_dly; wc <= n_wc; x <= n_x; y <= n_y; osr <= n_osr; isr <= n_isr; b <= n_b;
       pin_out <= n_out; pin_oe <= n_oe; sen <= n_sen; sod <= n_sod; spin <= n_spin; mode <= n_mode;
-      hunt <= n_hunt; bp <= n_bp; lvl <= n_lvl; ones <= n_ones; icnt <= n_icnt; ocnt <= n_ocnt; pt <= n_pt;
+      bp <= n_bp; lvl <= n_lvl; ones <= n_ones; icnt <= n_icnt; ocnt <= n_ocnt; pt <= n_pt;
       ep <= n_ep; mpend <= n_mpend; mpair <= n_mpair; mpin <= n_mpin; crcm <= n_crcm; crc <= n_crc;
       crem <= n_crem; fed <= n_fed; prev <= n_prev;
     end
