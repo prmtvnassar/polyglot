@@ -72,6 +72,7 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - `test/engine/v1.test.js` checks `firmware/v1/` with the chip's pin delay (`chipLat`: 1 + ceil(2 / div) ticks). `tools/engine.js` `PROGRAMS_V1` must equal the .asm files (the page cannot read files); the test checks it.
 - `test/engine/lockstep.js`: on the reference it clears the v1 bits and makes instruction 7 a halt; on any other engine it compares the v1 registers too (`-DV1`), runs the `firmware/v1` programs, and fuzzes all eight instructions.
 - `test/engine/v1_broken.js` (run by `run.sh` on `src/`): 31 broken copies of the v1 Verilog, each must be caught. Add a lockstep case when one is missed (bit stuffing and a bad USB CRC needed their own cases).
+- `v1_broken.js` finds each bug site by exact text in `src/te16_core.v`, comments and spacing included. After editing that file, a "SETUP ERROR: text not found" means a pattern needs updating, not a failing engine.
 - The temporary loader moves a byte in about 185 clocks; Ethernet at `.div 1` needs one every 48. The chip test runs Ethernet at `.div 8`. A program must not need two host bytes at once (the loader holds one).
 - The Verilog under test must be a module named `te16_core` with the reference's connections and registers named `pc`, `dly`, `x`, `y`, `osr`, `isr`, `b`, `mem`.
 - `sim.html`'s built-in I2C target only accepts writes. Use the tests to check I2C read.

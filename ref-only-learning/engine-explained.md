@@ -382,17 +382,17 @@ To draw it as a picture yourself: `yosys -p "read_verilog src/pin_sync.v; synth 
 
 Synthesis (yosys) turns the Verilog into basic gates and flip-flops. Rerun it with the commands below; the output is not kept in the repo.
 
-| Measured | v0 (2026-11-20) | v1 (2026-11-27) |
+| Measured | v0 (2026-11-20) | v1 (2026-11-28) |
 | --- | --- | --- |
 | Flip-flops | 1,106 (1,024 memory + 82 engine, design merged into one module) | 1,198 (1,024 memory + 168 engine + a 6-bit copy of `pc` that yosys adds when the design is merged) |
-| Total cells | 2,783 | 5,085 |
-| Memory module alone | 2,186 cells (**79%**) | 2,186 cells (43%) |
-| Engine logic alone | 588 cells (76 flip-flops + 511 gates + 1 entry that is the memory box itself) | 2,815 cells (168 flip-flops, 679 multiplexers, the rest gates) |
+| Total cells | 2,783 | 4,870 |
+| Memory module alone | 2,186 cells (**79%**) | 2,186 cells (45%) |
+| Engine logic alone | 588 cells (76 flip-flops + 511 gates + 1 entry that is the memory box itself) | 2,594 cells (168 flip-flops, 661 multiplexers, the rest gates) |
 | Mapped to only NAND, NOR and NOT gates | 5,297 cells | not remeasured |
 | Transistors in those gates | 15,764 (yosys: NAND and NOR = 4 transistors each, NOT = 2) | not remeasured |
 | Transistors including flip-flops | about 40,000 to 45,000. **Estimate**: yosys does not count flip-flops, and a flip-flop is roughly 20 to 26 transistors | |
 
-In v1 the engine logic is bigger than the memory for the first time. The real chip build tells a milder story, because memory flip-flops are big cells and logic gates are small: v1 is **18% more area** than v0 (165,938 µm² against 140,741 µm², 13.7% of the 8x4 tiles). Command for v1: `yosys -p "read_verilog src/te16_core.v src/te16_imem.v; synth -flatten -top te16_core; stat"` (without `-flatten` it reports 5,000: the two modules separately, and no `pc` copy).
+In v1 the engine logic is bigger than the memory for the first time. The real chip build tells a milder story, because memory flip-flops are big cells and logic gates are small: v1 is **18% more area** than v0 (165,938 µm² against 140,741 µm², 13.7% of the 8x4 tiles; that chip build ran on 2026-11-27, before the CRC step and the pin pair were each written once, which saved about 215 generic cells). Command for v1: `yosys -p "read_verilog src/te16_core.v src/te16_imem.v; synth -flatten -top te16_core; stat"` (without `-flatten` it reports 4,779: the two modules separately, and no `pc` copy).
 
 To draw the engine at block level, with the memory as one box: `yosys -p "read_verilog src/te16_core.v src/te16_imem.v; proc; opt; show te16_core"`. The v1 picture is large; zoom in.
 
@@ -465,9 +465,9 @@ Left after v1: `pull`/`push` 4 bits, `in` 2, `wait` 2, `set` 2 and one mode, `ct
 | A 32-bit CRC register with three selectable checksums (v1) | 32 + a 6-bit count | a few hundred |
 | A line coder and bit clock (v1) | about 30 | a few hundred |
 
-v0 totals for scale: **2,783 cells**, memory 2,186, engine 588. v1: **5,085 cells**, memory 2,186, engine 2,815.
+v0 totals for scale: **2,783 cells**, memory 2,186, engine 588. v1: **4,870 cells**, memory 2,186, engine 2,594.
 
-**The key lesson of the sheet:** anything that touches memory costs in the thousands; one feature inside the engine costs in the tens. So a single instruction-set idea is cheap, and word width and depth are expensive. v1 adds the second half of the lesson: twenty cheap features together came to 2,200 cells and 18% of the chip's area, and they cost most of the timing margin (5.6). The CRC and line coder rows above are rough, from the v0-to-v1 difference; only the total was measured.
+**The key lesson of the sheet:** anything that touches memory costs in the thousands; one feature inside the engine costs in the tens. So a single instruction-set idea is cheap, and word width and depth are expensive. v1 adds the second half of the lesson: twenty cheap features together came to about 2,100 cells and 18% of the chip's area, and they cost most of the timing margin (5.6). The CRC and line coder rows above are rough, from the v0-to-v1 difference; only the total was measured.
 
 ### 6.4 Worked trade-offs with real numbers
 
