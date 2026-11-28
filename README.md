@@ -11,8 +11,7 @@ firmware/              the five programs (.asm): UART send and receive, SPI, I2C
   v1/                  the same protocols plus USB low speed and Ethernet send, for instruction set v1 (docs/isa.md section 11)
 src/                   the chip Verilog (required by Tiny Tapeout)
   project.v            the chip top, module tt_um_prmtvnassar_protocol_emulator: engine on the pins, temporary loader
-  te16_core.v          the engine
-  te16_imem.v          program memory, 64 x 16 bits
+  te16_core.v          the engine, with its program memory (64 x 16 bits)
   pin_sync.v           input pin cleaning
 tools/
   engine.js            assembler + simulator, the one copy (the tests and ref-only-learning/sim.html use it)

@@ -59,7 +59,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y iverilog verilator
 
       - name: Our engine (src/)
-        run: ENGINE_V="src/te16_core.v src/te16_imem.v" bash test/engine/run.sh
+        run: ENGINE_V=src/te16_core.v bash test/engine/run.sh
 
       - name: Reference engine (tools/), also runs the 32 broken copies
         run: bash test/engine/run.sh

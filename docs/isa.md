@@ -126,7 +126,7 @@ One more thing to check, not build: the engine does everything for one instructi
 - Each extra bit of width costs 64 more flip-flops. Doubling the depth doubles the memory.
 - The largest program (I2C read) uses 51 of the 64, so 64 is the smallest size that works. 32 would not.
 
-For the sprint: keep 64 × 16 in flip-flops. Put the memory in its own file so it can be swapped for something denser later without touching the engine.
+For the sprint: keep 64 × 16 in flip-flops, inside `src/te16_core.v`.
 
 ## 8. The reference: what is tested and how
 
@@ -186,7 +186,7 @@ The same tests run on your versions. Point them at your files:
 
 ```
 bash test/engine/run.sh                                      # programs in firmware/
-ENGINE_V="src/te16_core.v src/te16_imem.v" bash test/engine/run.sh
+ENGINE_V=src/te16_core.v               bash test/engine/run.sh
 ENGINE_JS=other/engine.js            bash test/engine/run.sh   # default is tools/engine.js
 ```
 
@@ -310,7 +310,7 @@ Bits 11-8 pick the sub-operation, bits 7-0 are its operand, bit 12 is the side-s
 | 8 | `eop pin` | USB end of packet on pin and pin+1: waits for the bit clock, inserts a last 0 if one is due, SE0 for 2 bits, J for 1 bit, then lets go |
 | 9 | `push b` | Pushes 0 or 1 (a status) to the host |
 | 10 | (from `.side`) | Side-set: on, pin, open drain |
-| 11-15 | | Halt, as v0's instruction 7 |
+| 11-15 | | Reserved. The Verilog gives them no meaning (they run as a step that does nothing); the simulator stops on them. Do not use |
 
 ### The line coder and bit clock
 
@@ -324,16 +324,16 @@ Bits 11-8 pick the sub-operation, bits 7-0 are its operand, bit 12 is the side-s
 | --- | --- | --- | --- |
 | `uart_tx.asm` | 6 (8) | 3,000,000 baud at `.div 1` (115,200) | bytes |
 | `uart_rx.asm` | 5 (7) | 3,000,000 baud; sender clock -4.75% to +5.25% | nothing |
-| `spi.asm` | 16 (13) | 15 MHz (3.75 MHz) | byte count, bytes |
+| `spi.asm` | 15 (13) | 15 MHz (3.75 MHz) | byte count, bytes |
 | `i2c_write.asm` | 19 (28) | 1 MHz, 400 kHz or 100 kHz by `.div` (100 kHz) | byte count, address, data |
 | `i2c_read.asm` | 39 (51) | the same | address, register, address, byte count |
-| `usb.asm` | 57 (none) | 1.5 Mbit/s, low speed, host side | kind, PID, fields |
-| `eth_tx.asm` | 46 (none) | 10 Mbit/s, 10BASE-T, sending only | length, frame |
+| `usb.asm` | 53 (none) | 1.5 Mbit/s, low speed, host side | kind, PID, fields |
+| `eth_tx.asm` | 42 (none) | 10 Mbit/s, 10BASE-T, sending only | length, frame |
 
 **Pins are seen late on the chip.** `pin_sync.v` adds 2 clocks, so at `.div 1` the engine sees a pin 3 ticks after it changes. The v1 tests and pages simulate this (`chipLat` in `tools/engine.js`). It is why `spi.asm` reads each MISO bit one bit later.
 
 **The host link is now the limit.** At 10 Mbit/s Ethernet needs a byte every 48 clocks; the temporary loader moves one in about 185. The chip test runs Ethernet at `.div 8` for that reason. D-02 must fix it.
 
-Room left after v1: `pull`/`push` 4 bits, `in` 2, `wait` 2, `set` 2 and one mode, ctl sub-operations 11-15.
+Room left after v1: `pull`/`push` 4 bits, `in` 2, `wait` 2, `set` 2 and one mode, ctl sub-operations 11-15. The reserved `set` mode 3 and ctl 11-15 have no meaning in the Verilog; the random-program test leaves them out.
 
 Tests: `test/engine/v1.test.js` (programs against independent models), `test/engine/lockstep.js` (the Verilog against the model, every register every tick, including random v1 programs), `test/engine/v1_broken.js` (31 broken copies of the v1 Verilog, each caught), and the chip test (`test/cocotb_test.py`: Ethernet with Python's own CRC-32, SPI at 15 MHz). To watch the programs run: `node tools/watch.js all`, or `ref-only-learning/sim.html`.

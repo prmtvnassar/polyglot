@@ -6,7 +6,6 @@
 set_device -name GW5AST-138C GW5AST-LV138PG484AC1/I0
 add_file ../src/project.v
 add_file ../src/te16_core.v
-add_file ../src/te16_imem.v
 add_file ../src/pin_sync.v
 add_file board_top.v
 add_file board.cst

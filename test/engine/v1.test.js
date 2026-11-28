@@ -18,6 +18,9 @@ const sizes = [];
 
 // ---------- the page's copies, and the checksums ----------
 for (const k in FILES) same(E.PROGRAMS_V1[k], src(k), `tools/engine.js PROGRAMS_V1.${k} is a copy of firmware/v1/${FILES[k]}.asm`);
+const shown = fs.readFileSync(path.join(ROOT, 'ref-only-learning', 'sim.html'), 'utf8').match(/<pre class="src" id="vsrc">([\s\S]*?)<\/pre>/)[1]
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+ok(shown === fs.readFileSync(path.join(ROOT, 'src', 'te16_core.v'), 'utf8'), 'ref-only-learning/sim.html shows src/te16_core.v as it is (copy the file, escaped, into <pre id="vsrc">)');
 const nine = [...'123456789'].map(c => c.charCodeAt(0));
 same(E.crc5usb(E.bitsOf(nine)), 0x19, 'CRC-5/USB check value');
 same(E.crc16usb(nine), 0xB4C8, 'CRC-16/USB check value');

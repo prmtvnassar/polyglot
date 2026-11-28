@@ -19,7 +19,6 @@ project:
   source_files:
     - "project.v"
     - "te16_core.v"
-    - "te16_imem.v"
     - "pin_sync.v"
 
 # The pinout of your project. Leave unused pins blank. DO NOT delete or add any pins.

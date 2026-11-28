@@ -58,21 +58,21 @@
 
 Rohan is home with no board: simulation only. Youssef has the board.
 
-| ID | Task | Who | Done |
-| --- | --- | --- | --- |
-| R-05 | Own SPI, I2C write and I2C read; `bash test/engine/run.sh` passes for all five | R | [ ] |
-| R-06 | UART stress: speeds from 9,600 up to the fastest that works; sender clock off by up to 8%; short glitches; host byte arriving late | R | [ ] |
-| R-07 | SPI stress: all four clock modes; both bit orders; fastest clock; several bytes in one transfer; 16-bit words | R | [ ] |
-| R-08 | I2C stress: timing rules at 100 kHz and 400 kHz; clock held low for a long time; clock stuck low forever (expect a hang) | R | [ ] |
-| R-09 | Try UART send and receive at once on one engine; write down what breaks | R | [ ] |
-| R-10 | Try the two extra protocols; write down what works and what the instruction set is missing | R | [ ] |
-| Y-04 | Engine on the chip pins in `src/project.v`, with a temporary loader; lint and tests pass | Y | [x] |
-| Y-05 | First chip build; record size and timing in `docs/area.md` | Y | [x] |
-| Y-06 | Chip build with 32 and 64 instructions, to see what memory costs | Y | [ ] |
-| Y-07 | Byte queues between host and engine | Y | [ ] |
-| Y-08 | Host link in Verilog, as decided in D-02 | Y | [ ] |
-| Y-09 | Board prep: board files in the repo; one program built into the image; pins measured | Y | [ ] |
-| Y-10 | Tests for load one program, run, load another, run; reset in the middle of a transfer | Y | [ ] |
+| ID   | Task                                                                                                                               | Who | Done |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------- | --- | ---- |
+| R-05 | Own SPI, I2C write and I2C read; `bash test/engine/run.sh` passes for all five                                                     | R   | [ ]  |
+| R-06 | UART stress: speeds from 9,600 up to the fastest that works; sender clock off by up to 8%; short glitches; host byte arriving late | R   | [ ]  |
+| R-07 | SPI stress: all four clock modes; both bit orders; fastest clock; several bytes in one transfer; 16-bit words                      | R   | [ ]  |
+| R-08 | I2C stress: timing rules at 100 kHz and 400 kHz; clock held low for a long time; clock stuck low forever (expect a hang)           | R   | [ ]  |
+| R-09 | Try UART send and receive at once on one engine; write down what breaks                                                            | R   | [ ]  |
+| R-10 | Try the two extra protocols; write down what works and what the instruction set is missing                                         | R   | [ ]  |
+| Y-04 | Engine on the chip pins in `src/project.v`, with a temporary loader; lint and tests pass                                           | Y   | [x]  |
+| Y-05 | First chip build; record size and timing in `docs/area.md`                                                                         | Y   | [x]  |
+| Y-06 | Chip build with 32 and 64 instructions, to see what memory costs                                                                   | Y   | [ ]  |
+| Y-07 | Byte queues between host and engine                                                                                                | Y   | [ ]  |
+| Y-08 | Host link in Verilog, as decided in D-02                                                                                           | Y   | [ ]  |
+| Y-09 | Board prep: board files in the repo; one program built into the image; pins measured                                               | Y   | [ ]  |
+| Y-10 | Tests for load one program, run, load another, run; reset in the middle of a transfer                                              | Y   | [ ]  |
 
 ## After the break (Nov 30 to Dec 13)
 

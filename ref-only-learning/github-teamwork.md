@@ -193,6 +193,6 @@ git branch -d youssef/y-04-pin-wiring
 | Default branch | `main` (older; not where current work happens) |
 | Line endings | LF everywhere (`.gitattributes`). Windows line endings break the assembler |
 | Before every push | `bash test/engine/run.sh` (needs `node`, `iverilog`; `verilator` for lint) |
-| Testing your own Verilog | `ENGINE_V="src/te16_core.v src/te16_imem.v" bash test/engine/run.sh` |
+| Testing your own Verilog | `ENGINE_V=src/te16_core.v bash test/engine/run.sh` |
 | Commits and pushes by an assistant | Only when asked |
 | Chip checks | GitHub Actions minutes are used up, so the chip build, precheck and gate-level test run on Youssef's laptop with the same tools. Ask Youssef for a run before merging a change to `src/` |

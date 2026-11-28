@@ -896,349 +896,222 @@ stop:   set sda, 0      [2]     ; SDA low while SCL is low...
 
   // ---------- instruction set v1 programs (copies of firmware/v1/*.asm; a test keeps them equal) ----------
   const PROGRAMS_V1 = {
-    uart_tx: `; UART send, 8N1 (8 data bits, no parity, 1 stop bit), lowest bit first.
-;
-; The line idles high. Each byte is a start bit (low), 8 data bits, and a stop bit (high).
-; There is no clock wire: the receiver times every bit from the start bit's falling edge,
-; so every bit must last exactly the same time.
-;
-; Speed: one bit = 20 ticks, so baud = 60 MHz / div / 20.
-;   .div 1  -> 3,000,000 baud, exact
-;   .div 26 -> 115,385 baud, +0.16% off 115,200 (the v0 program was +0.55%)
-; Back to back, a byte takes exactly 10 bits: 200 ticks.
-;
-; New in v1: "rep" repeats the out until OSR is empty, so one instruction sends all 8 bits
-; (v0 needed an out and a jmp per bit, and a counter). 6 instructions, v0 had 8.
+    uart_tx: `; UART send, 8N1, lowest bit first. Host sends: bytes.
+; One bit = 20 ticks: baud = 60 MHz / div / 20 (.div 1: 3,000,000; .div 26: 115,385).
 .div 1
 .pin tx 0
 
-        set tx, 1               ; idle: line high
-start:  pull                    ; wait for the next byte from the host -> OSR (stalls while there is none)
-        set tx, 0       [19]    ; start bit: low for 1 + 19 = 20 ticks
-        out tx, lsb, rep [19]   ; 8 data bits, lowest first, 20 ticks each
-        set tx, 1       [17]    ; stop bit: 18 ticks here, + jmp + pull = 20 when the next byte is waiting
-        jmp start               ; (if the host is late, the line just stays high: a longer stop bit is legal)
+        set tx, 1               ; idle high
+start:  pull
+        set tx, 0       [19]    ; start bit
+        out tx, lsb, rep [19]   ; 8 data bits
+        set tx, 1       [17]    ; stop bit: 18 + jmp + pull = 20 ticks
+        jmp start
 `,
-    uart_rx: `; UART receive, 8N1, lowest bit first.
-;
-; Wait for the start bit's falling edge, then sample every bit in its middle, timed by our clock.
-; The far side's clock is never exactly ours, so the error adds up over the frame: the last
-; sample is 8.5 bits after the edge, which allows about +-5% mismatch.
-;
-; Speed: one bit = 20 ticks, baud = 60 MHz / div / 20 (div 1: 3,000,000 baud; div 26: 115,385).
-; The pin reaches the engine a few clocks late, but the wait and the samples are late by the same
-; amount, so it cancels out.
-;
-; New in v1: "rep" repeats the in until a byte is complete. 5 instructions, v0 had 7.
+    uart_rx: `; UART receive, 8N1, lowest bit first. Host gets: bytes.
+; One bit = 20 ticks: baud = 60 MHz / div / 20. Sender clock may be about 5% off.
 .div 1
 .pin rx 0
 
-start:  wait 0, rx      [29]    ; the start bit pulls the line low; then hold 29 ticks, so the
-                                ;   first sample lands 30 ticks = 1.5 bits after the edge: mid bit 0
-        in rx, lsb, rep [19]    ; 8 samples, 20 ticks apart, each into the top of ISR (ISR shifts right)
-        push                    ; hand the byte to the host (ISR is cleared)
-        wait 1, rx              ; wait for the stop bit, so a 0 in bit 7 is not taken for a new start
+start:  wait 0, rx      [29]    ; start bit, then 1.5 bits to the middle of bit 0
+        in rx, lsb, rep [19]    ; 8 samples, one bit apart
+        push
+        wait 1, rx              ; line high again (stop bit), so a low line is not taken for a start
         jmp start
 `,
-    spi: `; SPI controller, mode 0 (clock idles low; both sides sample on the rising edge), highest bit first,
-; sending and receiving at the same time. Select stays low for the whole transfer, so multi-byte
-; commands work (read ID, read flash: "9F 00 00 00").
-;
-; Speed: one bit = 4 ticks, SCK = 60 MHz / div / 4.  .div 1 -> 15 MHz (v0: 3.75 MHz).
-;
-; Host sends: the number of bytes in the transfer (1-255), then the bytes. Gets back one byte
-; for every byte sent.
-;
-; New in v1:
-;   .side sck 0      every instruction also sets SCK, in the same tick. The clock costs no instructions.
-;   pull y           the host says how many bytes the transfer has, instead of one select pulse per byte.
-;
-; Why the receive looks one bit late: on the chip a pin change reaches the engine 3 clocks later
-; (pin cleaning). At 4 ticks per bit, "in" therefore reads what MISO showed at the end of the previous
-; bit's high half: the previous bit, safely settled. So each pass reads the bit before, the first pass
-; reads a spare copy of bit 7 (it falls off the top of the 8-bit ISR), and one more "in" after the
-; loop collects bit 0. If a board needs more settling time, this is the knob: add a tick before that
-; last "in" and to the clock's high half.
+    spi: `; SPI controller, mode 0, highest bit first. Host sends: byte count (1-255), then the bytes.
+; Host gets: one byte per byte sent. One bit = 4 ticks: SCK = 60 MHz / div / 4.
+; MISO reaches the engine 3 clocks late, so each in reads the bit before and the in after the
+; loop reads bit 0. More settling time: add a tick there and to the clock's high half.
 .div 1
 .side sck 0
 .pin mosi 1
 .pin miso 2
 .pin cs 3
 
-        set cs, 1       side 0          ; idle: not selected, clock low
-start:  pull y          side 0          ; host: bytes in this transfer
-        jmp y--, go     side 0          ; one less, so the loop below runs exactly that many times
-go:     set cs, 0       side 0          ; select the peripheral: it puts bit 7 of its answer on MISO
+start:  set cs, 1       side 0          ; deselect
+        pull y          side 0
+        jmp y--, go     side 0          ; count - 1
+go:     set cs, 0       side 0
         ld x, 7         side 0
-byte:   pull            side 0          ; the byte to send -> OSR (stalls with SCK low: SPI allows pauses)
-bit:    out mosi, msb   side 0 [1]      ; SCK low for 2 ticks: put our next bit on MOSI
-        in miso, msb    side 1          ; SCK rises: the peripheral samples MOSI. We read MISO (the bit before)
-        jmp x--, bit    side 1          ; SCK high for 2 ticks. 1 + 1 + 1 + 1 = 4 ticks per bit
-        ld x, 7         side 0 [1]      ; SCK falls; reload the bit count while MISO settles
-        in miso, msb    side 0          ; read the last bit (bit 0)
-        push            side 0          ; received byte -> host
-        jmp y--, byte   side 0          ; more bytes in this transfer?
-        set cs, 1       side 0          ; done: deselect
+byte:   pull            side 0
+bit:    out mosi, msb   side 0 [1]
+        in miso, msb    side 1
+        jmp x--, bit    side 1
+        ld x, 7         side 0 [1]
+        in miso, msb    side 0          ; bit 0
+        push            side 0
+        jmp y--, byte   side 0
         jmp start       side 0
 `,
-    i2c_write: `; I2C controller write: START, address byte, data bytes, STOP. Any number of bytes per transfer.
-;
-; Both lines are open drain: a device pulls a line low or lets go, and a pull-up resistor makes it 1.
-; SDA may change only while SCL is low, except for the two markers: START (SDA falls while SCL is
-; high) and STOP (SDA rises while SCL is high). The receiver acknowledges each byte by pulling SDA
-; low on a 9th clock. A busy target may hold SCL low (clock stretching), so after letting go of SCL
-; we wait until it really is high before timing the high half.
-;
-; Speed: SCL low 6 ticks + high 4 ticks = 10 ticks. All three standard speeds, same program:
-;   .div 6  -> 0.1 us ticks, 1 MHz   (Fast-mode Plus: low >= 0.5 us, high >= 0.26 us)
-;   .div 15 -> 0.25 us ticks, 400 kHz (Fast-mode:     low >= 1.3 us, high >= 0.6 us)
-;   .div 60 -> 1 us ticks, 100 kHz    (Standard-mode: low >= 4.7 us, high >= 4.0 us)
-; (minimums from NXP UM10204, the I2C-bus specification). The 4-tick high counts from when the
-; engine sees SCL high, 2 ticks after it lets go, so a slow rise only stretches the clock.
-;
-; New in v1:
-;   .side scl 0 od   every instruction also sets SCL: "side 0" pulls it low, "side 1" lets it go.
-;   pull y           the host says how many bytes; the old program had the count written in.
-;
-; Host sends: the number of bytes (1-255, the address byte counts), then (address << 1) | 0,
-; then the data bytes.
-; Host gets back one status byte: the acknowledge bits, 0 = every byte acknowledged.
+    i2c_write: `; I2C controller write: START, the bytes, STOP. Host sends: byte count (1-255, the address byte
+; counts), (address << 1), the data. Host gets: one status byte, 0 = every byte acknowledged.
+; SCL low 6 + high 4 ticks: .div 6 = 1 MHz, .div 15 = 400 kHz, .div 60 = 100 kHz.
 .div 6
 .side scl 0 od
 .pin sda 1
 
-start:  pull y           side 1         ; bytes in this transfer (the address byte counts)
-        jmp y--, go      side 1         ; one less, so the byte loop runs exactly that many times
-go:     set sda, 0       side 1 [3]     ; START: SDA falls while SCL is high, held 4 ticks
-byte:   pull             side 0         ; SCL low. The next byte -> OSR
+start:  pull y           side 1
+        jmp y--, go      side 1         ; count - 1
+go:     set sda, 0       side 1 [3]     ; START
+byte:   pull             side 0
         ld x, 7          side 0
-bit:    out sda, msb, od side 0 [4]     ; SDA = next bit (0 pulls low, 1 lets go). SCL low 1 + 5 = 6 ticks
-        wait 1, scl      side 1 [1]     ; let SCL go; wait until it is high (stretching); high for 4 ticks
-        jmp x--, bit     side 0         ; SCL falls: next bit
-        set sda, z       side 0 [4]     ; 9th clock: let go of SDA so the target can acknowledge
+bit:    out sda, msb, od side 0 [4]
+        wait 1, scl      side 1 [1]     ; the target may hold SCL low
+        jmp x--, bit     side 0
+        set sda, z       side 0 [4]     ; 9th clock: the target answers
         wait 1, scl      side 1
-        in sda, msb      side 1         ; 0 = acknowledged, 1 = not. Goes into ISR and b
-        jmp b, stop      side 0         ; not acknowledged: give up on this transfer
-        jmp y--, byte    side 0         ; more bytes?
-stop:   set sda, 0       side 0 [4]     ; SDA low while SCL is low...
-        wait 1, scl      side 1 [2]     ; ...SCL high for 5 ticks before the STOP...
-        set sda, z       side 1 [5]     ; ...STOP: SDA rises while SCL is high. Bus free for 6+ ticks
-        push             side 1         ; status -> host
+        in sda, msb      side 1         ; b = 1: refused
+        jmp b, stop      side 0
+        jmp y--, byte    side 0
+stop:   set sda, 0       side 0 [4]
+        wait 1, scl      side 1 [2]
+        set sda, z       side 1 [5]     ; STOP
+        push             side 1         ; status
         jmp start        side 1
 `,
-    i2c_read: `; I2C controller read from a register: START, address+write, register, repeated START,
-; address+read, N bytes, STOP. N comes from the host, so one program reads any length.
-;
-; The rules, the timing (SCL low 6 + high 4 ticks) and the speeds are the same as i2c_write.asm:
-;   .div 6 -> 1 MHz,  .div 15 -> 400 kHz,  .div 60 -> 100 kHz.
-; A controller reading acknowledges every byte it wants more after (pulls SDA low on the 9th
-; clock) and leaves the last one unacknowledged, which tells the target to stop sending.
-;
-; Host sends four bytes: (address << 1), register, (address << 1) | 1, N (1-255).
-; Host gets back: the N bytes, then one status byte (0 = every byte acknowledged).
-; If the target refuses, the host gets only a status byte that is not 0, and must drop the bytes
-; of that transfer the program did not take (the program cannot know how many the host sent).
+    i2c_read: `; I2C controller read from a register: START, address + write, register, repeated START,
+; address + read, N bytes, STOP. Host sends: (address << 1), register, (address << 1) | 1, N (1-255).
+; Host gets: the N bytes, then a status byte (0 = all acknowledged). If the target refuses, only the
+; status (not 0), and the host drops the rest of that transfer. Speeds as i2c_write.asm.
 .div 6
 .side scl 0 od
 .pin sda 1
 
-start:  pull             side 1         ; address + write: wait for the host before touching the bus
-        ld y, 3          side 1         ; three bytes to send; y is counted down twice per byte (see "next")
-        set sda, 0       side 1 [3]     ; START: SDA falls while SCL is high, held 4 ticks
-        jmp wbits        side 0         ; SCL falls; the first byte is already in OSR
+start:  pull             side 1         ; address + write
+        ld y, 3          side 1         ; 3 bytes to send; y counts down twice per byte (next)
+        set sda, 0       side 1 [3]     ; START
+        jmp wbits        side 0
 
-; ---- send one byte, then read the acknowledge ----
-wbyte:  pull             side 0         ; SCL low. Next byte to send -> OSR
+wbyte:  pull             side 0
 wbits:  ld x, 7          side 0
-wbit:   out sda, msb, od side 0 [4]     ; SDA = next bit, SCL low 6 ticks
-        wait 1, scl      side 1 [1]     ; let SCL go, wait until it is high (stretching), high 4 ticks
+wbit:   out sda, msb, od side 0 [4]
+        wait 1, scl      side 1 [1]
         jmp x--, wbit    side 0
-        set sda, z       side 0 [4]     ; 9th clock: let go of SDA for the target's answer
+        set sda, z       side 0 [4]     ; 9th clock
         wait 1, scl      side 1
-        in sda, msb      side 1         ; 0 = acknowledged. Into ISR and b
-        jmp b, stop      side 0         ; refused: stop
-        jmp y--, next    side 0         ; bytes 1 and 2 go to "next"; after byte 3, y is 0: read
+        in sda, msb      side 1         ; b = 1: refused
+        jmp b, stop      side 0
+        jmp y--, next    side 0         ; after byte 3, y is 0: read
 
-; ---- read N bytes ----
-read:   pull y           side 0         ; host: N (SCL stays low until it arrives, which I2C allows)
-        jmp y--, rbyte   side 0         ; one less, so exactly N bytes are read
-rbyte:  set sda, z       side 0         ; let go of SDA: the target drives it now
-        ld x, 7          side 0 [3]     ; SCL low 6 ticks before the first bit
-rbit:   wait 1, scl      side 1         ; let SCL go, wait until it is high
-        in sda, msb      side 1         ; sample SDA while SCL is high (high = 4 ticks)
-        jmp x--, rbit    side 0 [5]     ; SCL low 6 ticks; the target puts its next bit on SDA
-        push             side 0         ; byte -> host
-        jmp y--, ack     side 0         ; more wanted: acknowledge
-        wait 1, scl      side 1 [3]     ; last byte: 9th clock with SDA let go = "no more"
-        ld x, 0          side 0         ; SCL falls (a do-nothing step, so SDA only moves once SCL is low)
+read:   pull y           side 0         ; N
+        jmp y--, rbyte   side 0         ; N - 1
+rbyte:  set sda, z       side 0
+        ld x, 7          side 0 [3]
+rbit:   wait 1, scl      side 1
+        in sda, msb      side 1
+        jmp x--, rbit    side 0 [5]
+        push             side 0
+        jmp y--, ack     side 0
+        wait 1, scl      side 1 [3]     ; last byte: SDA let go = no more
+        ld x, 0          side 0         ; SCL falls before SDA moves
 
-stop:   set sda, 0       side 0 [4]     ; SDA low while SCL is low...
-        wait 1, scl      side 1 [2]     ; ...SCL high for 5 ticks...
-        set sda, z       side 1 [5]     ; ...STOP: SDA rises while SCL is high. Bus free 6+ ticks
-        push             side 1         ; status -> host
+stop:   set sda, 0       side 0 [4]
+        wait 1, scl      side 1 [2]
+        set sda, z       side 1 [5]     ; STOP
+        push             side 1         ; status
         jmp start        side 1
 
-ack:    set sda, 0       side 0 [3]     ; pull SDA low = "send me another"
+ack:    set sda, 0       side 0 [3]
         wait 1, scl      side 1 [1]
         jmp rbyte        side 0
 
-; ---- after an acknowledged byte while sending ----
-next:   jmp y--, wbyte   side 0         ; after the address: send the register byte
-        set sda, z       side 0 [4]     ; after the register: repeated START. SDA high while SCL is low...
-        wait 1, scl      side 1 [3]     ; ...SCL high for 6 ticks (setup >= 4.7 us at 100 kHz)...
-        set sda, 0       side 1 [3]     ; ...SDA falls while SCL is high: START again, held 4 ticks
+next:   jmp y--, wbyte   side 0         ; after the address: send the register
+        set sda, z       side 0 [4]     ; after the register: repeated START
+        wait 1, scl      side 1 [3]
+        set sda, 0       side 1 [3]
         jmp wbyte        side 0
 `,
-    usb: `; USB low speed (1.5 Mbit/s), host side: sends packets and decodes the device's answers.
-; The host computer only says what to send; everything on the wire is done here.
-;
-; USB uses two wires, D+ and D-, driven in opposite directions. On a low-speed bus the idle
-; state "J" is D- high (the device's 1.5 kilohm pull-up holds it there), and "K" is the opposite.
-; Both low ("SE0") for 2 bits, then J, ends a packet. Bits are sent as changes: a 0 flips the
-; line, a 1 keeps it, and after six 1s in a row a 0 is inserted, so the line changes at least every
-; 7 bits; a receiver uses those changes to keep in step with a clock that may be 1.5% off.
-; A packet is SYNC (00000001), a PID byte (packet type and its complement), the fields, a CRC.
-; With no traffic, the host must send an end-of-packet at least every 1 ms (keep-alive), or the
-; device goes to sleep after 3 ms.
-;
-; Host sends, per packet: its kind, the PID byte, then the fields:
-;   kind 0  handshake (ACK, NAK, STALL)       nothing more; no answer expected
-;   kind 1  data packet (DATA0, DATA1)        number of bytes (0-8), the bytes; the answer is captured
-;   kind 2  token, no answer (OUT, SETUP)     device address (0-127), endpoint (0-15)
-;   kind 3  token, answer expected (IN)       device address, endpoint
-; Host gets back, for each answer: the PID byte, the data bytes, the 2 CRC bytes (data packets
-; only; already checked here), then a status byte:
-;   1 = good (CRC correct, or a handshake), 0 = CRC wrong or no answer within about 19 bits.
-;
-; Speed: .div 2 -> 30 MHz ticks, one bit = 20 ticks = 1.5 Mbit/s exactly.
-;
-; New in v1 (all in docs/isa.md section 11):
-;   code nrzi, 20     line coder: 0 flips the line, six 1s get a 0 inserted, one bit every 20 ticks.
-;                     in and out wait for that bit clock, so loop overhead never changes the timing.
-;   out ..., pair     drives D- with the line level and D+ (the next pin) with the opposite, together.
-;   out ..., rep      sends the whole byte in OSR (or the bits "bits" says) with one instruction.
-;   crc usb5/usb16, mov osr, crc, crcok   the CRC unit.
-;   eop dm            end of packet: SE0, SE0, J, then let go (and a last inserted 0 if one is due).
-;   code hunt, 20     receive: skip the SYNC, decode, drop inserted 0s, push each byte to the host,
-;                     and re-centre the sampling on every edge.
-;   pull y, nowait    look for a host byte without stopping, so the keep-alive timer keeps running.
+    usb: `; USB low speed (1.5 Mbit/s) host. Host sends, per packet: kind, PID, then the fields:
+;   0 handshake          nothing more; no answer
+;   1 data               byte count (0-8), the bytes; answered
+;   2 token              address (0-127), endpoint (0-15); no answer
+;   3 token (IN)         address, endpoint; answered
+; Host gets, per answer: PID, data bytes and their 2 CRC bytes (checked here), then a status:
+; 1 = good, 0 = CRC wrong or no answer within about 19 bits.
+; .div 2: one bit = 20 ticks. While idle, an end of packet every 0.87 ms keeps the device awake.
 .div 2
-.pin dm 0                       ; D-   ("pair" drives D+ = pin 1 with the opposite level)
-.pin dp 1                       ; D+
+.pin dm 0                       ; D- ("pair" drives D+, pin 1, opposite)
+.pin dp 1
 
-        code nrzi, 20           ; NRZI with bit stuffing, one bit every 20 ticks, line starts at J
-
-; ---- idle: wait for the host, with a keep-alive every 3 x 256 x 34 ticks = 0.87 ms ----
-idle:   mov y, 2
+idle:   code nrzi, 20           ; line at J, no 1s counted
+        mov y, 2
 outer:  mov x, 255
-inner:  pull y, nowait          ; a packet from the host? Its first byte (the kind) lands in y
+inner:  pull y, nowait          ; kind -> y
         jmp b, go
         jmp x--, inner   [31]
         jmp y--, outer
-        eop dm                  ; nothing for 0.87 ms: keep-alive (an end-of-packet)
+        eop dm                  ; keep-alive
         jmp idle
 
-; ---- send: SYNC and PID, then the fields of this kind ----
-go:     code nrzi, 20           ; line level back to J, no 1s counted (receiving changes both)
-        mov osr, 0x80           ; SYNC: 00000001, lowest bit first
-        out dm, lsb, pair, crc, rep
-        pull                    ; PID byte
-        out dm, lsb, pair, crc, rep
-        jmp y--, notack         ; kind 0: a handshake has nothing more
-        jmp end
-notack: jmp y--, token          ; kind 1 falls through: a data packet
-        crc usb16
-        pull y                  ; number of data bytes
-        jmp y--, dbyte          ; one less, so the loop runs exactly that many times (0 skips it)
-        jmp dcrc
-dbyte:  pull
-        out dm, lsb, pair, crc, rep
-        jmp y--, dbyte
-dcrc:   mov osr, crc            ; CRC-16, low byte first (the unit inverts it)
-        out dm, lsb, pair, rep  ; no crc flag: the high byte is still in the CRC unit
-        mov osr, crc
+go:     mov osr, 0x80           ; SYNC
         out dm, lsb, pair, rep
-        ld y, 1                 ; a data packet is always answered (ACK, NAK or STALL)
-        jmp end
-token:  crc usb5                ; kinds 2 and 3; y is now 0 (no answer) or 1 (answer)
-        pull                    ; device address: 7 bits
+        pull                    ; PID
+        out dm, lsb, pair, rep
+        jmp y--, notack
+        jmp end                 ; kind 0
+notack: jmp y--, token
+        crc usb16               ; kind 1
+        pull y                  ; byte count
+dnext:  jmp y--, dbyte
+        mov osr, crc            ; CRC-16 low byte
+        out dm, lsb, pair, rep
+        ld y, 1                 ; a data packet is answered
+        jmp crc1
+token:  crc usb5                ; kinds 2 and 3: y = 0 or 1
+        pull                    ; address
         bits 7
         out dm, lsb, pair, crc, rep
-        pull                    ; endpoint: 4 bits
+        pull                    ; endpoint
         bits 4
         out dm, lsb, pair, crc, rep
-        mov osr, crc            ; CRC-5 (mov sets 5 bits to send)
+crc1:   mov osr, crc            ; CRC-5, or CRC-16 high byte
         out dm, lsb, pair, rep
-end:    eop dm                  ; end of packet, then the wires are let go
+end:    eop dm
         jmp y--, listen
         jmp idle
 
-; ---- receive the answer ----
-listen: code hunt, 20           ; decode from the next start of packet, skipping its SYNC
-        ld y, 11                ; give up after 12 x 32 ticks, about 19 bits (USB allows 16-18)
-look:   wait change, dm, 32     ; start of packet: D- leaves J. The next sample is half a bit later
+dbyte:  pull
+        out dm, lsb, pair, crc, rep
+        jmp dnext
+
+listen: code hunt, 20           ; skip the answer's SYNC
+        ld y, 11                ; give up after 12 x 32 ticks
+look:   wait change, dm, 32
         jmp b, sop
         jmp y--, look
-status: push b                  ; status -> host: 1 good, 0 bad (b is 0 after a timeout)
+status: push b
         jmp idle
-sop:    in dm, lsb, rep         ; SYNC, then the PID byte, which goes to the host
-        crc usb16               ; the CRC covers what follows the PID
-data:   in dm, lsb, crc         ; one bit; every 8 data bits go to the host. b = 1: end of packet
+sop:    in dm, lsb, rep         ; PID -> host
+        crc usb16
+data:   in dm, lsb, crc         ; every 8 bits -> host; b = 1 at end of packet
         jmp b, check
         jmp data
-check:  wait 1, dm      [31]    ; let the device finish its end of packet (D- back high)...
-        crcok                   ; b = 1 if the CRC is right, or if no data came (a handshake)
-        jmp status      [31]    ; ...and keep at least 2 bits of quiet before we send again
+check:  wait 1, dm      [31]    ; the device's end of packet...
+        crcok
+        jmp status      [31]    ; ...and 2 bits of quiet before sending again
 `,
-    eth: `; Ethernet 10BASE-T, sending only (like fpga4fun's and Pico-10BASE-T's 10BASE-T senders).
-; The host computer only gives the frame; preamble, Manchester code, CRC-32, the end of frame
-; and the link pulses are all done here.
-;
-; 10 Mbit/s on one twisted pair, TD+ and TD-, always driven in opposite directions while sending.
-; Every bit has a change in its middle (Manchester code): a 1 is low then high, a 0 high then low,
-; each half 50 ns. A frame is seven 0x55 bytes, 0xD5, then 64 to 1518 bytes ending in a CRC-32.
-; After the frame the line goes high for about 3 bit times (the start of idle), then 0 V (both
-; wires low). While idle, a 100 ns link pulse every 16 ms +- 8 ms tells the other end the cable is
-; there. Wiring: two pins through resistors (Pico-10BASE-T uses 47 + 47 + 470 ohms) to the RJ45
-; pins 1 and 2; a pulse transformer is advised.
-;
-; Host sends: the frame length, low byte then high byte (60-1514: destination to the end of the
-; data, padded to 60), then the frame. The chip adds the preamble and the CRC-32.
-;
-; Speed: .div 1 -> one bit = 6 ticks = 100 ns, 10 Mbit/s exactly.
-;
-; New in v1 (all in docs/isa.md section 11):
-;   code manchester, 6   line coder: each out sends a whole bit, first half the opposite, and
-;                        waits for the bit clock, so loop overhead never changes the timing.
-;   out ..., pair        drives TD+ and TD- (the next pin) in opposite directions, together.
-;   out ..., crc, rep    feeds the CRC unit and sends the whole byte with one instruction.
-;   crc eth, mov osr, crc   the CRC unit (CRC-32), sent lowest byte first.
-;   pull x, nowait       look for a frame without stopping, so the link pulse timer keeps running.
+    eth: `; Ethernet 10BASE-T send. Host sends: frame length, low byte then high byte (60-1514), then the
+; frame (destination to the end of the data). The chip adds preamble, Manchester code, CRC-32,
+; the end of frame and link pulses. .div 1: one bit = 6 ticks = 100 ns, 10 Mbit/s.
 .div 1
-.pin tdp 0                      ; TD+  ("pair" drives TD- = pin 1 with the opposite level)
-.pin tdm 1                      ; TD-
+.pin tdp 0                      ; TD+ ("pair" drives TD-, pin 1, opposite)
+.pin tdm 1
 
-        set tdp, 0, both        ; idle: both wires low in the same tick, 0 V across the pair
-
-; ---- idle: wait for the host, with a link pulse every 111 x 256 x 34 ticks = 16.1 ms ----
-idle:   mov y, 110
+rest:   set tdp, 0, both        ; idle: 0 V
+idle:   mov y, 110              ; link pulse every 111 x 256 x 34 ticks = 16.1 ms
 outer:  mov x, 255
-inner:  pull x, nowait          ; a frame? Its first byte (length, low byte) lands in x
+inner:  pull x, nowait          ; length low byte -> x
         jmp b, frame
         jmp x--, inner   [31]
         jmp y--, outer
-        set tdp, 1       [5]    ; link pulse: TD+ high for 6 ticks = 100 ns
-        set tdp, 0
-        jmp idle
+        set tdp, 1       [4]    ; link pulse: 5 + jmp = 6 ticks, 100 ns
+        jmp rest
 
-; ---- send a frame ----
-frame:  pull y                  ; length, high byte: taken now, so the host can queue the first
-                                ;   frame byte during the preamble (the host link holds one byte)
-        crc eth                 ; CRC-32 from the first byte after the preamble
-        code manchester, 6      ; one bit every 6 ticks; the middle change comes 3 ticks in
-        mov osr, 0x55           ; preamble: seven 0x55 (no crc flag: not part of the CRC).
-        out tdp, lsb, pair, rep ;   Written out in full: x and y hold the length, so there is
-        mov osr, 0x55           ;   no counter left for a loop
+frame:  pull y                  ; length high byte now, so the host can queue byte 1
+        crc eth
+        code manchester, 6
+        mov osr, 0x55           ; preamble: 7 x 0x55, unrolled (x and y hold the length)
         out tdp, lsb, pair, rep
         mov osr, 0x55
         out tdp, lsb, pair, rep
@@ -1250,26 +1123,24 @@ frame:  pull y                  ; length, high byte: taken now, so the host can 
         out tdp, lsb, pair, rep
         mov osr, 0x55
         out tdp, lsb, pair, rep
-        mov osr, 0xD5           ; start frame delimiter
+        mov osr, 0x55
         out tdp, lsb, pair, rep
-        jmp x--, byte           ; one less in x: the loop runs x + 1 times, then 256 more per y
-        jmp y--, more           ; low byte was 0: borrow 256 from the high byte
-        jmp fcs                 ; length 0 (not a real frame): just end it
-more:   mov x, 255
-byte:   pull                    ; next byte of the frame
-        out tdp, lsb, pair, crc, rep
-        jmp x--, byte
+        mov osr, 0xD5           ; start of frame
+        out tdp, lsb, pair, rep
+next:   jmp x--, byte           ; x bytes, then 256 per y
         jmp y--, more
-fcs:    ld y, 3                 ; the CRC-32: 4 bytes, lowest first (the unit inverts it)
+        ld y, 3                 ; CRC-32, 4 bytes
 crcb:   mov osr, crc
         out tdp, lsb, pair, rep
         jmp y--, crcb
-
-        mov osr, 0xFF           ; start of idle: TD+ high...
-        code none, 6            ; ...(plain bits now, still on the bit clock)...
-        out tdp, lsb, pair [17] ; ...for 18 ticks = 300 ns, starting exactly when the last bit ends
-        set tdp, 0, both        ; idle: 0 V
-        jmp idle
+        mov osr, 0xFF           ; start of idle: TD+ high
+        code none, 6
+        out tdp, lsb, pair [16] ; 17 + jmp = 18 ticks, 300 ns
+        jmp rest
+more:   mov x, 255
+byte:   pull                    ; at most 5 instructions between bits
+        out tdp, lsb, pair, crc, rep
+        jmp next
 `,
   };
 

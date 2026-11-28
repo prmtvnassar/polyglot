@@ -2,7 +2,7 @@
 # Runs every engine test. Needs node and iverilog on the PATH (verilator is used if present).
 #   bash test/engine/run.sh            test the programs in firmware/ on the reference engine
 #   FIRMWARE=some/folder bash test/engine/run.sh                 test programs from another folder
-#   ENGINE_V="src/te16_core.v src/te16_imem.v" bash test/engine/run.sh   test your own Verilog
+#   ENGINE_V=src/te16_core.v bash test/engine/run.sh             test your own Verilog
 #   ENGINE_JS=other/engine.js bash test/engine/run.sh            use a different assembler and model (default tools/engine.js)
 set -euo pipefail
 cd "$(dirname "$0")"

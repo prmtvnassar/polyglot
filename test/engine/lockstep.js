@@ -87,8 +87,9 @@ function fuzzCase(seed) {
     else { const d = r() < 0.7 ? pick(4) : pick(32); w = (pick(V1 ? 8 : 7) << 13) | (d << 8) | pick(256); }
     const op = w >> 13;
     if (V1) {
-      // ctl: mostly real sub-operations (11-15 halt), and some side-set, coder and CRC set-ups
-      if (op === 7 && r() < 0.85) w = (w & 0xF0FF) | (pick(11) << 8);
+      // only defined encodings: ctl sub-operations 0-10, set modes 0-2 (11-15 and mode 3 are reserved)
+      if (op === 7) w = (w & 0xF0FF) | (pick(11) << 8);
+      if (op === 2 && ((w >> 3) & 3) === 3) w &= ~0x08;
     } else {
       // v0 engine: clear the bits v1 gave a meaning, and make every instruction 7 a halt
       w &= ~[0, 0x30, 0x20, 0xE0, 0x30, 0, 0x0E, 0][op];

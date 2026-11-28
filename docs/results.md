@@ -2,6 +2,34 @@
 
 Every measured number: what was tested, how, the number, pass or fail. Newest last. A finding goes here before the instruction set changes.
 
+## Branch `rtl-redone`: the v1 engine rewritten to the minimum (2026-11-28)
+
+`src/te16_core.v` rewritten from scratch: 195 lines, was 626 plus `te16_imem.v` (23). Same instruction set for every defined encoding, same connections and register names; every program and every random program gives the same registers on every tick as `tools/engine.js`. Yosys generic cells (`synth -flatten`, memory included): 3,621, was 4,867 (-26%); flip-flops 1,186, was 1,190.
+
+| Change | Why it is safe | Cells after |
+| --- | --- | --- |
+| One clocked block instead of a next-value copy (`n_x`) of every register; memory back inside the engine (no `te16_imem.v`, no simulation-only copy) | Same behaviour on every tick (lockstep) | 4,144 |
+| Divider counts down from `div` (tick at 1 or 0) instead of up with a 16-bit `>=` | Same tick times for any fixed `div`, 0 still acts as 1. Only lowering `div` while running differs: the tick comes when the old count ends, not at once | 4,024 |
+| Timed wait gives up at `wc == d`, not `wc >= d` | `wc` is 0 when every wait starts and only a timed wait counts it | |
+| eop's 2-bit time `{bp - 1, 1}` instead of a second subtractor | Same number, 2 × bp - 1 | 4,006 |
+| `mov osr, crc` counts CRC bytes left (3 bits), not bits (6) | Same bit counts: 5, 8 8, 8 8 8 8, then 0 | |
+| Pins written by one loop over the 8 pins (one decode per pin) instead of four variable-index writes | Same pins on every tick | 3,699 |
+| Reserved encodings get no meaning: `ctl` 11-15 no longer halt, `set` mode 3 lets go | `docs/isa.md` lists them as room left; no program uses them. The random-program test now generates only defined encodings for engines other than the reference | 3,621 |
+| No reset on `spin`, `sod`, `mpin`, `mpair` | Each is written together with the flag that makes it matter (`sen`, `mpend`) | |
+
+The `firmware/v1/` programs, the same way (same host bytes and line timing; `v1.test.js`, lockstep and the chip test pass):
+
+| Program | Slots | What went |
+| --- | --- | --- |
+| `spi.asm` | 16 to 15 | The deselect at the end is the one at the top (`jmp start` lands on it). CS rises 1 tick later |
+| `usb.asm` | 57 to 53 | One `code nrzi` at `idle` instead of two (every path to `go` passes `idle`); the data loop tests at the top (no `jmp dcrc` round it); CRC-5 and the CRC-16 high byte share one `mov osr, crc` + `out`; the `crc` flag on SYNC and PID (both before `crc usb16`/`usb5` restart the unit) |
+| `eth_tx.asm` | 46 to 42 | Frame end and link pulse both jump to the one `set tdp, 0, both` (their delays one shorter, so still 300 ns and 100 ns); the byte loop tests at the top. At a 256-byte boundary it now uses all 5 ticks between two bits |
+| all seven | | Header comments cut to the host bytes, the speed and the reasons code cannot show; protocol background is in `docs/usb-ethernet-facts.md` and `ref-only-learning/engine-explained.md` |
+
+No gain found in `uart_tx` (the idle `set` is needed: without it the line floats until the first byte, and moving the loop's `jmp` lengthens a data bit), `uart_rx`, `i2c_write`, `i2c_read`. Sending the byte count minus 1 from the host would save one more slot in `spi`, `i2c_write` and `i2c_read`; not done, since it changes what the host sends.
+
+Measured and dropped (no gain): case-style `jmp` condition (+74), splitting the `pc` update (+1), choosing `rx_data` by opcode bits (+7), a full 32-bit CRC compare (+11; the CRC register never holds more bits than its width, so the top half is only compared for CRC-32). Kept although small: side-set on the same tick as `ctl 10` uses the new pin (4 cells, matches the simulator).
+
 ## Current state of this branch: the optimized core
 
 `src/` on `youssef/y-09-fpga` is the **optimized core**: commits `1c25e4c`, `90fcfe1` and `cd3dfe1` on top of the Y-04 engine. It does exactly what the Y-04 engine did: the same instruction set, pins and loader commands. Every test passes on it: engine tests on `src/` with 2,000 random programs, 32 of 32 broken copies caught on the reference, lint, the chip test, and the gate-level test of the chip build.
