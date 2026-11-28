@@ -57,7 +57,7 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - Chip-test bytes must not read the same backwards (`0x5A`, `0xA5`, `0xC3` do): a bit-order bug then passes.
 - Yosys keeps a 6-bit copy of `pc` in the memory read port; on the FPGA that copy is what puts memory in block RAM. Writing memory as 64 separate words saves 65 cells and 6 flip-flops on the chip but drops the FPGA from 115 to 51 MHz.
 - `x` and `y` are 8 bits again in v1 (`pull x`, `mov x` load a whole byte). The optimized core had cut them to 7.
-- The v1 chip build meets 60 MHz with only 1.74 ns to spare (about 67 MHz; v0 had 5.27 ns) and uses 13.7% of 8x4. Run the chip build after any logic added to the v1 engine.
+- The v1 chip build meets 60 MHz with 3.38 ns to spare (about 75 MHz, since `13ff581`; first v1 build 1.74 ns; v0 5.27 ns) and uses 13.5% of 8x4. Run the chip build after any logic added to the v1 engine.
 
 ## The programs
 

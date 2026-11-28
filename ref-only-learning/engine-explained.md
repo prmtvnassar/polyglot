@@ -333,7 +333,8 @@ The longest chain of logic in one clock is: memory read → decode → pick a pi
 | Engine | Time to spare per clock | Fastest clock it allows |
 | --- | --- | --- |
 | v0 (8x4 tiles) | 5.27 ns | about 88 MHz |
-| v1 (8x4 tiles) | 1.74 ns | about 67 MHz |
+| v1 (8x4 tiles), first build | 1.74 ns | about 67 MHz |
+| v1 after writing the CRC step and pin pair once (`13ff581`) | 3.38 ns | about 75 MHz |
 
 Both fit. v1's extra logic (CRC, line coder, bit clock) sits in the same one-clock chain, so the margin shrank by two thirds. If a later addition does not fit, the fix is to split the work over two clocks (a "fetch stage"), and the programs do not change because they count ticks, not clocks.
 

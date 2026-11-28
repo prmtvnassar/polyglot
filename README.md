@@ -18,6 +18,7 @@ tools/
   engine.js            assembler + simulator, the one copy (the tests and ref-only-learning/sim.html use it)
   lint.sh              checks the chip Verilog with Verilator
   watch.js             live monitor for firmware/v1: node tools/watch.js all (or a protocol name)
+  render_gds.py        draws a chip build's layout (GDS) as a PNG in the IHP colours; pictures go in docs/images/
 fpga/tang_mega_neo/    the Tang Mega NEO board build (Gowin): build.tcl, timing.sdc. Its output (impl/) is never committed
 ref-only-learning/     reference pages, for learning only: open in a browser, nothing to install or build
   sim.html             edit and run programs, see the waveforms
