@@ -83,6 +83,8 @@ a { color: var(--accent); }
 .links a:hover { border-color: var(--accent); }
 .recbox { background: color-mix(in srgb, var(--keep) 9%, var(--panel)); border: 1px solid color-mix(in srgb, var(--keep) 45%, var(--line)); border-radius: 8px; padding: 9px 12px; }
 .recbox b { color: var(--keep); }
+.v1box { background: color-mix(in srgb, var(--accent) 8%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 8px; padding: 9px 12px; }
+.v1box b { color: var(--accent); }
 
 /* order strip */
 .order { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
@@ -135,19 +137,20 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
 <nav class="toc" aria-label="Contents" id="toc"></nav>
 <main>
 <header class="read" style="display:flex;flex-direction:column;gap:12px">
-  <div class="eyebrow">TE-16 teaching engine · design record · 15 Nov 2026</div>
+  <div class="eyebrow">TE-16 teaching engine · design record · 15 Nov 2026 · v1 notes 27 Nov 2026</div>
   <h1>TE-16 Design Choices</h1>
-  <p class="lede">Every choice behind the TE-16 engine, down to individual bits, and every decision the team still has to make before the instruction set freezes on 22 November.</p>
+  <p class="lede">Every choice behind the TE-16 engine, down to individual bits, and every decision the team still has to make before the instruction set freezes on 13 December.</p>
+  <p>Since then, instruction set v1 (branch <code>youssef/isa-v1-usb-ethernet</code>, <code>docs/isa.md</code> section 11, not agreed with Rohan yet) has answered or changed many of these. Each one it touches carries a <b>v1</b> note in a blue box; the rest of the page is the 15 November record.</p>
   <p>Each choice answers the same five questions: what TE-16 does, why, what it costs, what else we could do, and what to watch out for. TE-16 was built to teach, not as our final design, so every choice also carries a label:</p>
   <div class="legend"><span class="tag keep">Keep</span> carry it into our design <span class="tag short">Teaching shortcut</span> fine for learning, must change for the chip <span class="tag open">Open</span> still to decide, see part 3</div>
   <details class="toc-m"><summary>Contents</summary><div id="tocm"></div></details>
 </header>
 
 <div class="facts read">
-  <div><b>50 MHz</b><span>system clock, 20 ns per clock (<code>info.yaml</code>)</span></div>
-  <div><b>6 × 4 tiles</b><span>about 24,000 logic cells, about 7,700 flip-flops</span></div>
+  <div><b>60 MHz</b><span>system clock, 16.7 ns per clock (<code>info.yaml</code>, since 25 Nov; was 50 MHz)</span></div>
+  <div><b>8 × 4 tiles</b><span>1.225 mm² (since 22 Nov; was 6 × 4). v1 uses 13.7% of it</span></div>
   <div><b>8 + 8 + 8 pins</b><span>input-only, output-only, and bidirectional with enable</span></div>
-  <div><b>3,121 cells</b><span>TE-16 core in generic synthesis; 1,024 of its 1,106 flip-flops are program memory</span></div>
+  <div><b>3,121 cells</b><span>TE-16 core in generic synthesis; 1,024 of its 1,106 flip-flops are program memory. v1: 5,085 cells, 1,198 flip-flops</span></div>
 </div>
 
 <!-- ======================= PART 1 ======================= -->
@@ -187,12 +190,13 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
     <dt>Cost</dt><dd>The longest path in the design runs from the PC, through the 64-way memory read, through decode, stall and exec, to every register's enable, all inside one 20 ns clock. Nobody has timed it yet.</dd>
     <dt>Other options</dt><dd>A registered fetch: capture the instruction in a register first. That shortens the path, and an SRAM macro requires it.</dd>
     <dt>Watch out</dt><dd>D7 explains why a registered fetch costs nothing as long as the divider is at least 2.</dd>
+      <dt>v1</dt><dd>Measured by the IHP chip build at 60 MHz (16.666 ns per clock), slow corner: v0 has 5.27 ns to spare (about 88 MHz), v1 has 1.74 ns (about 67 MHz). Both stay single-cycle.</dd>
   </dl></article>
   </div>
 
   <div class="group" id="g-time"><h4>Time</h4>
   <article class="ch" id="T1"><header><span class="id">T1</span><h3>Ticks come from a clock enable, not a slower clock</h3><span class="tag keep">Keep</span></header><dl>
-    <dt>TE-16 does</dt><dd>A counter (<code>divcnt</code>) makes a one-clock pulse, <code>tick</code>, every <code>div</code> clocks. Registers may only change when <code>tick</code> is 1. Everything still runs on the single 50 MHz clock.</dd>
+    <dt>TE-16 does</dt><dd>A counter (<code>divcnt</code>) makes a one-clock pulse, <code>tick</code>, every <code>div</code> clocks. Registers may only change when <code>tick</code> is 1. Everything still runs on the single 60 MHz clock.</dd>
     <dt>Why</dt><dd>Building a real slower clock (dividing the clock and feeding it to flip-flops) creates a second clock domain, which is hard to time and hard to cross safely. A clock enable keeps one clock and is the normal way to do this on a chip.</dd>
     <dt>Cost</dt><dd>16 flip-flops, an adder and a comparator per engine.</dd>
     <dt>Other options</dt><dd>A separate clock (avoid); a fractional divider (see T2).</dd>
@@ -200,11 +204,12 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
   </dl></article>
 
   <article class="ch" id="T2"><header><span class="id">T2</span><h3>A whole-number divider from 1 to 65,535</h3><span class="tag open">Open → D3</span></header><dl>
-    <dt>TE-16 does</dt><dd>Ticks run anywhere from 50 MHz down to about 763 Hz. A bit lasts <code>div × ticks per bit</code>, so you split the clocks per bit into two factors. 115,200 baud needs 434 clocks = 31 × 14, giving 115,207 baud (0.006% fast). 9,600 baud needs 5,208 = 372 × 14, giving 9,600.6 baud.</dd>
+    <dt>TE-16 does</dt><dd>Ticks run anywhere from 60 MHz down to about 916 Hz. A bit lasts <code>div × ticks per bit</code>, so you split the clocks per bit into two factors. 115,200 baud needs 520.8 clocks; 37 × 14 = 518 gives 115,830 baud (0.55% fast). 9,600 baud needs 6,250 = 250 × 25, exact.</dd>
     <dt>Why</dt><dd>Simple, exact for most rates, and it covers everything from fast SPI to slow UART.</dd>
     <dt>Cost</dt><dd>Rates whose clock count does not split nicely land slightly off. Only whole numbers.</dd>
     <dt>Other options</dt><dd>PIO's divider has 8 fraction bits. It hits exact average rates but makes individual ticks up to one clock early or late (jitter).</dd>
     <dt>Watch out</dt><dd><code>.div</code> looks like part of the program, but it is not stored in program memory. In the core, <code>div</code> is an input, so the host has to set it. Our program file format has to carry it (D2).</dd>
+      <dt>v1</dt><dd>Unchanged. USB low speed is exactly 40 clocks per bit and Ethernet exactly 6, so v1 runs them at <code>.div 2</code> and <code>.div 1</code> with no error.</dd>
   </dl></article>
 
   <article class="ch" id="T3"><header><span class="id">T3</span><h3>Every instruction lasts 1 + delay ticks</h3><span class="tag keep">Keep</span> <span class="tag open">width open → D9</span></header><dl>
@@ -221,6 +226,7 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
     <dt>Cost</dt><dd>Almost nothing in hardware.</dd>
     <dt>Other options</dt><dd>Polling loops; interrupts.</dd>
     <dt>Watch out</dt><dd>There is no timeout. If an I2C target holds SCL low forever, the engine waits forever, and only a host reset recovers it.</dd>
+      <dt>v1</dt><dd>Timeouts added: <code>wait lvl, pin, N</code> gives up after N ticks and sets B to say whether the level came. <code>pull ..., nowait</code> never stalls, so a program can keep a timer running while the host is quiet.</dd>
   </dl></article>
 
   <article class="ch" id="T5"><header><span class="id">T5</span><h3>Inputs are seen slightly late, on purpose</h3><span class="tag keep">Keep</span> <span class="tag open">synchronizer open → D19</span></header><dl>
@@ -463,6 +469,7 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
   <article class="ch" id="I8"><header><span class="id">I8</span><h3>Opcode 7 · reserved</h3><span class="tag open">Open → D1, D20</span></header><dl>
     <dt>Bits 12–0</dt><dd>All ignored. The instruction always stalls.</dd>
     <dt>Plan</dt><dd>Kept for the differentiator, for example "start capture" or "mark this moment in the capture log".</dd>
+      <dt>v1</dt><dd>Opcode 7 is <code>ctl</code>: bits 11–8 pick a sub-operation, bits 7–0 are its operand, bit 12 is the side-set value. Sub-operations 0–10: <code>mov osr</code>, <code>mov x</code>, <code>mov y</code>, <code>crc</code>, <code>crcok</code>, <code>mov osr, crc</code>, <code>code</code>, <code>bits</code>, <code>eop</code>, <code>push b</code>, side-set set-up. 11–15 still halt, and are the room left for capture.</dd>
   </dl></article>
   </div>
 </section>
@@ -495,6 +502,7 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
     </tbody></table></div>
     <div class="links"><a href="#D20">D20</a><a href="#D5">D5</a><a href="#D2">D2</a><a href="#D12">D12</a><a href="#D23">D23</a></div>
     <p class="recbox"><b>Recommendation:</b> capture plus formal properties. Write down what is out: USB and Ethernet, and I2C target only if time allows.</p>
+    <p class="v1box"><b>v1:</b> went the other way from the recommendation: USB (low speed, host side) and Ethernet (10BASE-T, sending only) are in, and the host does no protocol work at all. A CRC unit, a line coder and a bit clock make that possible. Capture is still possible in <code>ctl</code> 11–15. Not agreed with Rohan yet (D-06).</p>
   </article>
 
   <article class="ch dc" id="D2"><header><span class="id">D2</span><h3>Host link and pin map</h3><span class="tag late">DEC-05 · due 8 Nov · Rohan</span></header>
@@ -502,13 +510,14 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
     <dl><dt>Why it matters</dt><dd>It defines the top-level module, and every test talks through it.</dd>
     <dt>Fixed facts</dt><dd>8 input-only pins, 8 output-only pins, 8 bidirectional pins with enable. The engine's protocol pins should be the 8 bidirectional ones (P1).</dd></dl>
     <div class="opts"><table><thead><tr><th>Option</th><th>Gives us</th><th>Costs us</th></tr></thead><tbody>
-      <tr class="rec"><td>Chip as an SPI peripheral to the host</td><td>About 4 pins (3 in, 1 out) for everything: loading, bytes, status. The RP2040 has SPI hardware.</td><td>A small command decoder. The chip samples the host's SPI clock with its own 50 MHz clock, so the host clock must stay well below it (roughly a quarter or less).</td></tr>
+      <tr class="rec"><td>Chip as an SPI peripheral to the host</td><td>About 4 pins (3 in, 1 out) for everything: loading, bytes, status. The RP2040 has SPI hardware.</td><td>A small command decoder. The chip samples the host's SPI clock with its own 60 MHz clock, so the host clock must stay well below it (roughly a quarter or less).</td></tr>
       <tr><td>8-bit parallel bus</td><td>Fast and simple timing.</td><td>About 10 input pins; there are only 8, and the bidirectional ones belong to the engine.</td></tr>
       <tr><td>Shift-chain loader plus separate byte pins</td><td>The smallest possible loader.</td><td>Two mechanisms to design and test.</td></tr>
     </tbody></table></div>
     <dl><dt>Also decide</dt><dd>The program file format (words plus <code>div</code>, start address and pin settings), the status bits, and an interrupt pin so the host does not have to keep asking.</dd></dl>
     <div class="links"><a href="#D18">D18</a><a href="#D11">D11</a><a href="#T2">T2</a><a href="#M3">M3</a></div>
     <p class="recbox"><b>Recommendation:</b> SPI peripheral link on dedicated pins; the bidirectional pins are the engine's; spare output pins for status, interrupt and a capture trigger.</p>
+    <p class="v1box"><b>v1:</b> still open, and now the limit. The temporary SPI loader in <code>src/project.v</code> moves a byte in about 185 clocks; Ethernet at 10 Mbit/s needs one every 48. The chip test runs Ethernet 8 times slower for that reason.</p>
   </article>
 
   <article class="ch dc" id="D3"><header><span class="id">D3</span><h3>Clock target</h3><span class="tag due">DEC-03 · due 15 Nov</span></header>
@@ -520,11 +529,13 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
     </tbody></table></div>
     <div class="links"><a href="#D7">D7</a><a href="#A4">A4</a><a href="#T2">T2</a></div>
     <p class="recbox"><b>Recommendation:</b> 50 MHz, confirmed by the first hardening run. If the path is too long, D7's registered fetch is the fix.</p>
+    <p class="v1box"><b>v1:</b> decided 25 Nov: <b>60 MHz</b>, the demo board's clock. Both chip builds meet it.</p>
   </article>
 
   <article class="ch dc" id="D4"><header><span class="id">D4</span><h3>Tile count</h3><span class="tag late">DEC-04 · due 3 Nov · Nassar</span></header>
     <p class="q">Do we confirm 6 × 4 tiles, and would we take 8 × 4 if it is offered?</p>
     <p class="recbox"><b>Recommendation:</b> confirm 6 × 4 (already in <code>info.yaml</code>). Revisit only if hardening runs out of room.</p>
+    <p class="v1box"><b>v1:</b> decided 22 Nov: <b>8 × 4</b>, as the competition's update of 9 November asks. v1 uses 13.7% of it.</p>
   </article>
   </div>
 
@@ -558,6 +569,7 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
     </tbody></table></div>
     <div class="links"><a href="#A4">A4</a><a href="#D5">D5</a><a href="#D3">D3</a><a href="#D17">D17</a></div>
     <p class="recbox"><b>Recommendation:</b> stay instant for now. If timing fails or SRAM is chosen, register the fetch and make 2 the smallest legal divider (fastest tick 25 MHz). This is reasoning, not yet tested.</p>
+    <p class="v1box"><b>v1:</b> still instant. The chip builds show it fits at 60 MHz, but v1 leaves only 1.74 ns, so the next large addition may need the registered fetch.</p>
   </article>
 
   <article class="ch dc" id="D8"><header><span class="id">D8</span><h3>Side-set</h3><span class="tag due">ISA-03, ISA-04 · due 15 Nov</span></header>
@@ -571,11 +583,13 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
     </tbody></table></div>
     <div class="links"><a href="#D9">D9</a><a href="#D11">D11</a><a href="#W3">W3</a></div>
     <p class="recbox"><b>Recommendation:</b> enable plus value, with the side pin chosen by a setting the host writes.</p>
+    <p class="v1box"><b>v1:</b> adopted, with a twist: the pin, on/off and open drain live in a set-up instruction (<code>ctl</code> 10) that the assembler puts in slot 0, so each instruction spends only <b>one</b> bit (bit 12, the value). The SPI bit loop is 3 instructions and runs at 15 MHz.</p>
   </article>
 
   <article class="ch dc" id="D9"><header><span class="id">D9</span><h3>How many delay bits stay</h3><span class="tag due">ISA-03 · due 15 Nov</span></header>
     <dl><dt>What changes</dt><dd>With 3 bits, each instruction lasts 1 to 8 ticks, and the divider makes up the difference. UART's 434 clocks per bit becomes 62 × 7, still 115,207 baud. Programs that need a longer hold add one padding instruction; UART receive's 1.5-bit wait needs about one extra word.</dd></dl>
     <p class="recbox"><b>Recommendation:</b> 3 bits if side-set is adopted, after rewriting every example program to confirm they still fit.</p>
+    <p class="v1box"><b>v1:</b> 4 delay bits (0–15) in programs that use side-set, all 5 in programs that do not. Every v1 program fits.</p>
   </article>
 
   <article class="ch dc" id="D10"><header><span class="id">D10</span><h3>Jump conditions</h3><span class="tag due">ISA-03 · due 15 Nov</span></header>
@@ -593,6 +607,7 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
     </tbody></table></div>
     <div class="links"><a href="#D6">D6</a><a href="#S4">S4</a><a href="#I1">I1</a><a href="#I5">I5</a><a href="#D15">D15</a></div>
     <p class="recbox"><b>Recommendation:</b> B as the universal flag. It is the cheapest option, and it keeps both 64 words and opcode 7.</p>
+    <p class="v1box"><b>v1:</b> B is the universal flag, as recommended. New ways to set it: a timed <code>wait</code>, <code>pull ..., nowait</code>, <code>crcok</code>, and the end of a USB packet.</p>
   </article>
 
   <article class="ch dc" id="D14"><header><span class="id">D14</span><h3>Power-up, unloaded words, undefined instructions and reserved bits</h3><span class="tag due">ISA-07 · due 15 Nov</span></header>
@@ -637,6 +652,7 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
     <dl><dt>Also decide</dt><dd>Which fault wins when two happen in the same clock.</dd></dl>
     <div class="links"><a href="#T4">T4</a><a href="#W6">W6</a><a href="#D23">D23</a></div>
     <p class="recbox"><b>Recommendation:</b> status register and host abort now; the timeout counter if area allows.</p>
+    <p class="v1box"><b>v1:</b> the stall timeout is per instruction (<code>wait ..., N</code>), with no extra counter per engine beyond 5 bits. The status register and host abort are still open, with D2.</p>
   </article>
 
   <article class="ch dc" id="D15"><header><span class="id">D15</span><h3>Data instructions</h3><span class="tag due">ISA-03 · due 15 Nov</span></header>
@@ -648,6 +664,7 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
     </tbody></table></div>
     <div class="links"><a href="#S2">S2</a><a href="#S3">S3</a><a href="#I7">I7</a><a href="#D10">D10</a><a href="#D17">D17</a></div>
     <p class="recbox"><b>Recommendation:</b> <code>mov</code> in opcode 6's spare bits and a compare that sets B. Leave automatic pull and push and wider registers until a protocol needs them.</p>
+    <p class="v1box"><b>v1:</b> <code>pull x</code>/<code>pull y</code> and <code>mov x</code>/<code>mov y</code>/<code>mov osr</code>. Automatic byte moves came after all, as <code>rep</code> (one <code>in</code> or <code>out</code> moves a whole byte), because USB needed the slots. No compare yet.</p>
   </article>
 
   <article class="ch dc" id="D16"><header><span class="id">D16</span><h3>Start address</h3><span class="tag due">new</span></header>
@@ -676,6 +693,7 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
     </tbody></table></div>
     <div class="links"><a href="#T5">T5</a></div>
     <p class="recbox"><b>Recommendation:</b> synchronizers on all 8 pins; the filter as a per-pin setting.</p>
+    <p class="v1box"><b>v1:</b> built as recommended: two flip-flops per pin (<code>src/pin_sync.v</code>). No glitch filter yet.</p>
   </article>
 
   <article class="ch dc" id="D23"><header><span class="id">D23</span><h3>What we promise to prove</h3><span class="tag due">INF-16 and verification tasks</span></header>
@@ -697,11 +715,12 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
     <dl><dt>Also decide</dt><dd>Which engine owns which pin when two want the same one.</dd></dl>
     <div class="links"><a href="#A3">A3</a><a href="#D5">D5</a><a href="#D7">D7</a><a href="#D11">D11</a></div>
     <p class="recbox"><b>Recommendation:</b> build one, designed for more; decide on two after the first hardening numbers.</p>
+    <p class="v1box"><b>v1:</b> still one engine. In the chip build a v1 engine is about 145,000 µm², so 8 × 4 would fit about 4.</p>
   </article>
 
   <article class="ch dc" id="D20"><header><span class="id">D20</span><h3>Capture details</h3><span class="tag due">DEC-08, ISA-05, CAP-09 · due 15 Nov</span></header>
     <p class="q">If D1 chooses capture: what clock does it count, what does a record hold, how many records, what starts it, and what happens when it is full?</p>
-    <dl><dt>Numbers</dt><dd>At 50 MHz a 16-bit timestamp wraps after 1.31 ms, 24 bits after 0.34 s, 32 bits after 86 s. A record of a 24-bit time plus 8 pin bits is 32 bits, so 32 records take 1,024 bits: as much as all of program memory.</dd>
+    <dl><dt>Numbers</dt><dd>At 60 MHz a 16-bit timestamp wraps after 1.09 ms, 24 bits after 0.28 s, 32 bits after 72 s. A record of a 24-bit time plus 8 pin bits is 32 bits, so 32 records take 1,024 bits: as much as all of program memory.</dd>
     <dt>Options</dt><dd>Count clocks or ticks · store every sample or only changes · start on a pin pattern or on an instruction (opcode 7) · when full, stop or overwrite the oldest.</dd></dl>
     <div class="links"><a href="#D1">D1</a><a href="#D5">D5</a><a href="#D18">D18</a><a href="#I8">I8</a></div>
     <p class="recbox"><b>Recommendation:</b> decide a few days after D1. Only reserving opcode 7 has to happen now.</p>
@@ -710,6 +729,7 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outli
   <article class="ch dc" id="D21"><header><span class="id">D21</span><h3>Two extra protocols</h3><span class="tag late">EXP-01, EXP-02 · due 8 Nov</span> <span class="tag due">DEC-06 · due 20 Dec</span></header>
     <dl><dt>Candidates</dt><dd>1-Wire (open drain, timed slots), WS2812 LEDs (data carried in pulse widths), SWD (one shared data line), DMX512 (UART at 250 kbaud with a long break), PS/2 (the device drives the clock, so we follow it), CAN (bit stuffing and arbitration; heavy).</dd></dl>
     <p class="recbox"><b>Recommendation:</b> pick two that show flexibility and the differentiator, such as 1-Wire and WS2812. Both look expressible in TE-16 style, but neither has been written or tested yet.</p>
+    <p class="v1box"><b>v1:</b> chose USB and Ethernet send. Next candidates with sources: WS2812 LEDs, SPI daisy chains, 1-Wire (<code>docs/protocol-tricks.md</code>). Ethernet receive needs board parts and a faster host link (<code>docs/ethernet-receive.md</code>).</p>
   </article>
 
   <article class="ch dc" id="D22"><header><span class="id">D22</span><h3>What to drop first</h3><span class="tag late">DEC-07 · due 1 Nov · Nassar</span></header>

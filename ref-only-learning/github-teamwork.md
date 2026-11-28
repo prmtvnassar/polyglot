@@ -21,14 +21,14 @@ Rules for two people (and their AI assistants) sharing one repo without stepping
 **Branch from the shared branch, freshly pulled:**
 
 ```bash
-git switch stage-1-revamp
+git switch youssef/y-09-fpga
 git pull
 git switch -c youssef/y-04-pin-wiring
 ```
 
 **Keep branches short-lived.** A branch that lives a week drifts. On 2026-11-20 Rohan moved `test/engine/lockstep.js` to `tools/soft_sim/` while a change to that same file was in flight on another branch. The change had to be ported by hand. The fix is not "never move files"; it is to merge often, and to say so before a big move (see section 6).
 
-**Delete a branch after it is merged.** Old branches (`master`, `REF-01-uart-tx` here) confuse everyone about what is current.
+**Delete a branch after it is merged.** Old branches confuse everyone about what is current. Here `master`, `REF-01-uart-tx`, `stage-1-revamp` and `week1_tasks_rohan` piled up until 2026-11-27, when they were deleted; their commits were checked first, and the few found on no other branch were saved in a backup file (a git bundle) on Youssef's laptop.
 
 ## 2. Commits
 
@@ -108,7 +108,7 @@ interface, a known limit, something not tested.
 ```bash
 git switch my-branch
 git fetch
-git merge origin/stage-1-revamp      # bring the shared branch's changes into mine
+git merge origin/youssef/y-09-fpga      # bring the shared branch's changes into mine
 ```
 
 **Merge vs rebase.** Both bring in the other side's changes. For us: **merge**. It never rewrites history, so it can't break anyone else's copy. Rebase only on a branch nobody else has pulled.
@@ -157,7 +157,7 @@ Task Y-04: put the engine on the chip pins.
 
 ```bash
 # 1. start fresh
-git switch stage-1-revamp && git pull
+git switch youssef/y-09-fpga && git pull
 git switch -c youssef/y-04-pin-wiring
 
 # 2. work, testing as you go
@@ -170,16 +170,16 @@ git diff --staged
 git commit -m "Wire pin cleaning and the engine to the chip pins" -m "Why... Tested..."
 
 # 4. bring in anything that changed meanwhile, test again
-git fetch && git merge origin/stage-1-revamp
+git fetch && git merge origin/youssef/y-09-fpga
 bash test/engine/run.sh
 
 # 5. push your own branch and open the pull request
 git push -u origin youssef/y-04-pin-wiring
-gh pr create --base stage-1-revamp --title "Y-04: engine on the chip pins"
+gh pr create --base youssef/y-09-fpga --title "Y-04: engine on the chip pins"
 #    fill in What / Why / How it was tested / Watch out for
 
 # 6. after review and merge
-git switch stage-1-revamp && git pull
+git switch youssef/y-09-fpga && git pull
 git branch -d youssef/y-04-pin-wiring
 ```
 
@@ -187,9 +187,12 @@ git branch -d youssef/y-04-pin-wiring
 
 | Thing | Rule |
 | --- | --- |
-| Shared branch | `stage-1-revamp` |
-| Rohan's working branch | `week1_tasks_rohan`. Don't push to it; open a pull request into it |
+| Shared branch | None agreed since `stage-1-revamp` was deleted. Until we pick one, `youssef/y-09-fpga` is the base: it carries every choice so far (optimized core, 60 MHz, 8x4). The examples above use it |
+| Instruction set v1 | `youssef/isa-v1-usb-ethernet`, on top of `youssef/y-09-fpga`. Not agreed with Rohan yet (D-06) |
+| Rohan's working branch | `thxgiving-break-rohan-01`. Don't push to it; open a pull request into it |
+| Default branch | `main` (older; not where current work happens) |
 | Line endings | LF everywhere (`.gitattributes`). Windows line endings break the assembler |
 | Before every push | `bash test/engine/run.sh` (needs `node`, `iverilog`; `verilator` for lint) |
 | Testing your own Verilog | `ENGINE_V="src/te16_core.v src/te16_imem.v" bash test/engine/run.sh` |
 | Commits and pushes by an assistant | Only when asked |
+| Chip checks | GitHub Actions minutes are used up, so the chip build, precheck and gate-level test run on Youssef's laptop with the same tools. Ask Youssef for a run before merging a change to `src/` |
