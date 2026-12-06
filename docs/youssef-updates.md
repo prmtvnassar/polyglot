@@ -4,6 +4,7 @@ A running log of what I did, added and changed. Newest first.
 
 ## 2026-12-06
 
+- **Pull request #3** (`youssef/y-21-mov` into `pivoted-main`): asks Rohan to overwrite `pivoted-main` with the `mov` work and the chip build. Next steps named there: more cores for more complex protocols, and verification.
 - **`mov dst, src` added (Y-21), in `src/polyglot_core.v` and `tools/engine.js`.** `ctl` sub-operation 3; operand bits 6-4 the source, bits 1-0 the destination. Registers: 0 `osr`, 1 `x`, 2 `y`, 3 `isr`, 4 `pins` (all 8 inputs, source only). Why: every register was an island; now a byte read on one protocol can be sent on another (`mov osr, isr`), a counter can go to the host (`mov isr, x`, `push`), a host byte can set a loop count, and all pins can be read in one tick.
   - Into `osr` it sets 8 bits to send, the same as `pull` and `mov osr, n`, so `out ..., rep` sends the whole byte. Into `isr` it leaves the bit count alone.
   - Written as its own `case` branch: +112 yosys cells (2,925 to 3,037). Sharing the write paths of `mov osr|x|y, n` measured 47 cells worse; a `case` source picker 16 worse. `isr` as a destination cost nothing measurable; `pins` as a source cost 16.
