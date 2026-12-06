@@ -76,9 +76,11 @@ function fuzzCase(seed) {
     if (r() < 0.35) w = pick(65536);
     else { const d = r() < 0.7 ? pick(4) : pick(32); w = (pick(8) << 13) | (d << 8) | pick(256); }
     const op = w >> 13;
-    // only defined encodings: ctl sub-operations 0-2, 7, 9, 10; set modes 0-2; and none of the bits
-    // freed when USB and Ethernet were cut (wait 5, out 6, in 4, pull 3). The rest is reserved.
-    if (op === 7) w = (w & 0xF0FF) | ([0, 1, 2, 7, 9, 10][pick(6)] << 8);
+    // only defined encodings: ctl sub-operations 0-3 (mov: source 0-4, destination 0-3), 7, 9, 10;
+    // set modes 0-2; and none of the bits freed when USB and Ethernet were cut (wait 5, out 6, in 4,
+    // pull 3). The rest is reserved.
+    if (op === 7) w = (w & 0xF0FF) | ([0, 1, 2, 3, 3, 7, 9, 10][pick(8)] << 8);
+    if (op === 7 && ((w >> 8) & 15) === 3) w = (w & 0xFF00) | (pick(5) << 4) | pick(4);
     if (op === 2 && ((w >> 3) & 3) === 3) w &= ~0x08;
     w &= ~[0, 0x20, 0, 0x40, 0x10, 0, 0x08, 0][op];
     words.push(w);
@@ -156,6 +158,12 @@ const breaks = [
   ['pull x loads osr', "2'd1: x <= tx_data;", "2'd1: osr <= tx_data;"],
   ['counters 7 bits', "2'd1: x <= tx_data;", "2'd1: x <= {1'b0, tx_data[6:0]};"],
   ['mov y loads x', "4'd2: y <= a;", "4'd2: x <= a;"],
+  ['mov register copies the operand', "2'd1: x <= msrc;", "2'd1: x <= a;"],
+  ['mov register destination from the wrong bits', "4'd3: case (a[1:0])", "4'd3: case (a[5:4])"],
+  ['mov register reads y for x', '(a[4] ? x : osr)', '(a[4] ? y : osr)'],
+  ['mov register reads isr for pins', 'a[6] ? pin_in :', 'a[6] ? isr :'],
+  ['mov into isr ignored', 'default: isr <= msrc;', 'default: ;'],
+  ['mov osr, register leaves the bit count', "2'd0: begin osr <= msrc; ocnt <= 4'd8; end", "2'd0: osr <= msrc;"],
   ['bits ignored', "4'd7: ocnt <= a[3:0];", "4'd7: ;"],
   ['push b pushes isr', "assign rx_data = CTL ? {7'd0, b} : isr;", 'assign rx_data = isr;'],
 ];

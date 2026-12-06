@@ -51,6 +51,7 @@ Open these in a browser. They are the best explanation of the trial engine.
 - Our own work goes in `firmware/`, `src/` and `tools/`.
 - The instruction set only changes when a test shows a need. Record the finding in `docs/results.md` first.
 - Run `bash test/run.sh` before every push. It needs `node` and `iverilog`.
+- **Change protocol:** every change Youssef makes (code, docs, branches, tools, settings) gets an entry in `docs/youssef-updates.md` in the same session, newest first: what changed and why. Assistants write it without being asked, before reporting the work done. Rohan's changes go in `docs/rohan-updates.md` the same way.
 - Log AI-assisted work in `docs/ai-use.md`. The competition requires it.
 - Do not commit or push unless asked.
 

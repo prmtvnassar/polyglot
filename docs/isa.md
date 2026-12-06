@@ -284,10 +284,11 @@ Bits 11-8 pick the sub-operation, bits 7-0 are its operand, bit 12 is the side-s
 | --- | --- | --- |
 | 0 | `mov osr, n` | OSR = n, 8 bits to send |
 | 1, 2 | `mov x, n` / `mov y, n` | Load a counter with 0-255 |
+| 3 | `mov dst, src` | Copies a register into another. Operand bits 6-4 the source, bits 1-0 the destination; bits 7, 3, 2 are 0. Registers: 0 `osr`, 1 `x`, 2 `y`, 3 `isr`, and 4 `pins` (all 8 inputs at once, source only). Into `osr` it also sets 8 bits to send, like `pull`; into `isr` it leaves the bit count alone. Example: `mov osr, isr` is `0xE303` |
 | 7 | `bits n` | Send only n bits from OSR (with `rep`) |
 | 9 | `push b` | Pushes 0 or 1 (a status) to the host |
 | 10 | (from `.side`) | Side-set: on, pin, open drain |
-| 3-6, 8, 11-15 | | Reserved. The Verilog gives them no meaning (they run as a step that does nothing); the simulator stops on them. Do not use |
+| 4-6, 8, 11-15 | | Reserved. The Verilog gives them no meaning (they run as a step that does nothing); the simulator stops on them. Do not use |
 
 ### The programs (`firmware/v1/`)
 
@@ -301,6 +302,6 @@ Bits 11-8 pick the sub-operation, bits 7-0 are its operand, bit 12 is the side-s
 
 **Pins are seen late on the chip.** `pin_sync.v` adds 2 clocks, so at `.div 1` the engine sees a pin 3 ticks after it changes. The v1 tests and pages simulate this (`chipLat` in `tools/engine.js`). It is why `spi.asm` reads each MISO bit one bit later.
 
-Room left after v1: `pull`/`push` 5 bits, `in` 3, `wait` 3, `set` 2 and one mode, `out` 1, ctl sub-operations 3-6, 8 and 11-15. None of them has a meaning in the Verilog, and the random-program test leaves them out.
+Room left after v1: `pull`/`push` 5 bits, `in` 3, `wait` 3, `set` 2 and one mode, `out` 1, ctl sub-operations 4-6, 8 and 11-15, `mov` sources 5-7. None of them has a meaning in the Verilog, and the random-program test leaves them out.
 
 Tests: `test/programs.test.js` (programs against independent models), `test/verilog.test.js` (the Verilog against the model, every register every tick, including random v1 programs, then 45 broken copies), and the chip test (`test/cocotb_test.py`: UART, and SPI at 15 MHz through the pins). To watch the programs run: `node tools/watch.js all`, or `ref-only-learning/sim.html`.

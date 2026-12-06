@@ -329,6 +329,8 @@ module polyglot_core (
   wire va   = SET ? a[3] : oval;
   wire vb   = SET ? a[3] : ~oval;
   wire keep = !OUT &amp;&amp; !ea;                 // letting go leaves pin_out alone
+  // mov (ctl 3) copies register a[6:4] into register a[1:0]: 0 osr, 1 x, 2 y, 3 isr, 4 all input pins
+  wire [7:0] msrc = a[6] ? pin_in : a[5] ? (a[4] ? isr : y) : (a[4] ? x : osr);
   wire       sset = CTL &amp;&amp; sub == 4'd10;
   wire [2:0] sp   = sset ? a[2:0] : spin;
   wire       so   = sset ? a[3] : sod;
@@ -369,6 +371,12 @@ module polyglot_core (
             4'd0: begin osr &lt;= a; ocnt &lt;= 4'd8; end
             4'd1: x &lt;= a;
             4'd2: y &lt;= a;
+            4'd3: case (a[1:0])
+              2'd0: begin osr &lt;= msrc; ocnt &lt;= 4'd8; end
+              2'd1: x &lt;= msrc;
+              2'd2: y &lt;= msrc;
+              default: isr &lt;= msrc;
+            endcase
             4'd7: ocnt &lt;= a[3:0];
             4'd10: begin sen &lt;= a[4]; sod &lt;= a[3]; spin &lt;= a[2:0]; end
             default: ;                                 // 9 push b: rx_push only; the rest reserved

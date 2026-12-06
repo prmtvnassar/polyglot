@@ -25,6 +25,7 @@ Newest last. Date, what was decided, why.
 - 2026-11-28: Of the HTML pages only `ref-only-learning/sim.html` is used and kept current (Youssef). `core.html` (the v0 engine at 50 MHz) and `choices.html` (the 15 November design record) are not maintained.
 - 2026-11-28: USB and Ethernet cut (Rohan). The checksum unit, line coder (NRZI, Manchester, `hunt`), bit clock, `eop`, `wait change`, `pull nowait`, `usb.asm` and `eth_tx.asm` are gone from the Verilog, the simulator and the tests. Why: only those two programs used them, they are protocol-specific hardware, they took most of the timing margin, and the protocol compiler will not use them. Commit `a366702` has them. Details: `docs/results.md`, top section.
 - 2026-11-28: The engine is named `polyglot_core` everywhere (was TE-16, `te16_core`): `src/polyglot_core.v`, module `polyglot_core`.
+- 2026-12-06: `mov dst, src` is `ctl` 3 (Youssef, branch `youssef/y-21-mov`): source in operand bits 6-4, destination in bits 1-0; registers 0 `osr`, 1 `x`, 2 `y`, 3 `isr`, 4 `pins` (source only). Into `osr` sets 8 bits to send. +112 yosys cells in the engine; written as its own `case` branch because sharing the `mov n` write paths cost 47 more. In `tools/engine.js` too, for Rohan to review (R-30).
 - 2026-11-28: Tests restructured: `test/run.sh` runs `programs.test.js` (every program), `verilog.test.js` (lockstep plus broken copies), the control and pin-cleaning testbenches, and lint. The reference engine is retired; its broken copies were ported to `src/polyglot_core.v`.
 
 Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host link, one engine or two, memory size, JavaScript or Python tools, extra protocols, what to drop first, how to check in over the break).
@@ -64,7 +65,7 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - Chip-test bytes must not read the same backwards (`0x5A`, `0xA5`, `0xC3` do): a bit-order bug then passes.
 - Yosys keeps a 6-bit copy of `pc` in the memory read port; on the FPGA that copy is what puts memory in block RAM. Writing memory as 64 separate words saves 65 cells and 6 flip-flops on the chip but drops the FPGA from 115 to 51 MHz.
 - `x` and `y` are 8 bits again in v1 (`pull x`, `mov x` load a whole byte). The optimized core had cut them to 7.
-- Before the USB/Ethernet cut the v1 engine's chip build met 60 MHz with 2.00 ns to spare (about 68 MHz; v0 had 5.27 ns), slowest path memory read address to `crc`. The cut (2026-11-28) took the engine from 162 to 99 flip-flops besides memory and the chip top from 4,750 to 4,086 yosys cells (yosys 0.71). No chip build of the cut yet. Run the chip build after any logic added to the engine.
+- Before the USB/Ethernet cut the v1 engine's chip build met 60 MHz with 2.00 ns to spare (about 68 MHz; v0 had 5.27 ns), slowest path memory read address to `crc`. The cut (2026-11-28) took the engine from 162 to 99 flip-flops besides memory and the chip top from 4,750 to 4,086 yosys cells (yosys 0.71). Chip build of the cut plus `mov` (2026-12-06): +2.98 ns to spare at 60 MHz, 144,978 µm², 12.0% of 8x4. Run the chip build after any logic added to the engine.
 
 ## The programs
 
@@ -78,7 +79,7 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 
 - `test/programs.test.js` also checks that `ref-only-learning/sim.html` shows `src/polyglot_core.v` exactly (its `<pre id="vsrc">`, HTML-escaped). After editing the engine, paste the file in there again.
 - `test/programs.test.js` checks `firmware/v1/` with the chip's pin delay (`chipLat`: 1 + ceil(2 / div) ticks). `tools/engine.js` `PROGRAMS_V1` must equal the .asm files (the page cannot read files); the test checks it.
-- `test/verilog.test.js` compares every register (`icnt`, `ocnt` too) after every tick, runs every program in `firmware/` and `firmware/v1/`, and fuzzes all eight instructions with defined encodings only: `ctl` 0-2, 7, 9, 10; no `set` mode 3; none of the bits the cut freed (wait 5, out 6, in 4, pull 3).
+- `test/verilog.test.js` compares every register (`icnt`, `ocnt` too) after every tick, runs every program in `firmware/` and `firmware/v1/`, and fuzzes all eight instructions with defined encodings only: `ctl` 0-3 (`mov` sources 0-4, destinations 0-3), 7, 9, 10; no `set` mode 3; none of the bits the cut freed (wait 5, out 6, in 4, pull 3).
 - `test/verilog.test.js` then makes 45 broken copies of `src/polyglot_core.v` (31 for the original instructions, 14 for v1), and each must be caught. A copy that does not compile is a setup error, not a catch. Add a case when one is missed.
 - The broken copies find each bug site by exact text in `src/polyglot_core.v`, comments and spacing included, and the text must appear exactly once. After editing that file, a "SETUP ERROR" means a pattern needs updating, not a failing engine.
 - The temporary loader moves a byte in about 185 clocks. A program must not need two host bytes at once (the loader holds one).
