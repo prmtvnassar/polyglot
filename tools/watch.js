@@ -1,19 +1,19 @@
-// Live monitor for the instruction set v1 programs: assembles firmware/v1/<name>.asm, runs it against
+// Live monitor for the translators: assembles firmware/<name>.asm, runs it against
 // its protocol model (tools/engine.js V1 scenarios), and redraws whenever the program or engine.js changes.
-//   node tools/watch.js all          one line per protocol
-//   node tools/watch.js spi [tick]   one protocol: verdict, waveform overview, and a 1-tick-per-column
-//                                    close-up starting at [tick] (default: the first activity)
+//   node tools/watch.js all                  one line per translator
+//   node tools/watch.js spi_to_uart [tick]   one of them: verdict, waveform overview, and a 1-tick-per-column
+//                                            close-up starting at [tick] (default: the first activity)
 //   add --once to draw once and exit (no watching)
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const ENGINE = path.join(__dirname, 'engine.js');
-const FILES = { uart_tx: 'uart_tx', uart_rx: 'uart_rx', spi: 'spi', i2c_write: 'i2c_write', i2c_read: 'i2c_read' };
-const TITLE = { uart_tx: 'UART send', uart_rx: 'UART receive', spi: 'SPI controller', i2c_write: 'I2C write', i2c_read: 'I2C read' };
+const FILES = { spi_to_uart: 'spi_to_uart' };
+const TITLE = { spi_to_uart: 'SPI to UART' };
 const once = process.argv.includes('--once');
 const [name = 'all', from] = process.argv.slice(2).filter(a => a !== '--once');
 if (name !== 'all' && !FILES[name]) { console.error('usage: node tools/watch.js all|' + Object.keys(FILES).join('|') + ' [tick]'); process.exit(1); }
 const C = { blue: '\x1b[94m', yellow: '\x1b[93m', grey: '\x1b[90m', red: '\x1b[91m', green: '\x1b[92m', bold: '\x1b[1m', off: '\x1b[0m' };
-const asmPath = k => path.join(ROOT, 'firmware', 'v1', FILES[k] + '.asm');
+const asmPath = k => path.join(ROOT, 'firmware', FILES[k] + '.asm');
 
 function runOne(E, k) {
   const p = E.assemble(fs.readFileSync(asmPath(k), 'utf8'));
@@ -53,10 +53,10 @@ function draw() {
       const v = x.err ? `${C.red}ERROR${C.off} ${x.err.split('\n')[0]}` : `${x.ok ? C.green + 'PASS' : C.red + 'FAIL'}${C.off} ${x.msg}`;
       return `${C.bold}${TITLE[k].padEnd(24)}${C.off}${x.p ? String(x.p.count).padStart(3) + '/64' : '      '}  ${v}`.slice(0, W + 40);
     });
-    return show(`${C.bold}polyglot_core v1 monitor, all protocols${C.off}   ${stamp}   (instructions used / 64)\n\n${rows.join('\n\n')}`);
+    return show(`${C.bold}polyglot_core monitor, all translators${C.off}   ${stamp}   (instructions used / 64)\n\n${rows.join('\n\n')}`);
   }
   let x; try { x = runOne(E, name); } catch (e) { return show(`${C.red}${e.stack}${C.off}`); }
-  const head = `${C.bold}${TITLE[name]}${C.off}  firmware/v1/${FILES[name]}.asm   ${stamp}`;
+  const head = `${C.bold}${TITLE[name]}${C.off}  firmware/${FILES[name]}.asm   ${stamp}`;
   if (x.err) return show(`${head}\n\n${C.red}ASSEMBLY ERROR${C.off}\n${x.err}`);
   const T = x.r.trace.length, p = x.p;
   const first = from !== undefined ? +from : Math.max(0, (x.events[0] ? x.events[0].t : 0) - 10);

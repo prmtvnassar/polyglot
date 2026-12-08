@@ -2,6 +2,12 @@
 
 A running log of what I did, added and changed. Newest first.
 
+## 2026-12-08
+
+- **`firmware/` is translators only.** `spi_to_uart.asm` moved up from `firmware/v1/`. Removed the ten single-protocol programs (UART, SPI, I2C, v0 and v1), their tests, their `sim.html` v1 tabs and their copies in `tools/engine.js`. Why: what makes this chip ours is one protocol in, another out, with no host in between. Commit `26792ed` has what was removed.
+- **`mov` now uses Youssef's encoding** (pull request #3), in `tools/engine.js`, `test/programs.test.js` and `docs/isa.md`. We had each built it with different bits, so `spi_to_uart` sent wrong bytes on Youssef's engine. `mov` can now also read all 8 pins (`pins`). Checked: `spi_to_uart` matches Youssef's Verilog on every tick.
+- The Verilog test now tries 200 random programs per broken copy (was 50): with the standalone programs gone, 50 missed one of the 45 bugs. All 45 are caught again.
+
 ## 2026-11-28
 
 - **Pivot:** the twist is a protocol compiler (describe a protocol, get a program or a clear reason why none exists), plus `mov` between registers so the chip can read one protocol and send another. Plan, decisions and dates in `TASKS.md`.
@@ -34,3 +40,17 @@ A running log of what I did, added and changed. Newest first.
 - Found a small speedup for UART send: back-to-back bytes take 143 ticks instead of 140. Shortening the stop bit to `[10]` fixes it. Goes into my own `firmware/uart_tx.asm` (R-03).
 - Repo cleanup: merged `docs/submission.md` into `Roadmap.md`; merged `context/decisions.md` and `context/notes.md` into `context/context.md`; deleted `docs/SETUP.md` and `isa-trial-0/.gitignore`.
 - Trimmed `isa-trial-0/`: deleted old test scripts and the broken Verilog copy in `lab/`, and the `core.html` build scripts. Moved `viz/core.html` up to `isa-trial-0/core.html`.
+
+## 2026-12-05
+ - Established initial test benchmark as `uart-to-spi.asm`
+ - Need to implement `mov` because ISR can't move to OSR without it
+ - Established this tool as a non-HITL processor, which is precisely what makes it unique; it uses a relatively higher deterministic program counter which is what gives us such powerful control
+ - Going to try to implement this asm in the html visualizer
+ - chip_rx -> isr -> mov osr, isr -> osr -> chip_tx
+ - made `socratic-state.txt` (gitignored) to keep my assymetric timing learning in check 
+ - R-30, R-31, R-32 done: `mov dest, src` in `tools/engine.js`, `firmware/v1/spi_to_uart.asm` (SPI in, UART out, no host), and an SPI → UART tab in `sim.html` with a Play button. All 256 byte values pass; the Verilog side waits on Y-21
+
+## 2026-12-07
+ - Created shared context Dropbox system
+ - Discussed `mov` v. raw `out`; *settled that `mov` is integral*
+ - Where does `wait 0, drdy` go?

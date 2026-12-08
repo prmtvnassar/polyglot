@@ -1,6 +1,8 @@
-# Shared context for AI assistants
+# Instructions for Claude
 
-This file is loaded at the start of every Claude Code session in this repo. It is committed, so both of us get the same context. Keep it short.
+Claude Code reads this file at the start of every session in this repo. It is committed, so both of us get the same instructions. Keep it short.
+
+This is not the live notes. What each of us is doing right now is in our shared Dropbox folder, which `CLAUDE.local.md` loads.
 
 ## Project
 
@@ -13,11 +15,11 @@ A chip that runs UART, SPI and I2C from loadable programs, plus one twist of our
 ## The plan, in order
 
 1. **Instruction set.** Start from the tested trial engine. Done; see `docs/isa.md`.
-2. **Rohan writes the programs** in assembly (`firmware/*.asm`): UART send, UART receive, SPI, I2C write, I2C read.
+2. **Rohan writes the programs** in assembly (`firmware/*.asm`): translators only, one protocol in and another out with no host in between. First: `spi_to_uart.asm`.
 3. **Youssef writes the engine** in Verilog (`src/*.v`).
 4. **Each tests alone** against the reference, so neither waits on the other. Done; the reference engine was retired on 2026-11-28.
 5. **Simulate together:** Rohan's programs on Youssef's Verilog, compared with the simulator tick by tick.
-6. **Our twist:** one feature of our own, added to the assembler, the simulator and the Verilog. Proposed: a protocol compiler (`TASKS.md`, D-01). USB and Ethernet were cut on 2026-11-28 to make room (`docs/results.md`).
+6. **Our twist:** one feature of our own, added to the assembler, the simulator and the Verilog. Proposed: a protocol compiler (`TASKS.md`, D-01). USB and Ethernet were cut on 2026-11-28 to make room.
 7. **FPGA runs** on the Tang Mega NEO (GW5AT-60 FPGA): first one program built into the image, then programs loaded through the host link against real devices.
 8. **Chip build** every week, then submit.
 
@@ -27,7 +29,6 @@ We are sprinting. Prefer the simplest thing that passes the tests.
 
 - `TASKS.md`: what is done, what is next, who does it
 - `docs/isa.md`: the instruction set and everything around it
-- @context/context.md
 
 ## The reference pages
 
@@ -47,16 +48,16 @@ Open these in a browser. They are the best explanation of the trial engine.
 - `src/polyglot_core.v` is the engine. The tests compare it with `tools/engine.js` tick by tick; change both together.
 - Never commit generated output: traces, `.vvp` files, `run/` folders, logs.
 - Do not move the files Tiny Tapeout expects: `info.yaml`, `src/project.v`, `src/config.json`, `docs/info.md`, `LICENSE`, `.github/`, and `test/Makefile`, `test/cocotb_test.py`, `test/tb.v`. (`test.py` was renamed `cocotb_test.py` on 2026-11-22; the Makefile names it.)
-- `firmware/` started as the five tested programs (commit `784b0dc` has the originals). Edit them in place; the tests check every change.
+- `firmware/` holds translators only (since 2026-12-08). Commit `26792ed` has the single-protocol programs it used to hold.
 - Our own work goes in `firmware/`, `src/` and `tools/`.
-- The instruction set only changes when a test shows a need. Record the finding in `docs/results.md` first.
+- The instruction set only changes when a test shows a need. Record the finding in `docs/<name>-updates.md` first.
 - Run `bash test/run.sh` before every push. It needs `node` and `iverilog`.
 - Log AI-assisted work in `docs/ai-use.md`. The competition requires it.
 - Do not commit or push unless asked.
 
-## Keeping this shared memory current
+## Keeping notes
 
-- Assistants: add to `context/context.md` as you work, without being asked. A decision we made goes under Decisions; something learned the hard way goes in the matching section. One line each.
-- Each person logs their own work in `docs/<name>-updates.md`.
+- Live notes and decisions: your own file in the Dropbox folder. Never edit the other person's.
+- Finished work: each person logs their own in `docs/<name>-updates.md`.
 - Do not put personal details, secrets or chat logs here. The repo becomes public before submission.
 - Personal preferences stay in your own local memory, not here.

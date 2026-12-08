@@ -595,27 +595,19 @@ endmodule
     },
   };
 
-  // ---- instruction set v1 (firmware/v1/): the same seven-instruction engine plus side-set, "pair" and
+  // ---- the translators (firmware/), on instruction set v1: the same seven-instruction engine plus side-set, "pair" and
   // "both" pin moves, counters loaded from the host, and waits with a time limit. Each program's own
   // comments explain it line by line; the checks are tools/engine.js V1 scenarios. These runs see the
   // pins 1-3 ticks late, as the chip does (pin cleaning), not 1 tick like the tabs above.
   const V1_TEXT = {
-    uart_tx: ['UART TX', 'UART send at 3,000,000 baud: 20 ticks per bit at 60 MHz, exact. Change <code>.div</code> for slower rates (26 gives 115,385 baud).',
-      ['<code>out tx, lsb, rep [19]</code> sends all 8 data bits with one instruction: it repeats until OSR is empty.', 'The stop bit is shortened by the 2 ticks that <code>jmp</code> and <code>pull</code> add, so back to back a byte is exactly 10 bits.']],
-    uart_rx: ['UART RX', 'UART receive at 3,000,000 baud. The far side has its own clock; drag the error slider to find where it breaks (about −4.75% to +5.25%).',
-      ['<code>wait 0, rx [29]</code> finds the start edge and waits 1.5 bits; <code>in rx, lsb, rep [19]</code> takes all 8 samples, 20 ticks apart.', 'The pin reaches the engine late, but the wait and the samples are late by the same amount, so it cancels.']],
-    spi: ['SPI', 'SPI mode 0 at 15 MHz, select held low for a whole multi-byte transfer. Try a flash read-ID: 9F 00 00 00.',
-      ['<code>.side sck 0</code>: every instruction also sets SCK, so the bit loop is 3 instructions, 4 ticks.', '<code>pull y</code>: the host says how many bytes, so select stays low for all of them.', 'Each <code>in</code> reads the bit before, because the chip sees MISO 3 ticks late. One extra <code>in</code> after the loop collects bit 0.']],
-    i2c_write: ['I2C write', 'I2C write at 1 MHz (Fast-mode Plus). <code>.div 15</code> gives 400 kHz and <code>.div 60</code> 100 kHz; SCL is low 6 ticks and high 4 at every speed.',
-      ['<code>.side scl 0 od</code>: <code>side 0</code> pulls SCL low, <code>side 1</code> lets it go. The bit loop is 3 instructions (was 5).', '<code>pull y</code>: the host says how many bytes; the old program had the count written into it.', '19 instructions, down from 28.']],
-    i2c_read: ['I2C read', 'I2C read of N bytes from a register at 1 MHz, N from the host. Drag "bytes to read" and the clock-hold slider.',
-      ['Write the address and register, repeated START, address + read, then read N bytes: acknowledge all but the last.', '39 instructions, down from 51, and the byte count is no longer fixed in the program.']],
+    spi_to_uart: ['SPI → UART', 'Protocol translation on the chip. An SPI device sends bytes, and the same bytes leave as UART. The host loads the program and presses start; after that it does nothing. Press <b>Play</b> under the waveform and watch ISR fill up, the <code>mov</code>, then OSR empty onto <code>tx</code>.',
+      ['The SPI half (rows <code>sck</code> to <code>cs</code>): the chip makes the clock and the chip select, so the device only moves when told to. <code>in miso, msb</code> shifts each bit into ISR.', '<code>mov osr, isr</code> is the translation: in one tick the received byte moves into the send register. Without it the byte could only go to the host (<code>push</code>) and come back (<code>pull</code>).', 'The UART half: <code>out tx, lsb, rep [19]</code> sends the 8 bits, 20 ticks each. The checker row tells the story: SPI in, mov, UART out.']],
   };
   for (const k in V1_TEXT) {
     const [tab, lead, notes] = V1_TEXT[k], S = E.V1[k];
     LABS['v1_' + k] = { tab, v1: true, program: E.PROGRAMS_V1[k], lead, controls: S.controls, build: S.build, check: S.check,
       explain: `<h3>Instruction set v1</h3><ul>${notes.map(n => `<li>${n}</li>`).join('')}</ul>`,
-      facts: `<div><b>Source:</b> <code>firmware/v1/${k}.asm</code> (its header says what the host sends and the speed).</div><div><b>Pins</b> are seen 1 + ceil(2 / div) ticks late, as on the chip.</div><div><b>Checker:</b> an independent model of the other device, from tools/engine.js.</div>`,
+      facts: `<div><b>Source:</b> <code>firmware/${k}.asm</code> (its header says what the host sends and the speed).</div><div><b>Pins</b> are seen 1 + ceil(2 / div) ticks late, as on the chip.</div><div><b>Checker:</b> an independent model of the other device, from tools/engine.js.</div>`,
       walk: '<li>Read the program on the left: its header says what the host sends, and the comments give the timing the code cannot show.</li><li>Click the waveform to see the registers at any tick. Long runs: use Zoom.</li>' };
   }
 
@@ -626,7 +618,7 @@ endmodule
 
   const tabs = $('#tabs');
   for (const k in LABS) {
-    if (LABS[k].v1 && !tabs.querySelector('.tabsep')) { const sep = document.createElement('span'); sep.className = 'tabsep'; sep.textContent = 'Instruction set v1:'; tabs.appendChild(sep); }
+    if (LABS[k].v1 && !tabs.querySelector('.tabsep')) { const sep = document.createElement('span'); sep.className = 'tabsep'; sep.textContent = 'Translators:'; tabs.appendChild(sep); }
     const b = document.createElement('button');
     b.role = 'tab'; b.id = 'tab-' + k; b.textContent = LABS[k].tab;
     b.addEventListener('click', () => { state.lab = k; try { localStorage.setItem('polyglot_core-tab', k); } catch (e) {} renderPanel(); });
@@ -634,6 +626,7 @@ endmodule
   }
 
   function renderPanel() {
+    stopPlay();
     const L = LABS[state.lab];
     tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', String(b.id === 'tab-' + state.lab)));
     const ctl = L.controls.map(c => c.type === 'range'
@@ -652,7 +645,7 @@ endmodule
       <div class="wave">
         <div class="legend"><span><i style="border-color:var(--engine)"></i>engine drives</span><span><i style="border-color:var(--world)"></i>other side drives</span><span><i style="border-color:var(--pull);border-top-style:dashed"></i>released, pulled up</span><span><i style="border-color:var(--bad)"></i>sample point / decoded bit</span></div>
         <div class="wavebox"><div class="wlabels" id="wl"></div><div class="wscroll" id="ws"></div></div>
-        <div class="scrub"><label for="cur">Tick</label><input type="range" id="cur" min="0" max="0" value="0"><span id="curtxt" class="mono"></span>
+        <div class="scrub"><button class="btn ghost" id="play" type="button">▶ Play</button><label for="speed">Speed</label><select id="speed"><option value="20">20 ticks/s</option><option value="100" selected>100 ticks/s</option><option value="500">500 ticks/s</option><option value="2000">2000 ticks/s</option></select><label for="cur">Tick</label><input type="range" id="cur" min="0" max="0" value="0"><span id="curtxt" class="mono"></span>
           <label for="zoom">Zoom</label><input type="range" id="zoom" min="2" max="16" value="${state.px}" style="flex:0 1 120px"></div>
         <div class="state" id="st"></div>
       </div>`;
@@ -669,12 +662,14 @@ endmodule
     });
     $('#run').addEventListener('click', go);
     $('#reset').addEventListener('click', () => { state.src[state.lab] = example(state.lab); ed.value = state.src[state.lab]; go(); });
-    $('#cur').addEventListener('input', e => setCursor(+e.target.value));
+    $('#cur').addEventListener('input', e => { stopPlay(); setCursor(+e.target.value); });
+    $('#play').addEventListener('click', togglePlay);
     $('#zoom').addEventListener('input', e => { state.px = +e.target.value; drawWave(); setCursor(state.cursor); });
     go();
   }
 
   function go() {
+    stopPlay();
     const L = LABS[state.lab], src = state.src[state.lab];
     const p = E.assemble(src);
     $('#count').textContent = `${p.count} / ${E.MEM} words`;
@@ -770,6 +765,35 @@ endmodule
     svg.addEventListener('click', e => { const b = svg.getBoundingClientRect(); setCursor(Math.max(0, Math.min(T - 1, Math.floor((e.clientX - b.left) / px)))); });
   }
 
+  // Play: move the cursor through time on its own, keeping it in view, so a run can be watched as it happens.
+  let playing = null;
+  function stopPlay() {
+    if (playing !== null) clearInterval(playing);
+    playing = null;
+    const b = $('#play'); if (b) b.textContent = '▶ Play';
+  }
+  function togglePlay() {
+    if (playing !== null) return stopPlay();
+    const run = state.run; if (!run) return;
+    const T = run.r.trace.length;
+    if (state.cursor >= T - 1) setCursor(0);
+    $('#play').textContent = '❚❚ Pause';
+    let last = performance.now(), acc = 0;
+    playing = setInterval(() => {
+      if (state.run !== run) return stopPlay();
+      const now = performance.now();
+      acc += (now - last) * +$('#speed').value / 1000; last = now;
+      const n = Math.floor(acc);
+      if (n < 1) return;
+      acc -= n;
+      const t = Math.min(state.cursor + n, T - 1);
+      setCursor(t);
+      const ws = $('#ws'), x = t * state.px;
+      if (x < ws.scrollLeft || x > ws.scrollLeft + ws.clientWidth - 40) ws.scrollLeft = Math.max(0, x - ws.clientWidth / 3);
+      if (t >= T - 1) stopPlay();
+    }, 30);
+  }
+
   function setCursor(t) {
     const run = state.run; if (!run) return;
     state.cursor = t;
@@ -783,7 +807,7 @@ endmodule
     const pins = Object.entries(p.pins).map(([n, i]) => `${n}=${(x.bus >> i) & 1}`).join(' ');
     $('#st').innerHTML = [
       ['tick', `${t} (${kind})`], ['instruction', `${String(x.pc).padStart(2, '0')}: ${E.disasm(p.words[x.pc] ?? 0, names, p.side)}`],
-      ['X / Y', `${x.x} / ${x.y}`], ['OSR', bin8(x.osr)], ['ISR', bin8(x.isr)], ['B', x.b],
+      ['X / Y', `${x.x} / ${x.y}`], ['OSR', `${hex(x.osr)} · ${bin8(x.osr)}`], ['ISR', `${hex(x.isr)} · ${bin8(x.isr)}`], ['B', x.b],
       ['pins (bus)', pins], ['host FIFO left', `${run.host.length - pulls} byte(s)`], ['delay left', x.dly],
     ].map(([k, v]) => `<div><span>${k}</span><b>${esc(v)}</b></div>`).join('');
     document.querySelectorAll('#list tr').forEach(tr => tr.classList.toggle('cur', +tr.dataset.a === x.pc));
