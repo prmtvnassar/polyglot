@@ -2,6 +2,8 @@
 
 Entry for the [Jane Street protocol emulator ASIC competition](https://blog.janestreet.com/protocol-emulator-asic-competition/): a reprogrammable protocol engine (UART, SPI, I2C) for Tiny Tapeout on IHP SG13CMOS5L, 8x4 tiles.
 
+We are building an engine that translates protocols entirely on the core.
+
 **Hard deadline: Jan 18, 2027. Team target: Jan 11.** Submission needs a public repo, RTL, tests, a passing GDS/precheck, ISA and toolchain docs, a verification write-up and an AI-use note.
 
 ## Where things are
