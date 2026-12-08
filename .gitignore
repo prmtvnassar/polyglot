@@ -51,3 +51,5 @@ fpga/**/impl/
 
 # misc
 docs/socratic-state.txt
+/ref-only-learning/core.html
+/ref-only-learning/choices.html
