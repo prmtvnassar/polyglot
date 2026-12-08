@@ -24,10 +24,10 @@ The order matters. Step 2 is the one not to skip: the moment a byte that came in
 
 | Step | Who | Task | By | Done |
 | --- | --- | --- | --- | --- |
-| 1 | Rohan | **`mov dest, src` in the simulator and the assembler** (`tools/engine.js`). Gates everything: nothing can be tested without it. Do it this week, so you are not blocked on Youssef (R-30) | Dec 3 | [ ] |
-| 1 | Youssef | `mov dest, src` in the Verilog; `verilog.test.js` cases and broken copies cover it (Y-21) | Dec 6 | [ ] |
-| 2 | Rohan | Hand-write `firmware/v1/spi_to_uart.asm`: read a byte as SPI controller, `mov osr, isr`, send it as UART. About 21 of 64 slots (SPI 13 + UART 8 + glue) (R-31) | Dec 5 | [ ] |
-| 3 | Rohan | Run it in `sim.html` and in `test/programs.test.js` against the SPI and UART models: does the byte go in on SPI and out on UART? (R-32) | Dec 6 | [ ] |
+| 1 | Rohan | **`mov dest, src` in the simulator and the assembler** (`tools/engine.js`). Gates everything: nothing can be tested without it. Do it this week, so you are not blocked on Youssef (R-30) | Dec 3 | [x] Dec 5 |
+| 1 | Youssef | `mov dest, src` in the Verilog, matching the simulator: `ctl` sub-operation 3, operand bits 2-0 source, 5-3 destination (0 `osr`, 1 `isr`, 2 `x`, 3 `y`); copies, source unchanged; into `osr` also sets `ocnt` to 8. `verilog.test.js` cases and broken copies cover it (Y-21) | Dec 6 | [ ] |
+| 2 | Rohan | Hand-write `firmware/v1/spi_to_uart.asm`: read a byte as SPI controller, `mov osr, isr`, send it as UART. 17 of 64 slots (R-31) | Dec 5 | [x] Dec 5 |
+| 3 | Rohan | Run it in `sim.html` and in `test/programs.test.js` against the SPI and UART models: does the byte go in on SPI and out on UART? Yes: all 256 byte values, no host; the tab has a Play button (R-32) | Dec 6 | [x] Dec 5 |
 | 4 | Youssef | The same program against the Verilog: add it to `test/verilog.test.js` (Y-23) | Dec 8 | [ ] |
 | 5 | Rohan | **Only then:** the compiler automates step 2 (R-21 onward) | from Dec 8 | [ ] |
 
@@ -35,10 +35,10 @@ The order matters. Step 2 is the one not to skip: the moment a byte that came in
 
 | ID | Task | By | Done |
 | --- | --- | --- | --- |
-| R-20 | Install Verilator, cocotb (`COCOTB_IGNORE_PYTHON_REQUIRES=1`), PyYAML; `bash test/run.sh` and the chip test pass locally | Dec 1 | [ ] |
-| R-30 | Critical path step 1: `mov dest, src` in `tools/engine.js` (assembler, disassembler, simulator); a `mov` into `osr` sets 8 bits to send | Dec 3 | [ ] |
-| R-31 | Critical path step 2: `firmware/v1/spi_to_uart.asm`, by hand | Dec 5 | [ ] |
-| R-32 | Critical path step 3: a `sim.html` tab and a `programs.test.js` case for it | Dec 6 | [ ] |
+| R-20 | Install Verilator, cocotb (`COCOTB_IGNORE_PYTHON_REQUIRES=1`), PyYAML; `bash test/run.sh` and the chip test pass locally | Dec 1 | [x] Dec 5 |
+| R-30 | Critical path step 1: `mov dest, src` in `tools/engine.js` (assembler, disassembler, simulator); a `mov` into `osr` sets 8 bits to send. Encoding in `docs/isa.md` section 11 | Dec 3 | [x] Dec 5 |
+| R-31 | Critical path step 2: `firmware/v1/spi_to_uart.asm`, by hand | Dec 5 | [x] Dec 5 |
+| R-32 | Critical path step 3: a `sim.html` tab (SPI → UART, with Play) and a `programs.test.js` case for it | Dec 6 | [x] Dec 5 |
 | R-21 | The description model on paper, before any parser: what a protocol description holds, checked against all 7 protocols. In `docs/decisions.md` | Dec 8 | [ ] |
 | R-22 | **Milestone 1:** `uart_tx.yaml` → `.asm` → the existing `uart_tx` test passes unchanged (143-tick gap included) | Dec 10 | [ ] |
 | R-23 | Compile UART receive, SPI controller, LED strip (WS2812: `set 1`, `out` the bit, `set 0`; no new instruction needed); then `spi_to_uart` from two descriptions | Dec 15 | [ ] |
@@ -54,9 +54,9 @@ The order matters. Step 2 is the one not to skip: the moment a byte that came in
 | ID | Task | By | Done |
 | --- | --- | --- | --- |
 | Y-20 | Review the Nov 28 cut in `src/polyglot_core.v` (done by Rohan as R-33; all tests pass) | Dec 1 | [ ] |
-| Y-21 | Critical path step 1: `mov dest, src` in the Verilog; `verilog.test.js` cases and broken copies cover it | Dec 6 | [ ] |
+| Y-21 | Critical path step 1: `mov dest, src` in the Verilog, encoded as in `docs/isa.md` section 11 (ctl 3); add ctl 3 to the random programs in `verilog.test.js` and broken copies for it | Dec 6 | [ ] |
 | Y-22 | Chip build after the cut and after Y-21: timing margin and area in `docs/area.md` (the cut should win back margin; measure it) | Dec 8 | [ ] |
-| Y-23 | Critical path step 4: `spi_to_uart.asm` against the Verilog in `test/verilog.test.js` | Dec 8 | [ ] |
+| Y-23 | Critical path step 4: `spi_to_uart.asm` against the Verilog: remove it from `NOT_IN_VERILOG_YET` in `test/verilog.test.js` | Dec 8 | [ ] |
 | Y-09 | Board: serial out through a 3.3 V USB-serial adapter on dock pins (skip the onboard debugger); time 10 blinks of the READY LED to find the board clock (0.67 s each at 50 MHz, 1.24 s at 27 MHz) | Dec 6 | [ ] |
 | Y-10 | Tests: load, run, reset, load another, run; reset in the middle of a transfer | Dec 13 | [ ] |
 | Y-15 | Second engine (UART send and receive at once), only if D-03 allows | after Dec 13 | [ ] |

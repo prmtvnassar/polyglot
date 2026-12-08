@@ -7,8 +7,8 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const ENGINE = path.join(__dirname, 'engine.js');
-const FILES = { uart_tx: 'uart_tx', uart_rx: 'uart_rx', spi: 'spi', i2c_write: 'i2c_write', i2c_read: 'i2c_read' };
-const TITLE = { uart_tx: 'UART send', uart_rx: 'UART receive', spi: 'SPI controller', i2c_write: 'I2C write', i2c_read: 'I2C read' };
+const FILES = { uart_tx: 'uart_tx', uart_rx: 'uart_rx', spi: 'spi', i2c_write: 'i2c_write', i2c_read: 'i2c_read', spi_to_uart: 'spi_to_uart' };
+const TITLE = { uart_tx: 'UART send', uart_rx: 'UART receive', spi: 'SPI controller', i2c_write: 'I2C write', i2c_read: 'I2C read', spi_to_uart: 'SPI to UART (translate)' };
 const once = process.argv.includes('--once');
 const [name = 'all', from] = process.argv.slice(2).filter(a => a !== '--once');
 if (name !== 'all' && !FILES[name]) { console.error('usage: node tools/watch.js all|' + Object.keys(FILES).join('|') + ' [tick]'); process.exit(1); }

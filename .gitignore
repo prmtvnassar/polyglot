@@ -48,3 +48,6 @@ Questions.md
 
 # FPGA build output
 fpga/**/impl/
+
+# misc
+docs/socratic-state.txt

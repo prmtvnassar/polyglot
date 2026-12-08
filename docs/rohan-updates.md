@@ -34,3 +34,12 @@ A running log of what I did, added and changed. Newest first.
 - Found a small speedup for UART send: back-to-back bytes take 143 ticks instead of 140. Shortening the stop bit to `[10]` fixes it. Goes into my own `firmware/uart_tx.asm` (R-03).
 - Repo cleanup: merged `docs/submission.md` into `Roadmap.md`; merged `context/decisions.md` and `context/notes.md` into `context/context.md`; deleted `docs/SETUP.md` and `isa-trial-0/.gitignore`.
 - Trimmed `isa-trial-0/`: deleted old test scripts and the broken Verilog copy in `lab/`, and the `core.html` build scripts. Moved `viz/core.html` up to `isa-trial-0/core.html`.
+
+## 2026-12-05
+ - Established initial test benchmark as `uart-to-spi.asm`
+ - Need to implement `mov` because ISR can't move to OSR without it
+ - Established this tool as a non-HITL processor, which is precisely what makes it unique; it uses a relatively higher deterministic program counter which is what gives us such powerful control
+ - Going to try to implement this asm in the html visualizer
+ - chip_rx -> isr -> mov osr, isr -> osr -> chip_tx
+ - made `socratic-state.txt` (gitignored) to keep my assymetric timing learning in check 
+ - R-30, R-31, R-32 done: `mov dest, src` in `tools/engine.js`, `firmware/v1/spi_to_uart.asm` (SPI in, UART out, no host), and an SPI → UART tab in `sim.html` with a Play button. All 256 byte values pass; the Verilog side waits on Y-21

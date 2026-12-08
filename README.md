@@ -8,7 +8,8 @@ Entry for the [Jane Street protocol emulator ASIC competition](https://blog.jane
 
 ```
 firmware/              the five original programs (.asm): UART send and receive, SPI, I2C write, I2C read
-  v1/                  the same protocols for instruction set v1 (docs/isa.md section 11): faster, fewer slots
+  v1/                  the same protocols for instruction set v1 (docs/isa.md section 11): faster, fewer slots;
+                       spi_to_uart.asm, the first translator (an SPI device's bytes out as UART, no host)
 src/                   the chip Verilog (required by Tiny Tapeout)
   project.v            the chip top, module tt_um_prmtvnassar_protocol_emulator: engine on the pins, temporary loader
   polyglot_core.v      the engine, with its program memory (64 x 16 bits)

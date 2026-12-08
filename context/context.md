@@ -39,6 +39,7 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - `bash test/run.sh` tests every program with `tools/engine.js` and compares `src/polyglot_core.v` with it. `ENGINE_V=` tests another Verilog file (the broken copies are then skipped); `FIRMWARE=` points at another folder for the original programs.
 - Original five programs: commit `784b0dc` (`firmware/reference/`), and the examples built into `ref-only-learning/sim.html`.
 - Changing what an instruction does in `tools/engine.js` makes the Verilog step of the tests fail until the Verilog does the same. That is expected.
+- `mov dest, src` (ctl 3, 2026-12-05) is in `tools/engine.js` only. `test/verilog.test.js` skips `spi_to_uart` (list `NOT_IN_VERILOG_YET`) and its random programs leave ctl 3 out; when the Verilog has `mov` (Y-21), remove both (Y-23).
 - `ref-only-learning/core.html` cannot be rebuilt (its scripts are only in commit `784b0dc`). It shows the original seven-instruction engine only.
 - Tiny Tapeout's checks run `make` in `test/` and read `test/results.xml`, so the cocotb files must stay at the top of `test/`.
 - FPGA: Gowin EDA 1.9.12.04 is on Youssef's laptop (`C:\Gowin\...\IDE\bin\gw_sh.exe`). `cd fpga && gw_sh build.tcl` gives size and timing with no board (pins in `fpga/board.cst`). FPGA board tasks and results: `docs/results.md`.

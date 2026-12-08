@@ -1,0 +1,32 @@
+SOCRATIC-TUTOR STATE  (saved 2026-12-05)
+Topic: catch-up on the Nov 28 pivot (protocol-emulator-asic, branch pivoted-main-R1)
+Learner: Rohan. Architecture level, plain words, one question at a time.
+
+Skill map (0-5):
+1 why we pivoted          3  has the gist (compiler + on-chip translation = differentiator)
+2 USB/Ethernet cut        2  knows "checksum not unique"; missed main reasons and what we gave up
+3 what the engine is now  3  traced host-pull-osr-out-pin and pin-in-isr-push-host; knows 1 + [n] ticks
+4 mov, registers islands  3  can say mov moves isr to osr and no older instruction could
+5 experiment order        1  not taught yet  <- next
+6 compiler plan           2  knows YAML to assembly; checks, milestone 1, --sweep not taught
+7 what the tests cover    1  not taught
+8 last week's findings    1  not taught (reset between programs, 143-tick check, why pin_sync stays)
+
+Covered: send/receive paths and register names; host vs chip vs devices (all names are
+from the engine's view); without mov the host is the only bridge (push out, pull back:
+slow, unpredictable); with mov, no pull and no wait in SPI-to-UART, so timing is fixed;
+the chip is the SPI controller (drives clock and CS); the engine IS a small processor;
+the compiler runs on the host BEFORE the chip starts.
+
+Misconceptions to re-test without warning:
+- "processor-less" (it is a tiny processor; say "no general-purpose CPU in the data path")
+- host = the chip (no: the host is a separate computer on the host link)
+- the compiler does the translation (no: it writes the program beforehand; the chip runs it)
+- calls the host buffer a FIFO / N deep (it holds one byte each way)
+- needed several prompts to say WHY isr could not reach osr before mov (re-check unprompted)
+
+Edge case parked for area 5: if the input is UART receive, the program must wait for the
+start bit, and a byte arriving while the chip is still sending can be lost.
+
+Resume at: area 5, the critical-path order (R-30 mov in simulator/assembler, R-31
+spi_to_uart.asm by hand, R-32 sim.html + test, Y-23 Verilog check, then the compiler).

@@ -194,7 +194,7 @@ function v1Programs() {
   const DIR = path.join(ROOT, 'firmware', 'v1');
   const ok = (c, msg) => { checks++; if (!c) { console.error('FAIL ' + msg); process.exit(1); } };
   const same = (a, b, msg) => ok(JSON.stringify(a) === JSON.stringify(b), `${msg}: got ${JSON.stringify(a)}, want ${JSON.stringify(b)}`);
-  const FILES = { uart_tx: 'uart_tx', uart_rx: 'uart_rx', spi: 'spi', i2c_write: 'i2c_write', i2c_read: 'i2c_read' };
+  const FILES = { uart_tx: 'uart_tx', uart_rx: 'uart_rx', spi: 'spi', i2c_write: 'i2c_write', i2c_read: 'i2c_read', spi_to_uart: 'spi_to_uart' };
   const src = k => fs.readFileSync(path.join(DIR, FILES[k] + '.asm'), 'utf8');
   const load = (k, div) => assemble(div ? src(k).replace(/^\.div \d+/m, '.div ' + div) : src(k), k);
   const run = (p, world, host, ticks) => E.simulate(p, world, host, ticks, { lat: E.chipLat(p.div) });
@@ -317,6 +317,36 @@ function v1Programs() {
     }
     sizes.push(['i2c_read', p.count]);
     console.log('i2c_read    1, 2, 8 bytes at 1 MHz, 400 kHz, 100 kHz x 3 clock-hold lengths; 255 bytes in one read; refusals');
+  }
+
+  // ---------- mov dest, src: the assembler, and the SPI to UART translator ----------
+  {
+    const R = ['osr', 'isr', 'x', 'y'];
+    for (const d of R) for (const r of R) {
+      const w = E.assemble(`mov ${d}, ${r}`).words[0];
+      same(E.disasm(w), `mov ${d}, ${r}`, `mov ${d}, ${r} disassembles back`);
+      ok(w === (0xE300 | (R.indexOf(d) << 3) | R.indexOf(r)), `mov ${d}, ${r} is ctl 3, destination bits 5-3, source bits 2-0`);
+    }
+    ok(E.assemble('mov b, isr').errors.length === 1 && E.assemble('mov isr, 5').errors.length === 1, 'mov rejects a register it cannot copy and a number into isr');
+    ok(E.simulate({ words: [0xE340] }, E.uartTxWorld(), [], 5).halted, 'mov with a reserved register stops the simulator');
+    const pins = { sck: 0, mosi: 1, miso: 2, cs: 3 }, TX = 4;
+    for (const div of [1, 26]) {
+      const p = load('spi_to_uart', div), w = E.spiWorld(pins, ALL), r = run(p, w, [], 256 * 270 + 30);
+      const f = E.decodeUart(r.trace, TX, div, E.CLK_HZ / div / 20);
+      same(f.slice(0, 256).map(x => x.byte), ALL, `spi_to_uart div ${div}: every byte from the SPI device comes out on UART, in order`);
+      ok(f.slice(0, 256).every(x => x.startOk && x.stopOk), `spi_to_uart div ${div}: start and stop bits`);
+      same(r.rx, [], `spi_to_uart div ${div}: nothing goes to the host`);
+      ok(!conflict(r), `spi_to_uart div ${div}: no two drivers fighting`);
+      const v = n => r.trace.map(x => bit(x.bus, pins[n])), sck = v('sck'), cs = v('cs'), mosi = v('mosi');
+      let falls = 0;
+      for (let t = 1; t < sck.length; t++) {
+        if (cs[t - 1] && !cs[t]) { falls++; ok(sck[t] === 0, `spi_to_uart div ${div}: clock low when select falls`); }
+        if (!cs[t]) ok(mosi[t] === 0, `spi_to_uart div ${div}: MOSI stays 0 while selected`);
+      }
+      ok(falls >= 256, `spi_to_uart div ${div}: one select per byte (${falls})`);
+      if (div === 1) sizes.push(['spi_to_uart', p.count]);
+    }
+    console.log('spi_to_uart all 256 bytes from an SPI device out as UART, at 7.5 MHz / 3,000,000 baud and 288 kHz / 115,385 baud; no host; mov round-trips for all 16 register pairs');
   }
 
   const seen = {}; for (const [k, n] of sizes) seen[k] = n;

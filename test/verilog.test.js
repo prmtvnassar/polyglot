@@ -57,7 +57,11 @@ cases.push(makeCase('i2c_master', load('i2c_master'), i2cTarget({ scl: 0, sda: 1
 cases.push(makeCase('i2c_master refused', load('i2c_master'), i2cTarget({ scl: 0, sda: 1 }, 0x50, [0], 0), [0xA2], 2000));
 cases.push(makeCase('i2c_read', assemble(source('i2c_read').replace(/ld y, 1 /, 'ld y, 3 ')), i2cTarget({ scl: 0, sda: 1 }, 0x50, [0xDE, 0xAD, 0x00, 0xFF], 5), [0xA0, 0x10, 0xA1, 0xA0, 0x20, 0xA1], 6000));
 cases.push(makeCase('i2c_read refused', load('i2c_read'), i2cTarget({ scl: 0, sda: 1 }, 0x50, [0], 0, 'read'), [0xA0, 0x10, 0xA1], 3000));
+// Programs that use an instruction the Verilog does not have yet. mov dest, src (ctl 3) is in the
+// simulator only until Youssef adds it to src/polyglot_core.v (Y-21); then delete it from here (Y-23).
+const NOT_IN_VERILOG_YET = ['spi_to_uart'];
 for (const k of Object.keys(E.V1)) {
+  if (NOT_IN_VERILOG_YET.includes(k)) { console.log(`skipped     v1 ${k}: uses mov, which the Verilog does not have yet (Y-21, Y-23)`); continue; }
   const p = assemble(fs.readFileSync(path.join(ROOT, 'firmware', 'v1', k + '.asm'), 'utf8'), k);
   const S = E.V1[k], cfg = S.build(Object.fromEntries(S.controls.map(c => [c.id, c.value])), p);
   cases.push(makeCase('v1 ' + k, p, cfg.world, cfg.host, Math.min(cfg.ticks, 6000)));
@@ -78,6 +82,7 @@ function fuzzCase(seed) {
     const op = w >> 13;
     // only defined encodings: ctl sub-operations 0-2, 7, 9, 10; set modes 0-2; and none of the bits
     // freed when USB and Ethernet were cut (wait 5, out 6, in 4, pull 3). The rest is reserved.
+    // ctl 3 (mov dest, src) joins this list once the Verilog has it (Y-21).
     if (op === 7) w = (w & 0xF0FF) | ([0, 1, 2, 7, 9, 10][pick(6)] << 8);
     if (op === 2 && ((w >> 3) & 3) === 3) w &= ~0x08;
     w &= ~[0, 0x20, 0, 0x40, 0x10, 0, 0x08, 0][op];

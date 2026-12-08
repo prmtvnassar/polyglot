@@ -11,8 +11,9 @@
 //   wait lvl, pin [, N] N: give up after N ticks; b = 1 if the level came
 //   pull [x|y]          load a counter from the host
 //   instruction 7 (ctl), sub-operation in bits 11-8, operand in bits 7-0, no delay:
-//     mov osr|x|y, n   bits n   push b   (side configuration, inserted by the assembler)
-//   Sub-operations 3-6, 8 and 11-15 are reserved: the simulator stops on them.
+//     mov osr|x|y, n   mov dest, src   bits n   push b   (side configuration, inserted by the assembler)
+//     mov dest, src copies one of osr, isr, x, y into another: receive on one protocol, send on another
+//   Sub-operations 4-6, 8 and 11-15 are reserved: the simulator stops on them.
 (function (root) {
   'use strict';
   const CLK_HZ = 60e6;
@@ -20,7 +21,9 @@
   const OP = { jmp: 0, wait: 1, set: 2, out: 3, in: 4, ld: 5, fifo: 6, ctl: 7 };
   const COND = { '': 0, 'x--': 1, 'y--': 2, b: 3 };
   const NAMES = ['jmp', 'wait', 'set', 'out', 'in', 'ld', 'fifo', 'ctl'];
-  const CTL = { movosr: 0, movx: 1, movy: 2, bits: 7, pushb: 9, side: 10 };
+  const CTL = { movosr: 0, movx: 1, movy: 2, movr: 3, bits: 7, pushb: 9, side: 10 };
+  // mov dest, src (ctl 3): operand bits 2-0 the source, 5-3 the destination; 4-7 and bits 7-6 reserved
+  const REG = { osr: 0, isr: 1, x: 2, y: 3 }, REG_NAMES = Object.keys(REG);
   // On the chip a pin change reaches the engine 2 clocks late (pin_sync.v) on top of the 1-tick
   // registered input the cycle model always has. In ticks that is 1 + ceil(2 / div).
   const chipLat = div => 1 + Math.ceil(2 / Math.max(1, div));
@@ -146,9 +149,14 @@
             want(it, 0); op = OP.fifo; a = 1; break;
           case 'mov': {
             want(it, 2);
-            sub = { osr: CTL.movosr, x: CTL.movx, y: CTL.movy }[it.args[0]];
-            if (sub === undefined) throw 'mov loads osr, x or y';
-            a = imm(it.args[1], 255); break;
+            const [dst, src] = it.args;
+            if (src in REG) {                             // one register into another
+              if (!(dst in REG)) throw `mov copies into ${REG_NAMES.join(', ')}`;
+              sub = CTL.movr; a = (REG[dst] << 3) | REG[src]; break;
+            }
+            sub = { osr: CTL.movosr, x: CTL.movx, y: CTL.movy }[dst];
+            if (sub === undefined) throw `mov loads osr, x or y with a number, or copies one of ${REG_NAMES.join(', ')} into another`;
+            a = imm(src, 255); break;
           }
           case 'bits': want(it, 1); sub = CTL.bits; a = imm(it.args[0], 8); break;
           default: throw `unknown instruction "${it.mnem}"`;
@@ -185,7 +193,8 @@
       case 5: return `ld ${a >> 7 ? 'y' : 'x'}, ${a & 127}${tail}`;
       case 6: return (a & 1 ? 'push' : 'pull' + ['', ' x', ' y', ' ?'][(a >> 1) & 3]) + tail;
       default: {
-        const s = { 0: 'mov osr, ' + a, 1: 'mov x, ' + a, 2: 'mov y, ' + a, 7: 'bits ' + a, 9: 'push b',
+        const movr = a >> 6 || (a & 7) > 3 || ((a >> 3) & 7) > 3 ? null : `mov ${REG_NAMES[(a >> 3) & 7]}, ${REG_NAMES[a & 7]}`;
+        const s = { 0: 'mov osr, ' + a, 1: 'mov x, ' + a, 2: 'mov y, ' + a, 3: movr, 7: 'bits ' + a, 9: 'push b',
           10: `side-set on pin ${a & 7}${(a >> 3) & 1 ? ' od' : ''}${(a >> 4) & 1 ? '' : ' (off)'}` }[sub];
         return (s || 'halt') + sd;
       }
@@ -281,10 +290,20 @@
               case 0: st.osr = a; st.ocnt = 8; break;
               case 1: st.x = a; break;
               case 2: st.y = a; break;
+              case 3: {                                   // mov dest, src: copy one register into another
+                const src = a & 7, dst = (a >> 3) & 7;
+                if (a >> 6 || src > 3 || dst > 3) { stall = true; halted = true; break; }   // reserved registers
+                const v = [st.osr, st.isr, st.x, st.y][src];
+                if (dst === 0) { st.osr = v; st.ocnt = 8; }   // like pull: 8 bits ready to send
+                else if (dst === 1) st.isr = v;
+                else if (dst === 2) st.x = v;
+                else st.y = v;
+                break;
+              }
               case 7: st.ocnt = a & 15; break;
               case 9: rx.push(st.b); rec.pushed = st.b; break;
               case 10: st.sen = (a >> 4) & 1; st.spin = a & 7; st.sod = (a >> 3) & 1; break;
-              default: stall = true; halted = true;     // reserved: 3-6, 8, 11-15
+              default: stall = true; halted = true;     // reserved: 4-6, 8, 11-15
             }
           }
         }
@@ -764,6 +783,36 @@ next:   jmp y--, wbyte   side 0         ; after the address: send the register
         set sda, 0       side 1 [3]
         jmp wbyte        side 0
 `,
+    spi_to_uart: `; SPI to UART translator: read bytes from an SPI device and send each one out as UART, with no host
+; in the loop. After start the host does nothing. This chip is the SPI controller (mode 0, highest
+; bit first, one byte per select) and the UART sender (8N1, lowest bit first).
+; One SPI bit = 8 ticks, one UART bit = 20 ticks.
+; .div 1: SPI 7.5 MHz, UART 3,000,000 baud.  .div 26: SPI 288 kHz, UART 115,385 baud.
+.div 1
+.pin sck 0
+.pin mosi 1
+.pin miso 2
+.pin cs 3
+.pin tx 4
+
+        set sck, 0
+        set mosi, 0
+        set cs, 1
+        set tx, 1               ; UART line idles high
+next:   set cs, 0               ; select the SPI device
+        ld x, 7
+bit:    set mosi, 0     [1]     ; clock low; nothing to tell the device
+        set sck, 1      [1]     ; rising edge
+        in miso, msb    [1]     ; one bit from the device into isr
+        set sck, 0              ; falling edge: the device shows its next bit
+        jmp x--, bit
+        set cs, 1               ; one byte received
+        mov osr, isr            ; the translation: received byte -> send register
+        set tx, 0       [19]    ; UART start bit
+        out tx, lsb, rep [19]   ; 8 data bits
+        set tx, 1       [19]    ; stop bit
+        jmp next
+`,
   };
 
   // ---------- v1 scenarios: what the host sends, who is on the other end, and what counts as working ----------
@@ -863,6 +912,30 @@ next:   jmp y--, wbyte   side 0         ; after the address: send the register
         const want = [...run.data.slice(0, run.n), 0];
         const ok = r.rx.join() === want.join() && m.written.join() === String(run.reg) && !conflict(r);
         return [ok, `Engine pushed ${r.rx.map(hx).join(' ')} (${run.n} data bytes, then status 0 = all acknowledged).`];
+      },
+    },
+    spi_to_uart: {
+      controls: [{ id: 'bytes', label: 'Bytes the SPI device sends (hex)', value: '48 69 21', type: 'text' }],
+      build(v, p) {
+        const bytes = parseHex(v.bytes);
+        if (!bytes.length || bytes.length > 8) throw 'enter 1 to 8 bytes';
+        const pins = { sck: p.pins.sck ?? 0, mosi: p.pins.mosi ?? 1, miso: p.pins.miso ?? 2, cs: p.pins.cs ?? 3 };
+        return { world: spiWorld(pins, bytes), host: [], bytes, lat: chipLat(p.div), ticks: bytes.length * 270 + 30 };
+      },
+      check(r, p, run) {
+        const tx = p.pins.tx ?? 4, n = run.bytes.length, ch = b => b >= 32 && b < 127 ? ` '${String.fromCharCode(b)}'` : '';
+        const frames = decodeUart(r.trace, tx, p.div, CLK_HZ / p.div / 20).slice(0, n);
+        const got = run.world.model.events.filter(e => e.kind === 'byte').slice(0, n);
+        const movs = r.trace.filter(x => x.kind === 'exec' && p.words[x.pc] >> 13 === 7 && ((p.words[x.pc] >> 8) & 15) === 3).slice(0, n);
+        // the story, in order: the byte arrives on SPI, moves inside the chip, leaves on UART
+        run.events = [
+          ...got.map((e, i) => ({ t: e.t, label: `SPI in ${hx(run.bytes[i])}`, kind: 'byte' })),
+          ...movs.map(x => ({ t: x.t, label: `mov ${hx(x.osr)}`, kind: 'cond' })),
+          ...frames.map(f => ({ t: f.start, label: `UART out ${hx(f.byte)}${ch(f.byte)}`, kind: 'ack' })),
+        ].sort((a, b) => a.t - b.t);
+        run.marks = frames.flatMap(f => f.ticks.map((t, k) => ({ t, row: tx, label: k === 0 ? 'S' : k === 9 ? 'P' : String(f.bits[k]) })));
+        const ok = frames.length === n && frames.every((f, i) => f.byte === run.bytes[i] && f.startOk && f.stopOk) && r.rx.length === 0 && !conflict(r);
+        return [ok, `No host in the loop. The SPI device sent ${run.bytes.map(hx).join(' ')}; the UART receiver got ${frames.map(f => hx(f.byte) + ch(f.byte)).join(' ') || 'nothing'}.`];
       },
     },
   };

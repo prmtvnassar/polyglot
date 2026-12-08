@@ -284,10 +284,11 @@ Bits 11-8 pick the sub-operation, bits 7-0 are its operand, bit 12 is the side-s
 | --- | --- | --- |
 | 0 | `mov osr, n` | OSR = n, 8 bits to send |
 | 1, 2 | `mov x, n` / `mov y, n` | Load a counter with 0-255 |
+| 3 | `mov dest, src` | Copy `osr`, `isr`, `x` or `y` into any of them; the source is left as it is. Into `osr` it also sets 8 bits to send, as `pull` does. Operand bits 2-0 the source, 5-3 the destination (0 `osr`, 1 `isr`, 2 `x`, 3 `y`). Receive on one protocol, send on another. **Simulator only until the Verilog has it (Y-21)** |
 | 7 | `bits n` | Send only n bits from OSR (with `rep`) |
 | 9 | `push b` | Pushes 0 or 1 (a status) to the host |
 | 10 | (from `.side`) | Side-set: on, pin, open drain |
-| 3-6, 8, 11-15 | | Reserved. The Verilog gives them no meaning (they run as a step that does nothing); the simulator stops on them. Do not use |
+| 4-6, 8, 11-15 | | Reserved. The Verilog gives them no meaning (they run as a step that does nothing); the simulator stops on them. Do not use |
 
 ### The programs (`firmware/v1/`)
 
@@ -298,9 +299,10 @@ Bits 11-8 pick the sub-operation, bits 7-0 are its operand, bit 12 is the side-s
 | `spi.asm` | 15 (13) | 15 MHz (3.75 MHz) | byte count, bytes |
 | `i2c_write.asm` | 19 (28) | 1 MHz, 400 kHz or 100 kHz by `.div` (100 kHz) | byte count, address, data |
 | `i2c_read.asm` | 39 (51) | the same | address, register, address, byte count |
+| `spi_to_uart.asm` | 17 (none) | SPI 7.5 MHz in, UART 3,000,000 baud out (`.div 26`: 288 kHz, 115,385 baud) | nothing: an SPI device's bytes go out as UART, no host in the loop |
 
 **Pins are seen late on the chip.** `pin_sync.v` adds 2 clocks, so at `.div 1` the engine sees a pin 3 ticks after it changes. The v1 tests and pages simulate this (`chipLat` in `tools/engine.js`). It is why `spi.asm` reads each MISO bit one bit later.
 
-Room left after v1: `pull`/`push` 5 bits, `in` 3, `wait` 3, `set` 2 and one mode, `out` 1, ctl sub-operations 3-6, 8 and 11-15. None of them has a meaning in the Verilog, and the random-program test leaves them out.
+Room left after v1: `pull`/`push` 5 bits, `in` 3, `wait` 3, `set` 2 and one mode, `out` 1, ctl sub-operations 4-6, 8 and 11-15. None of them has a meaning in the Verilog, and the random-program test leaves them out.
 
 Tests: `test/programs.test.js` (programs against independent models), `test/verilog.test.js` (the Verilog against the model, every register every tick, including random v1 programs, then 45 broken copies), and the chip test (`test/cocotb_test.py`: UART, and SPI at 15 MHz through the pins). To watch the programs run: `node tools/watch.js all`, or `ref-only-learning/sim.html`.

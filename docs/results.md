@@ -2,6 +2,17 @@
 
 Every measured number: what was tested, how, the number, pass or fail. Newest last. A finding goes here before the instruction set changes.
 
+## `mov dest, src`: the engine could not translate between protocols (2026-12-05, Rohan)
+
+**Finding.** No instruction copies one register into another, so a byte received on one protocol cannot be sent on another without the host. `isr` (filled by `in` from a pin) has one way out: `push`, to the host. `osr` (emptied by `out` to a pin) has one way in from outside the program: `pull`, from the host. The host is the only bridge, so translation means a round trip chip, host, chip: slow, with unpredictable timing, and the host does the work. Shown by trying to write `firmware/v1/spi_to_uart.asm`: there is no instruction for the step between the SPI read and the UART send.
+
+**Change.** `mov dest, src` copies `osr`, `isr`, `x` or `y` into any of them, in one tick. Encoding: `ctl` (op 7) sub-operation 3; operand bits 2-0 the source, bits 5-3 the destination (0 `osr`, 1 `isr`, 2 `x`, 3 `y`; 4-7 and bits 7-6 reserved). The source is left as it is. A `mov` into `osr` also sets 8 bits to send, as `pull` does, so `out ..., rep` sends the whole byte. In `tools/engine.js` first (R-30); the Verilog follows (Y-21).
+
+| What | How | Number | Pass |
+| --- | --- | --- | --- |
+| `spi_to_uart.asm`: bytes from an SPI device go out as UART with no host in the loop | `test/programs.test.js`, the SPI device and UART receiver models, chip pin delay, `.div 1` and `.div 26` | all 256 byte values, 17 of 64 slots, nothing pushed to the host | Pass (simulator only) |
+| The same program on the Verilog | `test/verilog.test.js` | skipped until the Verilog has `mov` (Y-21, Y-23) | - |
+
 ## USB and Ethernet cut, engine renamed, tests restructured (2026-11-28, Rohan)
 
 **Why the cut.** The checksum unit, the line coder (NRZI with bit stuffing, Manchester, SYNC hunting), the bit clock, `eop`, `wait change` and `pull ..., nowait` were used only by `usb.asm` and `eth_tx.asm`. They are hardware for two protocols, which the competition brief warns against; they took the timing margin from 5.27 to 2.00 ns at 60 MHz; another entry already has a checksum unit; and our next tool, a protocol compiler for UART, SPI and I2C, would not use them. Neither program ever ran on hardware. Commit `a366702` has everything that was cut.
