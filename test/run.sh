@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Runs every engine test. Needs node and iverilog on the PATH (verilator is used if present).
 #   bash test/run.sh                                    everything, on src/polyglot_core.v
-#   FIRMWARE=some/folder bash test/run.sh               the original programs from another folder
 #   ENGINE_V=other/engine.v bash test/run.sh            another Verilog engine (skips the broken copies)
-#   RANDOM_PROGRAMS=5000 BROKEN_PROGRAMS=200 bash test/run.sh   more random programs (default 400, 50)
+#   RANDOM_PROGRAMS=5000 BROKEN_PROGRAMS=500 bash test/run.sh   more random programs (default 400, 200)
 # The cocotb chip test is separate: cd test && make
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -11,13 +10,12 @@ root=$(cd .. && pwd)
 core=${ENGINE_V:-$root/src/polyglot_core.v}
 core=$(for f in $core; do case $f in /*) echo "$f";; *) echo "$root/$f";; esac; done)
 export ENGINE_V="$core"
-[ -n "${FIRMWARE:-}" ] && case $FIRMWARE in /*) ;; *) export FIRMWARE="$root/$FIRMWARE";; esac
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 
-echo "== 1. every program against independent protocol models"
+echo "== 1. every translator against independent protocol models"
 node programs.test.js
 echo "== 2. Verilog against the simulator, tick by tick; broken copies"
-node verilog.test.js "${RANDOM_PROGRAMS:-400}" "${BROKEN_PROGRAMS:-50}"
+node verilog.test.js "${RANDOM_PROGRAMS:-400}" "${BROKEN_PROGRAMS:-200}"
 echo "== 3. reset, stop and start, loading, divider"
 # shellcheck disable=SC2086
 iverilog -g2012 -o "$tmp/control.vvp" testbenches/tb_control.v $core

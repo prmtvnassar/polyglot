@@ -26,7 +26,7 @@ The order matters. Step 2 is the one not to skip: the moment a byte that came in
 | --- | --- | --- | --- | --- |
 | 1 | Rohan | **`mov dest, src` in the simulator and the assembler** (`tools/engine.js`). Gates everything: nothing can be tested without it. Do it this week, so you are not blocked on Youssef (R-30) | Dec 3 | [x] Dec 5 |
 | 1 | Youssef | `mov dest, src` in the Verilog, matching the simulator: `ctl` sub-operation 3, operand bits 2-0 source, 5-3 destination (0 `osr`, 1 `isr`, 2 `x`, 3 `y`); copies, source unchanged; into `osr` also sets `ocnt` to 8. `verilog.test.js` cases and broken copies cover it (Y-21) | Dec 6 | [ ] |
-| 2 | Rohan | Hand-write `firmware/v1/spi_to_uart.asm`: read a byte as SPI controller, `mov osr, isr`, send it as UART. 17 of 64 slots (R-31) | Dec 5 | [x] Dec 5 |
+| 2 | Rohan | Hand-write `firmware/spi_to_uart.asm`: read a byte as SPI controller, `mov osr, isr`, send it as UART. 17 of 64 slots (R-31) | Dec 5 | [x] Dec 5 |
 | 3 | Rohan | Run it in `sim.html` and in `test/programs.test.js` against the SPI and UART models: does the byte go in on SPI and out on UART? Yes: all 256 byte values, no host; the tab has a Play button (R-32) | Dec 6 | [x] Dec 5 |
 | 4 | Youssef | The same program against the Verilog: add it to `test/verilog.test.js` (Y-23) | Dec 8 | [ ] |
 | 5 | Rohan | **Only then:** the compiler automates step 2 (R-21 onward) | from Dec 8 | [ ] |
@@ -37,7 +37,7 @@ The order matters. Step 2 is the one not to skip: the moment a byte that came in
 | --- | --- | --- | --- |
 | R-20 | Install Verilator, cocotb (`COCOTB_IGNORE_PYTHON_REQUIRES=1`), PyYAML; `bash test/run.sh` and the chip test pass locally | Dec 1 | [x] Dec 5 |
 | R-30 | Critical path step 1: `mov dest, src` in `tools/engine.js` (assembler, disassembler, simulator); a `mov` into `osr` sets 8 bits to send. Encoding in `docs/isa.md` section 11 | Dec 3 | [x] Dec 5 |
-| R-31 | Critical path step 2: `firmware/v1/spi_to_uart.asm`, by hand | Dec 5 | [x] Dec 5 |
+| R-31 | Critical path step 2: `firmware/spi_to_uart.asm`, by hand | Dec 5 | [x] Dec 5 |
 | R-32 | Critical path step 3: a `sim.html` tab (SPI → UART, with Play) and a `programs.test.js` case for it | Dec 6 | [x] Dec 5 |
 | R-21 | The description model on paper, before any parser: what a protocol description holds, checked against all 7 protocols. In `docs/decisions.md` | Dec 8 | [ ] |
 | R-22 | **Milestone 1:** `uart_tx.yaml` → `.asm` → the existing `uart_tx` test passes unchanged (143-tick gap included) | Dec 10 | [ ] |

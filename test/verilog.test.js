@@ -1,14 +1,14 @@
 // Runs the software model (tools/engine.js) and the Verilog engine (src/polyglot_core.v) on the
 // same program with the same pin inputs, and compares every register after every tick, plus every
 // byte to and from the host. A difference names the exact tick and register.
-//   1. every program in firmware/ and firmware/v1/, at several divider settings
+//   1. every program in firmware/, at several divider settings
 //   2. random programs with random pin activity (only encodings that have a meaning)
 //   3. deliberately broken copies of the Verilog, one bug each, which the same cases must catch:
 //      this shows the comparison can fail
-// Usage: node test/verilog.test.js [random programs, default 400] [random programs per broken copy, default 50]
+// Usage: node test/verilog.test.js [random programs, default 400] [random programs per broken copy, default 200]
 const fs = require('fs'), path = require('path'), os = require('os');
 const { execFileSync } = require('child_process');
-const { E, ROOT, CORE, SRC_CORE, load, source, assemble, rng, i2cTarget } = require('./common.js');
+const { E, CORE, SRC_CORE, source, assemble, rng } = require('./common.js');
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), 'polyglot_core-verilog-'));
 const h = (n, w) => n.toString(16).padStart(w, '0');
 
@@ -49,22 +49,14 @@ function runCase(vvp, c, div) {
 
 // ---- the cases ----
 const cases = [];
-const ALL = Array.from({ length: 256 }, (_, i) => i);
-cases.push(makeCase('uart_tx', load('uart_tx'), E.uartTxWorld(), [0x00, 0xFF, 0x55, 0xAA, 0x48, 0x69, 0x80, 0x01], 4000));
-cases.push(makeCase('uart_rx', load('uart_rx'), E.uartRxWorld(0, 31, 115200, [0x00, 0xFF, 0x5A, 0xC3, 0x80, 0x01], 2, 317), [], 4000));
-cases.push(makeCase('spi_master', load('spi_master'), E.spiWorld({ sck: 0, mosi: 1, miso: 2, cs: 3 }, [0xA5, 0x3C, 0x00, 0xFF, 0x81]), [0x9F, 0x00, 0xFF, 0x55, 0x7E], 4000));
-cases.push(makeCase('i2c_master', load('i2c_master'), i2cTarget({ scl: 0, sda: 1 }, 0x50, [0], 7), [0xA0, 0x42, 0xA0, 0xFF, 0xA0, 0x00], 6000));
-cases.push(makeCase('i2c_master refused', load('i2c_master'), i2cTarget({ scl: 0, sda: 1 }, 0x50, [0], 0), [0xA2], 2000));
-cases.push(makeCase('i2c_read', assemble(source('i2c_read').replace(/ld y, 1 /, 'ld y, 3 ')), i2cTarget({ scl: 0, sda: 1 }, 0x50, [0xDE, 0xAD, 0x00, 0xFF], 5), [0xA0, 0x10, 0xA1, 0xA0, 0x20, 0xA1], 6000));
-cases.push(makeCase('i2c_read refused', load('i2c_read'), i2cTarget({ scl: 0, sda: 1 }, 0x50, [0], 0, 'read'), [0xA0, 0x10, 0xA1], 3000));
 // Programs that use an instruction the Verilog does not have yet. mov dest, src (ctl 3) is in the
 // simulator only until Youssef adds it to src/polyglot_core.v (Y-21); then delete it from here (Y-23).
 const NOT_IN_VERILOG_YET = ['spi_to_uart'];
 for (const k of Object.keys(E.V1)) {
-  if (NOT_IN_VERILOG_YET.includes(k)) { console.log(`skipped     v1 ${k}: uses mov, which the Verilog does not have yet (Y-21, Y-23)`); continue; }
-  const p = assemble(fs.readFileSync(path.join(ROOT, 'firmware', 'v1', k + '.asm'), 'utf8'), k);
+  if (NOT_IN_VERILOG_YET.includes(k)) { console.log(`skipped     ${k}: uses mov, which the Verilog does not have yet (Y-21, Y-23)`); continue; }
+  const p = assemble(source(k), k);
   const S = E.V1[k], cfg = S.build(Object.fromEntries(S.controls.map(c => [c.id, c.value])), p);
-  cases.push(makeCase('v1 ' + k, p, cfg.world, cfg.host, Math.min(cfg.ticks, 6000)));
+  cases.push(makeCase(k, p, cfg.world, cfg.host, Math.min(cfg.ticks, 6000)));
 }
 const nProgramCases = cases.length;
 
@@ -164,7 +156,7 @@ const breaks = [
   ['bits ignored', "4'd7: ocnt <= a[3:0];", "4'd7: ;"],
   ['push b pushes isr', "assign rx_data = CTL ? {7'd0, b} : isr;", 'assign rx_data = isr;'],
 ];
-const nBroken = +process.argv[3] || 50;
+const nBroken = +process.argv[3] || 200;
 let caught = 0; const missed = [];
 if (CORE.length === 1 && CORE[0] === SRC_CORE) {
   const core = fs.readFileSync(SRC_CORE, 'utf8');

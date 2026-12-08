@@ -3,7 +3,7 @@
 | File | What it checks | Run |
 | --- | --- | --- |
 | `run.sh` | Everything below except the chip test, in order; then lint | `bash test/run.sh` |
-| `programs.test.js` | Every program in `firmware/` and `firmware/v1/` against independent models of the other device, every byte value | `node test/programs.test.js` |
+| `programs.test.js` | Every translator in `firmware/` against independent models of the devices on both ends, every byte value | `node test/programs.test.js` |
 | `verilog.test.js` | `src/polyglot_core.v` against the simulator (`tools/engine.js`), every register after every tick; then 45 broken copies of the Verilog, each of which must be caught | `node test/verilog.test.js` |
 | `testbenches/` | The Verilog testbenches: `tb_lockstep.v` (used by `verilog.test.js`), `tb_control.v` (reset, stop and start, loading, divider), `tb_pinsync.v` | through `run.sh` |
 | `common.js` | What the two `.js` tests share | |

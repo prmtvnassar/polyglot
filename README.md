@@ -7,9 +7,8 @@ Entry for the [Jane Street protocol emulator ASIC competition](https://blog.jane
 ## Where things are
 
 ```
-firmware/              the five original programs (.asm): UART send and receive, SPI, I2C write, I2C read
-  v1/                  the same protocols for instruction set v1 (docs/isa.md section 11): faster, fewer slots;
-                       spi_to_uart.asm, the first translator (an SPI device's bytes out as UART, no host)
+firmware/              the translators (.asm): one protocol in, another out, no host in between
+  spi_to_uart.asm      an SPI device's bytes out as UART
 src/                   the chip Verilog (required by Tiny Tapeout)
   project.v            the chip top, module tt_um_prmtvnassar_protocol_emulator: engine on the pins, temporary loader
   polyglot_core.v      the engine, with its program memory (64 x 16 bits)
@@ -17,7 +16,7 @@ src/                   the chip Verilog (required by Tiny Tapeout)
 tools/
   engine.js            assembler + simulator, the one copy (the tests and ref-only-learning/sim.html use it)
   lint.sh              checks the chip Verilog with Verilator
-  watch.js             live monitor for firmware/v1: node tools/watch.js all (or a protocol name)
+  watch.js             live monitor for firmware/: node tools/watch.js all (or a program name)
   render_gds.py        draws a chip build's layout (GDS) as a PNG in the IHP colours; pictures go in docs/images/
 fpga/                  the Tang Mega board build (Gowin): build.tcl, board_top.v, board.cst. Its output (impl/) is never committed
 ref-only-learning/     reference pages, for learning only: open in a browser, nothing to install or build
@@ -30,7 +29,7 @@ test/
   Makefile, cocotb_test.py, tb.v, requirements.txt
                        cocotb chip test through the pins: cd test && make (must stay here for Tiny Tapeout)
   run.sh               every engine test, one command: bash test/run.sh
-  programs.test.js     every program against independent models of the other device
+  programs.test.js     every translator against independent models of the devices on both ends
   verilog.test.js      src/polyglot_core.v against the simulator, tick by tick; broken copies it must catch
   common.js            what the two share
   testbenches/         the Verilog testbenches the tests use
@@ -41,7 +40,7 @@ TASKS.md, Roadmap.md   the task list; competition rules and limits
 
 **Where new things go**
 
-- A program: `firmware/`.
+- A translator: `firmware/`, named `<in>_to_<out>.asm`.
 - Chip Verilog: `src/`, and list it in `info.yaml`.
 - FPGA board files: `fpga/`.
 - A Verilog testbench: `test/testbenches/`. An engine test script: `test/`, run from `test/run.sh`.

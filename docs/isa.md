@@ -4,7 +4,7 @@ One small engine runs a short program. The program switches pins on and off and 
 
 This page is the contract between the two of us:
 
-- **Rohan** writes the programs (assembly) for UART send, UART receive, SPI and I2C.
+- **Rohan** writes the programs (assembly): translators from one protocol to another.
 - **Youssef** writes the Verilog that runs them.
 
 The starting point was the trial engine. Sections 1 to 7 describe its seven instructions exactly; section 11 is what the engine (`src/polyglot_core.v`, simulator in `tools/engine.js`) adds on top. Section 8 says how it is tested.
@@ -134,19 +134,11 @@ For the sprint: keep 64 × 16 in flip-flops, inside `src/polyglot_core.v`.
 | --- | --- |
 | Engine Verilog | `src/polyglot_core.v` |
 | Assembler and software copy of the engine | `tools/engine.js` (edited directly) |
-| Programs | `firmware/` (the five originals; commit `784b0dc` has them as first written) and `firmware/v1/` |
+| Programs | `firmware/` (translators). Commit `26792ed` has the single-protocol programs that came before |
 | Tests | `test/` |
 | Run and edit programs in a browser, nothing to install | `ref-only-learning/sim.html` |
 
-| Program | Does | Instructions |
-| --- | --- | --- |
-| `uart_tx.asm` | UART send | 8 |
-| `uart_rx.asm` | UART receive | 7 |
-| `spi_master.asm` | SPI, send and receive together | 13 |
-| `i2c_master.asm` | I2C write | 28 |
-| `i2c_read.asm` | I2C read from a register | 51 |
-
-The seven instructions cover all three protocols with no additions. Only one program is loaded at a time.
+Only one program is loaded at a time.
 
 Run every test with one command (needs `node` and `iverilog`):
 
@@ -158,8 +150,8 @@ What it checks:
 
 | Test | What it proves |
 | --- | --- |
-| Programs (`test/programs.test.js`) | Every byte value, 0 to 255, goes through every program and arrives correctly at a separate model of the other device. UART send: every bit is exactly 14 ticks. UART receive: works when the sender's clock is 5% fast or slow. SPI: data is steady around every clock edge. I2C: all 128 addresses, a target that holds the clock low for 0 to 20 ticks, a target that refuses at each possible point, and the 100 kHz timing rules. The `firmware/v1/` programs the same way, with the chip's pin delay |
-| Verilog against the software copy (`test/verilog.test.js`) | Both run the same program with the same pin inputs. Every register is compared after every tick. Covers every program in `firmware/` and `firmware/v1/` at 5 divider settings, and 400 random programs |
+| Programs (`test/programs.test.js`) | Every byte value, 0 to 255, goes through every translator and arrives correctly at a separate model of the device on the other end, with the chip's pin delay and nothing sent to the host |
+| Verilog against the software copy (`test/verilog.test.js`) | Both run the same program with the same pin inputs. Every register is compared after every tick. Covers 400 random programs, and every program in `firmware/` at 5 divider settings (`spi_to_uart` is skipped until the Verilog has `mov`) |
 | Broken copies (`test/verilog.test.js`) | 45 copies of the Verilog, each with one deliberate bug: 31 in the original instructions, 14 in the v1 additions. The tests catch all 45, which shows they can fail |
 | Control | Reset, stop and start, loading, and the divider at 0 to 5 and at its largest value, 65,535 |
 | Lint | No Verilator warnings |
@@ -167,9 +159,6 @@ What it checks:
 
 Known limits:
 
-- The number of bytes in an I2C transfer is written into the program (`ld y`). A different count means a changed program.
-- If an I2C target does not answer, the program stops that transfer and starts the next one with whatever byte the host sends next. The host must not send the next transfer's bytes early.
-- `sim.html`'s built-in I2C target only accepts writes, so it cannot show `i2c_read.asm` working. The tests can.
 - UART cannot send and receive at the same time with one engine.
 - Nothing here has run on real hardware. From section 6, pin cleaning, the pin drivers and a temporary loader are built (`src/project.v`); byte queues and the real host link are not.
 
@@ -177,19 +166,18 @@ Known limits:
 
 | Yours | Where |
 | --- | --- |
-| Programs (Rohan) | `firmware/`, `firmware/v1/` |
+| Programs (Rohan) | `firmware/` |
 | Engine Verilog (Youssef) | `src/polyglot_core.v` |
 | Assembler and software copy | `tools/engine.js` |
 
 ```
 bash test/run.sh                                   # everything
-FIRMWARE=some/folder bash test/run.sh              # the five original programs from another folder
 ENGINE_V=other/engine.v bash test/run.sh           # another Verilog engine (the broken copies are skipped)
 ```
 
 Rules the tests rely on:
 
-- **Programs** keep the five file names and pin numbers of the originals. `i2c_read.asm` keeps one `ld y, 1 ` line for the byte count.
+- **Programs** each have a copy in `tools/engine.js` (`PROGRAMS_V1`) and a scenario (`V1`); `programs.test.js` checks that they match `firmware/`.
 - **Verilog** has a top module named `polyglot_core` with the connections of `src/polyglot_core.v`, and registers named `pc`, `dly`, `x`, `y`, `osr`, `isr`, `b`, `icnt`, `ocnt` and `mem`.
 - **Changing an instruction** means changing `tools/engine.js` and `src/polyglot_core.v` together: `test/verilog.test.js` compares them tick by tick. Its broken copies find their bug sites by exact text in `src/polyglot_core.v`; after an edit, a "SETUP ERROR" means a pattern needs updating.
 
@@ -260,7 +248,7 @@ The random-program test (`test/verilog.test.js`) uses only encodings that have a
 
 ## 11. Instruction set v1 (the current engine)
 
-Everything here lives in bits v0 leaves at 0, plus instruction 7 (v0's halt). A v0 program assembles to the same words and runs the same way on the v1 engine; the five original programs stay valid. Findings behind each addition: `docs/results.md`, "Instruction set v1".
+Everything here lives in bits v0 leaves at 0, plus instruction 7 (v0's halt). A v0 program assembles to the same words and runs the same way on the v1 engine. Findings behind each addition: `docs/results.md`, "Instruction set v1".
 
 **Cut on 2026-11-28:** the checksum unit (CRC-5/USB, CRC-16/USB, CRC-32), the line coder (NRZI with bit stuffing, Manchester, SYNC hunting), the bit clock, `eop`, `wait change`, `pull ..., nowait`, and the USB and Ethernet programs that were their only users. Why, and what it saved: `docs/results.md`, top section. Commit `a366702` has them.
 
@@ -290,18 +278,15 @@ Bits 11-8 pick the sub-operation, bits 7-0 are its operand, bit 12 is the side-s
 | 10 | (from `.side`) | Side-set: on, pin, open drain |
 | 4-6, 8, 11-15 | | Reserved. The Verilog gives them no meaning (they run as a step that does nothing); the simulator stops on them. Do not use |
 
-### The programs (`firmware/v1/`)
+### The programs (`firmware/`)
 
-| Program | Slots (v0) | Speed (v0) | The host sends |
-| --- | --- | --- | --- |
-| `uart_tx.asm` | 6 (8) | 3,000,000 baud at `.div 1` (115,200) | bytes |
-| `uart_rx.asm` | 5 (7) | 3,000,000 baud; sender clock -4.75% to +5.25% | nothing |
-| `spi.asm` | 15 (13) | 15 MHz (3.75 MHz) | byte count, bytes |
-| `i2c_write.asm` | 19 (28) | 1 MHz, 400 kHz or 100 kHz by `.div` (100 kHz) | byte count, address, data |
-| `i2c_read.asm` | 39 (51) | the same | address, register, address, byte count |
-| `spi_to_uart.asm` | 17 (none) | SPI 7.5 MHz in, UART 3,000,000 baud out (`.div 26`: 288 kHz, 115,385 baud) | nothing: an SPI device's bytes go out as UART, no host in the loop |
+Translators only: one protocol in, another out, no host in between.
 
-**Pins are seen late on the chip.** `pin_sync.v` adds 2 clocks, so at `.div 1` the engine sees a pin 3 ticks after it changes. The v1 tests and pages simulate this (`chipLat` in `tools/engine.js`). It is why `spi.asm` reads each MISO bit one bit later.
+| Program | Slots | Speed |
+| --- | --- | --- |
+| `spi_to_uart.asm` | 17 | SPI 7.5 MHz in, UART 3,000,000 baud out (`.div 26`: 288 kHz, 115,385 baud) |
+
+**Pins are seen late on the chip.** `pin_sync.v` adds 2 clocks, so at `.div 1` the engine sees a pin 3 ticks after it changes. The v1 tests and pages simulate this (`chipLat` in `tools/engine.js`). A program that reads a pin must allow for it.
 
 Room left after v1: `pull`/`push` 5 bits, `in` 3, `wait` 3, `set` 2 and one mode, `out` 1, ctl sub-operations 4-6, 8 and 11-15. None of them has a meaning in the Verilog, and the random-program test leaves them out.
 

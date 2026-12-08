@@ -2,6 +2,11 @@
 
 A running log of what I did, added and changed. Newest first.
 
+## 2026-12-08
+
+- **`firmware/` is translators only.** `spi_to_uart.asm` moved up from `firmware/v1/`. Removed the ten single-protocol programs (UART, SPI, I2C, v0 and v1), their tests, their `sim.html` v1 tabs and their copies in `tools/engine.js`. Why: what makes this chip ours is one protocol in, another out, with no host in between. Commit `26792ed` has what was removed.
+- The Verilog test now tries 200 random programs per broken copy (was 50): with the standalone programs gone, 50 missed one of the 45 bugs. All 45 are caught again.
+
 ## 2026-11-28
 
 - **Pivot:** the twist is a protocol compiler (describe a protocol, get a program or a clear reason why none exists), plus `mov` between registers so the chip can read one protocol and send another. Plan, decisions and dates in `TASKS.md`.

@@ -26,6 +26,7 @@ Newest last. Date, what was decided, why.
 - 2026-11-28: USB and Ethernet cut (Rohan). The checksum unit, line coder (NRZI, Manchester, `hunt`), bit clock, `eop`, `wait change`, `pull nowait`, `usb.asm` and `eth_tx.asm` are gone from the Verilog, the simulator and the tests. Why: only those two programs used them, they are protocol-specific hardware, they took most of the timing margin, and the protocol compiler will not use them. Commit `a366702` has them. Details: `docs/results.md`, top section.
 - 2026-11-28: The engine is named `polyglot_core` everywhere (was TE-16, `te16_core`): `src/polyglot_core.v`, module `polyglot_core`.
 - 2026-11-28: Tests restructured: `test/run.sh` runs `programs.test.js` (every program), `verilog.test.js` (lockstep plus broken copies), the control and pin-cleaning testbenches, and lint. The reference engine is retired; its broken copies were ported to `src/polyglot_core.v`.
+- 2026-12-08: `firmware/` holds translators only (Rohan): one protocol in, another out, no host in between. `spi_to_uart.asm` moved up from `firmware/v1/`; the ten single-protocol programs, their tests and their `sim.html` tabs are gone (commit `26792ed` has them). The device models in `tools/engine.js` stay, for the next translators.
 
 Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host link, one engine or two, memory size, JavaScript or Python tools, extra protocols, what to drop first, how to check in over the break).
 
@@ -36,7 +37,7 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - cocotb 2.0.1 refuses Python 3.14. Install it with `COCOTB_IGNORE_PYTHON_REQUIRES=1`; the chip test then passes.
 - Tools needed: `node`, `iverilog`, the OSS CAD Suite; optional `verilator` (lint) and `gtkwave` (waveforms).
 - `tools/engine.js` is the one assembler and simulator. Edit it directly; the tests and `ref-only-learning/sim.html` load it.
-- `bash test/run.sh` tests every program with `tools/engine.js` and compares `src/polyglot_core.v` with it. `ENGINE_V=` tests another Verilog file (the broken copies are then skipped); `FIRMWARE=` points at another folder for the original programs.
+- `bash test/run.sh` tests every program with `tools/engine.js` and compares `src/polyglot_core.v` with it. `ENGINE_V=` tests another Verilog file (the broken copies are then skipped).
 - Original five programs: commit `784b0dc` (`firmware/reference/`), and the examples built into `ref-only-learning/sim.html`.
 - Changing what an instruction does in `tools/engine.js` makes the Verilog step of the tests fail until the Verilog does the same. That is expected.
 - `mov dest, src` (ctl 3, 2026-12-05) is in `tools/engine.js` only. `test/verilog.test.js` skips `spi_to_uart` (list `NOT_IN_VERILOG_YET`) and its random programs leave ctl 3 out; when the Verilog has `mov` (Y-21), remove both (Y-23).
@@ -78,8 +79,8 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 ## The tests
 
 - `test/programs.test.js` also checks that `ref-only-learning/sim.html` shows `src/polyglot_core.v` exactly (its `<pre id="vsrc">`, HTML-escaped). After editing the engine, paste the file in there again.
-- `test/programs.test.js` checks `firmware/v1/` with the chip's pin delay (`chipLat`: 1 + ceil(2 / div) ticks). `tools/engine.js` `PROGRAMS_V1` must equal the .asm files (the page cannot read files); the test checks it.
-- `test/verilog.test.js` compares every register (`icnt`, `ocnt` too) after every tick, runs every program in `firmware/` and `firmware/v1/`, and fuzzes all eight instructions with defined encodings only: `ctl` 0-2, 7, 9, 10; no `set` mode 3; none of the bits the cut freed (wait 5, out 6, in 4, pull 3).
+- `test/programs.test.js` checks `firmware/` with the chip's pin delay (`chipLat`: 1 + ceil(2 / div) ticks). `tools/engine.js` `PROGRAMS_V1` must equal the .asm files (the page cannot read files); the test checks it.
+- `test/verilog.test.js` compares every register (`icnt`, `ocnt` too) after every tick, runs every program in `firmware/` (none today: `spi_to_uart` waits for `mov` in the Verilog), and fuzzes all eight instructions with defined encodings only: `ctl` 0-2, 7, 9, 10; no `set` mode 3; none of the bits the cut freed (wait 5, out 6, in 4, pull 3).
 - `test/verilog.test.js` then makes 45 broken copies of `src/polyglot_core.v` (31 for the original instructions, 14 for v1), and each must be caught. A copy that does not compile is a setup error, not a catch. Add a case when one is missed.
 - The broken copies find each bug site by exact text in `src/polyglot_core.v`, comments and spacing included, and the text must appear exactly once. After editing that file, a "SETUP ERROR" means a pattern needs updating, not a failing engine.
 - The temporary loader moves a byte in about 185 clocks. A program must not need two host bytes at once (the loader holds one).

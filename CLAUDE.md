@@ -13,7 +13,7 @@ A chip that runs UART, SPI and I2C from loadable programs, plus one twist of our
 ## The plan, in order
 
 1. **Instruction set.** Start from the tested trial engine. Done; see `docs/isa.md`.
-2. **Rohan writes the programs** in assembly (`firmware/*.asm`): UART send, UART receive, SPI, I2C write, I2C read.
+2. **Rohan writes the programs** in assembly (`firmware/*.asm`): translators only, one protocol in and another out with no host in between. First: `spi_to_uart.asm`.
 3. **Youssef writes the engine** in Verilog (`src/*.v`).
 4. **Each tests alone** against the reference, so neither waits on the other. Done; the reference engine was retired on 2026-11-28.
 5. **Simulate together:** Rohan's programs on Youssef's Verilog, compared with the simulator tick by tick.
@@ -47,7 +47,7 @@ Open these in a browser. They are the best explanation of the trial engine.
 - `src/polyglot_core.v` is the engine. The tests compare it with `tools/engine.js` tick by tick; change both together.
 - Never commit generated output: traces, `.vvp` files, `run/` folders, logs.
 - Do not move the files Tiny Tapeout expects: `info.yaml`, `src/project.v`, `src/config.json`, `docs/info.md`, `LICENSE`, `.github/`, and `test/Makefile`, `test/cocotb_test.py`, `test/tb.v`. (`test.py` was renamed `cocotb_test.py` on 2026-11-22; the Makefile names it.)
-- `firmware/` started as the five tested programs (commit `784b0dc` has the originals). Edit them in place; the tests check every change.
+- `firmware/` holds translators only (since 2026-12-08). Commit `26792ed` has the single-protocol programs it used to hold.
 - Our own work goes in `firmware/`, `src/` and `tools/`.
 - The instruction set only changes when a test shows a need. Record the finding in `docs/results.md` first.
 - Run `bash test/run.sh` before every push. It needs `node` and `iverilog`.
