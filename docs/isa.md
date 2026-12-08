@@ -248,9 +248,9 @@ The random-program test (`test/verilog.test.js`) uses only encodings that have a
 
 ## 11. Instruction set v1 (the current engine)
 
-Everything here lives in bits v0 leaves at 0, plus instruction 7 (v0's halt). A v0 program assembles to the same words and runs the same way on the v1 engine. Findings behind each addition: `docs/results.md`, "Instruction set v1".
+Everything here lives in bits v0 leaves at 0, plus instruction 7 (v0's halt). A v0 program assembles to the same words and runs the same way on the v1 engine. Findings behind each addition: `docs/results.md` in commit `65b539c`, "Instruction set v1".
 
-**Cut on 2026-11-28:** the checksum unit (CRC-5/USB, CRC-16/USB, CRC-32), the line coder (NRZI with bit stuffing, Manchester, SYNC hunting), the bit clock, `eop`, `wait change`, `pull ..., nowait`, and the USB and Ethernet programs that were their only users. Why, and what it saved: `docs/results.md`, top section. Commit `a366702` has them.
+**Cut on 2026-11-28:** the checksum unit (CRC-5/USB, CRC-16/USB, CRC-32), the line coder (NRZI with bit stuffing, Manchester, SYNC hunting), the bit clock, `eop`, `wait change`, `pull ..., nowait`, and the USB and Ethernet programs that were their only users. Why, and what it saved: the same file, "USB and Ethernet cut". Commit `a366702` has them.
 
 ### Additions to the seven instructions
 
@@ -272,7 +272,7 @@ Bits 11-8 pick the sub-operation, bits 7-0 are its operand, bit 12 is the side-s
 | --- | --- | --- |
 | 0 | `mov osr, n` | OSR = n, 8 bits to send |
 | 1, 2 | `mov x, n` / `mov y, n` | Load a counter with 0-255 |
-| 3 | `mov dest, src` | Copy `osr`, `isr`, `x` or `y` into any of them; the source is left as it is. Into `osr` it also sets 8 bits to send, as `pull` does. Operand bits 2-0 the source, 5-3 the destination (0 `osr`, 1 `isr`, 2 `x`, 3 `y`). Receive on one protocol, send on another. **Simulator only until the Verilog has it (Y-21)** |
+| 3 | `mov dst, src` | Copies a register into another; the source is left as it is. Operand bits 6-4 the source, bits 1-0 the destination; bits 7, 3, 2 are 0. Registers: 0 `osr`, 1 `x`, 2 `y`, 3 `isr`, and 4 `pins` (all 8 inputs at once, source only). Into `osr` it also sets 8 bits to send, like `pull`; into `isr` it leaves the bit count alone. Example: `mov osr, isr` is `0xE330`. Receive on one protocol, send on another. **On this branch, simulator only: the Verilog is in pull request #3 (Y-21)** |
 | 7 | `bits n` | Send only n bits from OSR (with `rep`) |
 | 9 | `push b` | Pushes 0 or 1 (a status) to the host |
 | 10 | (from `.side`) | Side-set: on, pin, open drain |
@@ -288,6 +288,6 @@ Translators only: one protocol in, another out, no host in between.
 
 **Pins are seen late on the chip.** `pin_sync.v` adds 2 clocks, so at `.div 1` the engine sees a pin 3 ticks after it changes. The v1 tests and pages simulate this (`chipLat` in `tools/engine.js`). A program that reads a pin must allow for it.
 
-Room left after v1: `pull`/`push` 5 bits, `in` 3, `wait` 3, `set` 2 and one mode, `out` 1, ctl sub-operations 4-6, 8 and 11-15. None of them has a meaning in the Verilog, and the random-program test leaves them out.
+Room left after v1: `pull`/`push` 5 bits, `in` 3, `wait` 3, `set` 2 and one mode, `out` 1, ctl sub-operations 4-6, 8 and 11-15, `mov` sources 5-7. None of them has a meaning in the Verilog, and the random-program test leaves them out.
 
 Tests: `test/programs.test.js` (programs against independent models), `test/verilog.test.js` (the Verilog against the model, every register every tick, including random v1 programs, then 45 broken copies), and the chip test (`test/cocotb_test.py`: UART, and SPI at 15 MHz through the pins). To watch the programs run: `node tools/watch.js all`, or `ref-only-learning/sim.html`.

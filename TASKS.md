@@ -12,11 +12,11 @@
 
 **Rules**
 
-- The instruction set only changes when a test shows a need. Write the finding in `docs/results.md` first.
+- The instruction set only changes when a test shows a need. Write the finding in `docs/<name>-updates.md` first.
 - Run `bash test/run.sh` before every push. GitHub CI also runs it, plus the chip build, precheck and gate-level test, on every push.
 - Tick a box only when the test passes.
 
-**Where we are (Nov 28).** On `pivoted-main`, not committed yet: USB and Ethernet are cut, the engine is renamed `polyglot_core`, and the tests are restructured (`docs/results.md`, top section). Every engine test, lint and the chip test pass locally; the chip build, precheck and gate-level test run on the next push (they passed on `a366702`, before the cut, with 2.00 ns to spare at 60 MHz and 13% of 8x4 used). Nothing has run on real hardware. The board's serial link has sent nothing since Nov 22.
+**Where we are (Nov 28).** On `pivoted-main`, not committed yet: USB and Ethernet are cut, the engine is renamed `polyglot_core`, and the tests are restructured. Every engine test, lint and the chip test pass locally; the chip build, precheck and gate-level test run on the next push (they passed on `a366702`, before the cut, with 2.00 ns to spare at 60 MHz and 13% of 8x4 used). Nothing has run on real hardware. The board's serial link has sent nothing since Nov 22.
 
 ## Critical path: prove translation by hand, then build the compiler
 
@@ -25,7 +25,7 @@ The order matters. Step 2 is the one not to skip: the moment a byte that came in
 | Step | Who | Task | By | Done |
 | --- | --- | --- | --- | --- |
 | 1 | Rohan | **`mov dest, src` in the simulator and the assembler** (`tools/engine.js`). Gates everything: nothing can be tested without it. Do it this week, so you are not blocked on Youssef (R-30) | Dec 3 | [x] Dec 5 |
-| 1 | Youssef | `mov dest, src` in the Verilog, matching the simulator: `ctl` sub-operation 3, operand bits 2-0 source, 5-3 destination (0 `osr`, 1 `isr`, 2 `x`, 3 `y`); copies, source unchanged; into `osr` also sets `ocnt` to 8. `verilog.test.js` cases and broken copies cover it (Y-21) | Dec 6 | [ ] |
+| 1 | Youssef | `mov dest, src` in the Verilog, matching the simulator: `ctl` sub-operation 3, operand bits 6-4 source, 1-0 destination (0 `osr`, 1 `x`, 2 `y`, 3 `isr`, 4 `pins` as a source only); copies, source unchanged; into `osr` also sets `ocnt` to 8. `verilog.test.js` cases and broken copies cover it (Y-21) | Dec 6 | [ ] |
 | 2 | Rohan | Hand-write `firmware/spi_to_uart.asm`: read a byte as SPI controller, `mov osr, isr`, send it as UART. 17 of 64 slots (R-31) | Dec 5 | [x] Dec 5 |
 | 3 | Rohan | Run it in `sim.html` and in `test/programs.test.js` against the SPI and UART models: does the byte go in on SPI and out on UART? Yes: all 256 byte values, no host; the tab has a Play button (R-32) | Dec 6 | [x] Dec 5 |
 | 4 | Youssef | The same program against the Verilog: add it to `test/verilog.test.js` (Y-23) | Dec 8 | [ ] |

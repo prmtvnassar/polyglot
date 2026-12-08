@@ -11,8 +11,8 @@
 //   wait lvl, pin [, N] N: give up after N ticks; b = 1 if the level came
 //   pull [x|y]          load a counter from the host
 //   instruction 7 (ctl), sub-operation in bits 11-8, operand in bits 7-0, no delay:
-//     mov osr|x|y, n   mov dest, src   bits n   push b   (side configuration, inserted by the assembler)
-//     mov dest, src copies one of osr, isr, x, y into another: receive on one protocol, send on another
+//     mov osr|x|y, n   mov osr|x|y|isr, osr|x|y|isr|pins   bits n   push b
+//     (side configuration, inserted by the assembler)
 //   Sub-operations 4-6, 8 and 11-15 are reserved: the simulator stops on them.
 (function (root) {
   'use strict';
@@ -21,9 +21,9 @@
   const OP = { jmp: 0, wait: 1, set: 2, out: 3, in: 4, ld: 5, fifo: 6, ctl: 7 };
   const COND = { '': 0, 'x--': 1, 'y--': 2, b: 3 };
   const NAMES = ['jmp', 'wait', 'set', 'out', 'in', 'ld', 'fifo', 'ctl'];
-  const CTL = { movosr: 0, movx: 1, movy: 2, movr: 3, bits: 7, pushb: 9, side: 10 };
-  // mov dest, src (ctl 3): operand bits 2-0 the source, 5-3 the destination; 4-7 and bits 7-6 reserved
-  const REG = { osr: 0, isr: 1, x: 2, y: 3 }, REG_NAMES = Object.keys(REG);
+  const CTL = { movosr: 0, movx: 1, movy: 2, mov: 3, bits: 7, pushb: 9, side: 10 };
+  // mov register numbers (ctl 3: source in operand bits 6-4, destination in bits 1-0)
+  const REG = { osr: 0, x: 1, y: 2, isr: 3, pins: 4 }, REGN = ['osr', 'x', 'y', 'isr', 'pins'];
   // On the chip a pin change reaches the engine 2 clocks late (pin_sync.v) on top of the 1-tick
   // registered input the cycle model always has. In ticks that is 1 + ceil(2 / div).
   const chipLat = div => 1 + Math.ceil(2 / Math.max(1, div));
@@ -149,14 +149,13 @@
             want(it, 0); op = OP.fifo; a = 1; break;
           case 'mov': {
             want(it, 2);
-            const [dst, src] = it.args;
-            if (src in REG) {                             // one register into another
-              if (!(dst in REG)) throw `mov copies into ${REG_NAMES.join(', ')}`;
-              sub = CTL.movr; a = (REG[dst] << 3) | REG[src]; break;
+            const dst = REG[it.args[0]], src = REG[it.args[1]];
+            if (src !== undefined) {
+              if (dst === undefined || dst > 3) throw 'mov copies into osr, x, y or isr';
+              sub = CTL.mov; a = (src << 4) | dst; break;
             }
-            sub = { osr: CTL.movosr, x: CTL.movx, y: CTL.movy }[dst];
-            if (sub === undefined) throw `mov loads osr, x or y with a number, or copies one of ${REG_NAMES.join(', ')} into another`;
-            a = imm(src, 255); break;
+            if (dst === undefined || dst > 2) throw 'mov loads a number into osr, x or y';
+            sub = dst; a = imm(it.args[1], 255); break;
           }
           case 'bits': want(it, 1); sub = CTL.bits; a = imm(it.args[0], 8); break;
           default: throw `unknown instruction "${it.mnem}"`;
@@ -193,8 +192,7 @@
       case 5: return `ld ${a >> 7 ? 'y' : 'x'}, ${a & 127}${tail}`;
       case 6: return (a & 1 ? 'push' : 'pull' + ['', ' x', ' y', ' ?'][(a >> 1) & 3]) + tail;
       default: {
-        const movr = a >> 6 || (a & 7) > 3 || ((a >> 3) & 7) > 3 ? null : `mov ${REG_NAMES[(a >> 3) & 7]}, ${REG_NAMES[a & 7]}`;
-        const s = { 0: 'mov osr, ' + a, 1: 'mov x, ' + a, 2: 'mov y, ' + a, 3: movr, 7: 'bits ' + a, 9: 'push b',
+        const s = { 0: 'mov osr, ' + a, 1: 'mov x, ' + a, 2: 'mov y, ' + a, 3: `mov ${REGN[a & 3]}, ${REGN[(a >> 4) & 7] || '?'}`, 7: 'bits ' + a, 9: 'push b',
           10: `side-set on pin ${a & 7}${(a >> 3) & 1 ? ' od' : ''}${(a >> 4) & 1 ? '' : ' (off)'}` }[sub];
         return (s || 'halt') + sd;
       }
@@ -290,14 +288,11 @@
               case 0: st.osr = a; st.ocnt = 8; break;
               case 1: st.x = a; break;
               case 2: st.y = a; break;
-              case 3: {                                   // mov dest, src: copy one register into another
-                const src = a & 7, dst = (a >> 3) & 7;
-                if (a >> 6 || src > 3 || dst > 3) { stall = true; halted = true; break; }   // reserved registers
-                const v = [st.osr, st.isr, st.x, st.y][src];
-                if (dst === 0) { st.osr = v; st.ocnt = 8; }   // like pull: 8 bits ready to send
-                else if (dst === 1) st.isr = v;
-                else if (dst === 2) st.x = v;
-                else st.y = v;
+              case 3: {                                // mov dst, src
+                const s = (a >> 4) & 7, v = s === 4 ? seen & 255 : [st.osr, st.x, st.y, st.isr][s];
+                if (s > 4 || (a & 0x8C)) { stall = true; halted = true; break; }   // reserved fields
+                const dd = a & 3;
+                if (dd === 0) { st.osr = v; st.ocnt = 8; } else if (dd === 1) st.x = v; else if (dd === 2) st.y = v; else st.isr = v;
                 break;
               }
               case 7: st.ocnt = a & 15; break;

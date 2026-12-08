@@ -33,9 +33,9 @@ test/
   verilog.test.js      src/polyglot_core.v against the simulator, tick by tick; broken copies it must catch
   common.js            what the two share
   testbenches/         the Verilog testbenches the tests use
-docs/                  isa.md (the engine spec: start here), info.md (Tiny Tapeout datasheet), area.md, results.md (every measured number), protocol-tricks.md (research), ai-use.md, rohan-updates.md, youssef-updates.md
-context/context.md     shared notes for both AI assistants
-TASKS.md, Roadmap.md   the task list; competition rules and limits
+docs/                  isa.md (the engine spec: start here), info.md (Tiny Tapeout datasheet), area.md, ai-use.md, rohan-updates.md, youssef-updates.md
+TASKS.md               the task list
+competition-rules.md   competition rules, judging, what to hand in, chip limits
 ```
 
 **Where new things go**

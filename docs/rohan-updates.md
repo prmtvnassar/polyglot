@@ -5,6 +5,7 @@ A running log of what I did, added and changed. Newest first.
 ## 2026-12-08
 
 - **`firmware/` is translators only.** `spi_to_uart.asm` moved up from `firmware/v1/`. Removed the ten single-protocol programs (UART, SPI, I2C, v0 and v1), their tests, their `sim.html` v1 tabs and their copies in `tools/engine.js`. Why: what makes this chip ours is one protocol in, another out, with no host in between. Commit `26792ed` has what was removed.
+- **`mov` now uses Youssef's encoding** (pull request #3), in `tools/engine.js`, `test/programs.test.js` and `docs/isa.md`. We had each built it with different bits, so `spi_to_uart` sent wrong bytes on Youssef's engine. `mov` can now also read all 8 pins (`pins`). Checked: `spi_to_uart` matches Youssef's Verilog on every tick.
 - The Verilog test now tries 200 random programs per broken copy (was 50): with the standalone programs gone, 50 missed one of the 45 bugs. All 45 are caught again.
 
 ## 2026-11-28
@@ -48,3 +49,8 @@ A running log of what I did, added and changed. Newest first.
  - chip_rx -> isr -> mov osr, isr -> osr -> chip_tx
  - made `socratic-state.txt` (gitignored) to keep my assymetric timing learning in check 
  - R-30, R-31, R-32 done: `mov dest, src` in `tools/engine.js`, `firmware/v1/spi_to_uart.asm` (SPI in, UART out, no host), and an SPI → UART tab in `sim.html` with a Play button. All 256 byte values pass; the Verilog side waits on Y-21
+
+## 2026-12-07
+ - Created shared context Dropbox system
+ - Discussed `mov` v. raw `out`; *settled that `mov` is integral*
+ - Where does `wait 0, drdy` go?

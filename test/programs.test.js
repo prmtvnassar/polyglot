@@ -35,16 +35,21 @@ for (const k of NAMES) {
 // the worked example in docs/isa.md
 same(E.assemble('.pin tx 0\nset tx, 0 [13]\nout tx, lsb [12]').words, [0x4D00, 0x6C00], 'encoding example');
 
-// ---------- mov dest, src ----------
+// ---------- mov dst, src ----------
 {
-  const R = ['osr', 'isr', 'x', 'y'];
-  for (const d of R) for (const r of R) {
+  const D = ['osr', 'x', 'y', 'isr'], S = [...D, 'pins'];
+  for (const d of D) for (const r of S) {
     const w = E.assemble(`mov ${d}, ${r}`).words[0];
     same(E.disasm(w), `mov ${d}, ${r}`, `mov ${d}, ${r} disassembles back`);
-    ok(w === (0xE300 | (R.indexOf(d) << 3) | R.indexOf(r)), `mov ${d}, ${r} is ctl 3, destination bits 5-3, source bits 2-0`);
+    ok(w === (0xE300 | (S.indexOf(r) << 4) | D.indexOf(d)), `mov ${d}, ${r} is ctl 3, source bits 6-4, destination bits 1-0`);
   }
-  ok(E.assemble('mov b, isr').errors.length === 1 && E.assemble('mov isr, 5').errors.length === 1, 'mov rejects a register it cannot copy and a number into isr');
-  ok(E.simulate({ words: [0xE340] }, E.uartTxWorld(), [], 5).halted, 'mov with a reserved register stops the simulator');
+  same(E.assemble('mov osr, isr').words, [0xE330], 'the encoding example in docs/isa.md');
+  for (const bad of ['mov b, isr', 'mov isr, 5', 'mov pins, x']) ok(E.assemble(bad).errors.length === 1, `the assembler rejects "${bad}"`);
+  for (const w of [0xE350, 0xE304, 0xE380]) ok(E.simulate({ words: [w] }, E.uartTxWorld(), [], 5).halted, `mov with a reserved field (${w.toString(16)}) stops the simulator`);
+  // what it does: a host byte goes x -> osr -> isr -> host; the pins read 0xff (pulled up)
+  const mv = E.assemble('pull x\nmov osr, x\nmov isr, osr\npush\nmov y, pins\nmov isr, y\npush\nL: jmp L');
+  same(mv.words.slice(1, 6), [0xE310, 0xE303, 0xC001, 0xE342, 0xE323], 'mov encoding');
+  same(E.simulate(mv, { drive: () => [], observe() {}, quiet: () => false }, [0xA7], 40).rx, [0xA7, 0xFF], 'mov moves the byte');
 }
 
 // ---------- SPI to UART ----------
@@ -68,5 +73,5 @@ same(E.assemble('.pin tx 0\nset tx, 0 [13]\nout tx, lsb [12]').words, [0x4D00, 0
   console.log(`spi_to_uart all 256 bytes from an SPI device out as UART, at 7.5 MHz / 3,000,000 baud and 288 kHz / 115,385 baud; no host (${load('spi_to_uart').count} of 64 slots)`);
 }
 
-console.log('assembler   every word of every program round-trips; mov round-trips for all 16 register pairs');
+console.log('assembler   every word of every program round-trips; mov round-trips for all 20 register pairs');
 console.log(`PROGRAMS PASS (${checks} checks)`);
