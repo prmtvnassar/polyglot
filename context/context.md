@@ -27,6 +27,7 @@ Newest last. Date, what was decided, why.
 - 2026-11-28: The engine is named `polyglot_core` everywhere (was TE-16, `te16_core`): `src/polyglot_core.v`, module `polyglot_core`.
 - 2026-12-06: `mov dst, src` is `ctl` 3 (Youssef, branch `youssef/y-21-mov`): source in operand bits 6-4, destination in bits 1-0; registers 0 `osr`, 1 `x`, 2 `y`, 3 `isr`, 4 `pins` (source only). Into `osr` sets 8 bits to send. +112 yosys cells in the engine; written as its own `case` branch because sharing the `mov n` write paths cost 47 more. In `tools/engine.js` too, for Rohan to review (R-30).
 - 2026-11-28: Tests restructured: `test/run.sh` runs `programs.test.js` (every program), `verilog.test.js` (lockstep plus broken copies), the control and pin-cleaning testbenches, and lint. The reference engine is retired; its broken copies were ported to `src/polyglot_core.v`.
+- 2026-12-08: Rohan's programs are translators only (one protocol in, another out, no host after start). `mov` keeps the `youssef/y-21-mov` bits (`mov osr, isr` = `0xE330`); Rohan's assembler changes to match (on `65b539c` it still emits `0xE301`).
 
 Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host link, one engine or two, memory size, JavaScript or Python tools, extra protocols, what to drop first, how to check in over the break).
 
@@ -46,6 +47,7 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - Correction 2026-11-22: the chip ID says Tang Mega 138K core (GW5AST-138C) on the NEO dock; build with `fpga/build.tcl`. NEO-dock pins (Sipeed `tang_mega_138K_pins.cst`, litex-boards): serial U15 out / V14 in, LEDs G11 and U12 on the core board (need `use_done_as_gpio`/`use_ready_as_gpio`). Never drive V13: the dock's clock chip uses it.
 - COM6 (debugger channel B) gave 0 bytes even for a fixed pattern on U15 (2026-11-22). Sipeed's FAQ blames old debugger firmware; open.
 - The Tang Mega NEO debug USB is the top-left USB-C with the USB-Switch on DBG; the bottom "CH569-USB3" port only powers it. Gowin's programmer crashes unless `PYTHONIOENCODING` is cleared for it.
+- Cmod A7-35T (Artix-7): `fpga/cmod_a7/`, built with openXC7 from Youssef's FPGA-Testing repo (`make program` inside its `make shell`; `FPGA_TESTING=` points at it, default `../../../FPGA-Testing`). The clock block makes 60 MHz from 12, so `.div` values are the chip's. The nextpnr XDC parser fails on spaces inside `{ }`. `make sim` runs the board top in Icarus without the toolchain.
 - On the FPGA, program memory becomes a block RAM, so FPGA size does not predict chip size. Use the chip build.
 - The repo is public and GitHub CI runs again: on `a366702` (2026-11-28) `gds`, `precheck`, `gl_test`, `test`, `lint` and `docs` pass; only `viewer` (web preview) fails. Read results with `curl https://api.github.com/repos/prmtvnassar/protocol-emulator-asic/actions/runs`.
 - Small rewrites move yosys cell counts by up to 70 in either direction (a `case` vs a `?:` chain). Measure every rewrite; do not trust it on paper.
@@ -90,6 +92,7 @@ Open for the November 20 meeting: `TASKS.md`, D-01 to D-08 (the twist, the host 
 - `RANDOM_PROGRAMS=5000` takes about 1 minute and 200 MB.
 - CI (`.github/workflows/test.yaml`, job `engine`) runs `bash test/run.sh` on every push. CI's Verilator comes from apt (older than WSL's 5.032), so a lint warning can appear there first.
 - The cocotb test file is `test/cocotb_test.py`, named in `test/Makefile` (`COCOTB_TEST_MODULES`). A Python test file name cannot contain a dash.
+- Gate level on the laptop: take CI's netlist (`gh run download <gds run> -n tt_submission`) and the OSS CAD Suite; the one from `~/harden/ci.sh` failed every test on 2026-12-08 (older flow and cell library than CI). That Icarus can segfault after all tests pass and delete `results.xml`: read the table.
 
 ## Not done
 

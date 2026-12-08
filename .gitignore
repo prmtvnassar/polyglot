@@ -1,6 +1,7 @@
 # local only
 sandbox/
 .claude/
+/ref-only-learning/
 
 # build / sim artifacts (never commit generated output)
 *.vvp

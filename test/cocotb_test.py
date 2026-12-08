@@ -6,7 +6,9 @@
 import cocotb
 from cocotb.clock import Clock
 from cocotb.triggers import ClockCycles, RisingEdge
+from cocotb.utils import get_sim_time
 
+CLK_PS = 16666                      # 60 MHz
 SCK, COPI, CS_N = 0, 1, 2           # ui_in bits
 TX_FULL, RX_FULL, RUN = 1, 2, 3     # uo_out bits
 HALF = 5                            # host SCK half period in clocks (6 MHz at 60 MHz)
@@ -28,7 +30,7 @@ def line0(dut):
 
 
 async def start(dut):
-    cocotb.start_soon(Clock(dut.clk, 16666, unit="ps").start())
+    cocotb.start_soon(Clock(dut.clk, CLK_PS, unit="ps").start())
     dut.ena.value = 1
     dut.ui_in.value = 1 << CS_N
     dut.uio_in.value = 0xFF
@@ -174,3 +176,57 @@ async def test_spi_15mhz(dut):
         await wait_for(dut, lambda: uo(dut, RX_FULL) == 1, 2000, "push")
         assert (await spi(dut, [5, 0]))[1] == answer
         assert seen[-1] == b
+
+
+# ---- translator: SPI in, UART out. Rohan's spi_to_uart (pins: sck 0, mosi 1, miso 2, cs 3, tx 4), ----
+# ---- assembled by tools/engine.js. Word 12 is mov osr, isr.                                     ----
+SPI_TO_UART = [0x4000, 0x4001, 0x400B, 0x400C, 0x4003, 0xA007, 0x4101, 0x4108, 0x810A, 0x4000, 0x0046, 0x400B,
+               0xE330, 0x5304, 0x7384, 0x530C, 0x0004]
+
+
+@cocotb.test()
+@cocotb.parametrize(div=[1, 26])
+async def test_spi_to_uart(dut, div):
+    """Bytes read from an SPI device come out on UART pin 4, with no host after start."""
+    sent = [0x4B, 0x13, 0x80, 0x01, 0xFE, 0x00, 0xFF]
+    bit = 20 * div                                      # clocks per UART bit
+    await start(dut)
+
+    async def device():   # SPI mode 0: one byte per select, highest bit first, MISO moves when SCK falls
+        answers, cs_d, sck_d, byte, k = iter(sent), 1, 1, 0, -1
+        while True:
+            await RisingEdge(dut.clk)
+            cs, sck = pin(dut, 3), pin(dut, 0)
+            if cs_d and not cs:
+                byte, k = next(answers, 0xFF), 7
+            elif not cs and sck_d and not sck:
+                k -= 1
+            miso = (byte >> k) & 1 if not cs and k >= 0 else 1
+            dut.uio_in.value = 0xFB | (miso << 2)
+            cs_d, sck_d = cs, sck
+
+    async def uart():     # 8N1, lowest bit first
+        got, starts = [], []
+        for _ in sent:
+            await wait_for(dut, lambda: pin(dut, 4) == 0, 20000 + 300 * div, "a start bit")
+            starts.append(get_sim_time(unit="ps"))
+            await ClockCycles(dut.clk, bit // 2)
+            assert pin(dut, 4) == 0, "start bit too short"
+            v = 0
+            for i in range(8):
+                await ClockCycles(dut.clk, bit)
+                v |= pin(dut, 4) << i
+            dut._log.info(f"UART byte {v:02X}")
+            await ClockCycles(dut.clk, bit)
+            assert pin(dut, 4) == 1, "no stop bit"
+            got.append(v)
+        return got, [(b - a) / CLK_PS for a, b in zip(starts, starts[1:])]
+
+    cocotb.start_soon(device())                         # both listen before the program starts
+    reader = cocotb.start_soon(uart())
+    await load(dut, SPI_TO_UART, div)
+    got, gaps = await reader
+    dut._log.info(f"clocks between start bits: {gaps}")
+    assert got == sent
+    assert gaps == [269 * div] * (len(sent) - 1)
+    assert uo(dut, TX_FULL) == 0 and uo(dut, RX_FULL) == 0, "a translator never uses the host bytes"

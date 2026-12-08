@@ -19,6 +19,7 @@ tools/
   watch.js             live monitor for firmware/v1: node tools/watch.js all (or a protocol name)
   render_gds.py        draws a chip build's layout (GDS) as a PNG in the IHP colours; pictures go in docs/images/
 fpga/                  the Tang Mega board build (Gowin): build.tcl, board_top.v, board.cst. Its output (impl/) is never committed
+  cmod_a7/             the Cmod A7-35T build (openXC7): cmod_top.v, pin file, Makefile; make sim / make program
 ref-only-learning/     reference pages, for learning only: open in a browser, nothing to install or build
   sim.html             edit and run programs, see the waveforms
   core.html            the original engine one clock at a time (not maintained)

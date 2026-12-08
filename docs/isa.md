@@ -284,7 +284,7 @@ Bits 11-8 pick the sub-operation, bits 7-0 are its operand, bit 12 is the side-s
 | --- | --- | --- |
 | 0 | `mov osr, n` | OSR = n, 8 bits to send |
 | 1, 2 | `mov x, n` / `mov y, n` | Load a counter with 0-255 |
-| 3 | `mov dst, src` | Copies a register into another. Operand bits 6-4 the source, bits 1-0 the destination; bits 7, 3, 2 are 0. Registers: 0 `osr`, 1 `x`, 2 `y`, 3 `isr`, and 4 `pins` (all 8 inputs at once, source only). Into `osr` it also sets 8 bits to send, like `pull`; into `isr` it leaves the bit count alone. Example: `mov osr, isr` is `0xE303` |
+| 3 | `mov dst, src` | Copies a register into another. Operand bits 6-4 the source, bits 1-0 the destination; bits 7, 3, 2 are 0. Registers: 0 `osr`, 1 `x`, 2 `y`, 3 `isr`, and 4 `pins` (all 8 inputs at once, source only). Into `osr` it also sets 8 bits to send, like `pull`; into `isr` it leaves the bit count alone. Example: `mov osr, isr` is `0xE330` |
 | 7 | `bits n` | Send only n bits from OSR (with `rep`) |
 | 9 | `push b` | Pushes 0 or 1 (a status) to the host |
 | 10 | (from `.side`) | Side-set: on, pin, open drain |

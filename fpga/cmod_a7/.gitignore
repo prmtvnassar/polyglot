@@ -1,0 +1,5 @@
+program.vh
+*.json
+*.fasm
+*.bit
+build.log

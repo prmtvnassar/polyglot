@@ -2,6 +2,17 @@
 
 A running log of what I did, added and changed. Newest first.
 
+## 2026-12-08
+
+- **`CLAUDE.md` cut down:** done plan steps, the old reference-page table and repeated logging rules are gone, and a short table says where each kind of note goes (live notes for status and messages; the repo logs for what lasts). Why: it repeated itself and the live notes.
+- **Started my live notes** (`youssef.md` in the Dropbox folder shared with Rohan), with the fit check: `spi_to_uart` runs on the chip Verilog, but not on either FPGA build (`miso` is on engine pin 2, which neither brings out).
+- **Chip test for Rohan's translator** (`test_spi_to_uart` in `test/cocotb_test.py`): a model SPI device sends 7 bytes and the same bytes must come out as UART on pin 4, with exactly 269 x div clocks between start bits (div 1 and 26) and the host bytes never used. Chip pins only. Why: later changes cannot break the translator unnoticed. No change in `src/`. Checked: chip test 5/5, fails with the wrong `mov` word (`0xE301` sends `9E`), 5/5 at gate level on CI's netlist for `7d20bc3`, `bash test/run.sh` passes.
+- **`docs/isa.md`:** `mov osr, isr` is `0xE330`; the `0xE303` written there is `mov isr, osr`. The pull request #3 description still has the old value.
+- **Local gate-level netlist is not to be trusted:** the one `~/harden/ci.sh` built on 6 December fails every test (unknown values), old tests included, while CI's netlist from the same `src/` passes. `ci.sh` is pinned to an older flow and cell library than CI now uses (cause not confirmed).
+- **`firmware/v1/spi_to_uart.asm`** (16 slots, `.div 37`): exchanges a byte as SPI controller, then sends the byte that came back on UART at 115,830 baud. No host: the byte sent counts down 0, 255, 254 ..., so with MOSI wired to MISO the UART shows that sequence. Why: the first translation program (R-31 had not landed), and one that runs on a board with nothing else attached. With side-set on, delays stop at 15, so UART uses 14 ticks per bit; MOSI gets 3 ticks to settle before `in` (2 were one bit late through a jumper in the simulator).
+- **`fpga/cmod_a7/`: the engine on the Cmod A7-35T** with the openXC7 flow from the FPGA-Testing repo (`make program` in its toolchain shell). 12 MHz x 60 / 12 = 60 MHz from the clock block, so every `.div` stays the chip's; the program is built into the image (`ASM=` picks another). Engine pin 0 is the board's USB serial, pins 4-7 are Pmod JA 1-4. Built: 399 LUTs, 112 flip-flops, 179 MHz worst case. Not on the board yet (it was not plugged in).
+- **`test/testbenches/tb_cmod_a7.v`** (`make sim` in `fpga/cmod_a7`): the same board top in Icarus with the jumper wire; 8 UART bytes 0, 255 ... 249 come out right, and it fails without the wire.
+
 ## 2026-12-06
 
 - **Pull request #3** (`youssef/y-21-mov` into `pivoted-main`): asks Rohan to overwrite `pivoted-main` with the `mov` work and the chip build. Next steps named there: more cores for more complex protocols, and verification.
