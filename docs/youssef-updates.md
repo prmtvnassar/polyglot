@@ -2,6 +2,25 @@
 
 A running log of what I did, added and changed. Newest first.
 
+## 2026-12-06
+
+- **Pull request #3** (`youssef/y-21-mov` into `pivoted-main`): asks Rohan to overwrite `pivoted-main` with the `mov` work and the chip build. Next steps named there: more cores for more complex protocols, and verification.
+- **`mov dst, src` added (Y-21), in `src/polyglot_core.v` and `tools/engine.js`.** `ctl` sub-operation 3; operand bits 6-4 the source, bits 1-0 the destination. Registers: 0 `osr`, 1 `x`, 2 `y`, 3 `isr`, 4 `pins` (all 8 inputs, source only). Why: every register was an island; now a byte read on one protocol can be sent on another (`mov osr, isr`), a counter can go to the host (`mov isr, x`, `push`), a host byte can set a loop count, and all pins can be read in one tick.
+  - Into `osr` it sets 8 bits to send, the same as `pull` and `mov osr, n`, so `out ..., rep` sends the whole byte. Into `isr` it leaves the bit count alone.
+  - Written as its own `case` branch: +112 yosys cells (2,925 to 3,037). Sharing the write paths of `mov osr|x|y, n` measured 47 cells worse; a `case` source picker 16 worse. `isr` as a destination cost nothing measurable; `pins` as a source cost 16.
+  - Same encoding chosen for source and destination, so a word reads in hex: `mov x, isr` is `0xE331` (3 into 1).
+  - Tests: the random programs now include `mov` (about 4,000 `mov` words in 2,000 programs, all matching tick by tick); 6 new broken copies (51 of 51 caught); a direct check that a host byte goes x to osr to isr and back to the host. `docs/isa.md`, `context/context.md` and the engine listing in `sim.html` updated.
+  - The simulator part is R-30's work, done here so the Verilog could be tested; Rohan to review.
+- **Chip build of the cut plus `mov` (Y-22):** 144,978 µm² (was 156,706 before the cut), +2.98 ns to spare at 60 MHz (was +2.00), 0 layout-rule, LVS and antenna errors. Recorded in `docs/area.md`. The local precheck and gate-level test did not finish (stopped for low memory); GitHub CI runs them on push.
+
+## 2026-12-05
+
+- **Branch `youssef/y-21-mov`** (from `pivoted-main`, `ae660ef`, local only). Why: one place for my tasks due Dec 6: Y-21 (`mov dest, src` in the Verilog), Y-20 (review the cut), Y-09 (board clock and serial out). An uncommitted `.gitignore` line (`/ref-only-learning/`) is not mine to commit with them.
+- **CLAUDE.md: change protocol added.** Every change goes into this log in the same session, written by the assistant without being asked. Why: the log had gone five days without an entry, and the competition write-up needs the decisions and their reasons.
+- **Windows PATH fixed** (system setting, not in the repo): `C:\Program Files\KeePassXC"` had a stray quote that hid `nodejs` from `cmd`, so `npx` failed. Removed the quote in the Machine PATH. Why: needed to install the tutor skill.
+- **Installed the `socratic-tutor` skill** (Jane Street's, from `cardene777/agent-shuriken`) into `~/.claude/skills`. Why: my tasks are taught and quizzed with it, so I understand the Verilog before I change it.
+- **Assessments read, nothing changed:** the `pivoted-main` review (tests, chip checks, the six suspected bugs) and the wirelingo repo, a public entry that already has a timing-typed compiler and Lean proofs. The claim in `TASKS.md` that no entry has a compiler is no longer true; Rohan to correct.
+
 ## 2026-11-28
 
 - **v1 register cleanup: 8 fewer flip-flops (1,198 to 1,190), same programs.** Decisions and why:

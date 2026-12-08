@@ -49,6 +49,7 @@ same(E.assemble('.pin tx 0\nset tx, 0 [13]\nout tx, lsb [12]').words, [0x4D00, 0
   // what it does: a host byte goes x -> osr -> isr -> host; the pins read 0xff (pulled up)
   const mv = E.assemble('pull x\nmov osr, x\nmov isr, osr\npush\nmov y, pins\nmov isr, y\npush\nL: jmp L');
   same(mv.words.slice(1, 6), [0xE310, 0xE303, 0xC001, 0xE342, 0xE323], 'mov encoding');
+  same(mv.words.slice(1, 3).map(w => E.disasm(w)), ['mov osr, x', 'mov isr, osr'], 'mov disassembly');
   same(E.simulate(mv, { drive: () => [], observe() {}, quiet: () => false }, [0xA7], 40).rx, [0xA7, 0xFF], 'mov moves the byte');
 }
 
