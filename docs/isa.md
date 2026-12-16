@@ -263,6 +263,8 @@ Everything here lives in bits v0 leaves at 0, plus instruction 7 (v0's halt). A 
 | `set pin, v, both` | `set` bit 5 | Also sets pin+1 the same way, in the same tick | Two lines change together, with no one-tick glitch between them |
 | `wait lvl, pin, N` | `wait` bit 4; the delay field holds N - 1 | Gives up after N ticks (1-32, or 1-16 with side-set); b = 1 if the level came | A stuck line no longer hangs a program. A 1-tick limit reads a pin into b without shifting |
 | `pull x`, `pull y` | `pull` bits 2-1 | Loads a counter (8 bits) from the host | Byte counts come from the host, not the program |
+| `in pin, dir, inv` | `in` bit 4 | Shifts in (and copies to b) the opposite of the pin | Inverted lines without two spare pins held at 0 and 1 |
+| (parity bit `par`) | none | Flipped by every bit that `out`, `out b` and `in` move; cleared by `pull`, `push` and `mov b, par` | Parity without a second copy of the bit loop |
 
 ### Instruction 7: `ctl`
 
@@ -272,11 +274,16 @@ Bits 11-8 pick the sub-operation, bits 7-0 are its operand, bit 12 is the side-s
 | --- | --- | --- |
 | 0 | `mov osr, n` | OSR = n, 8 bits to send |
 | 1, 2 | `mov x, n` / `mov y, n` | Load a counter with 0-255 |
-| 3 | `mov dst, src` | Copies a register into another; the source is left as it is. Operand bits 6-4 the source, bits 1-0 the destination; bits 7, 3, 2 are 0. Registers: 0 `osr`, 1 `x`, 2 `y`, 3 `isr`, and 4 `pins` (all 8 inputs at once, source only). Into `osr` it also sets 8 bits to send, like `pull`; into `isr` it leaves the bit count alone. Example: `mov osr, isr` is `0xE330`. Receive on one protocol, send on another. **On this branch, simulator only: the Verilog is in pull request #3 (Y-21)** |
+| 3 | `mov dst, src` | Copies a register into another; the source is left as it is. Operand bits 6-4 the source, bits 1-0 the destination; bits 7, 3, 2 are 0. Registers: 0 `osr`, 1 `x`, 2 `y`, 3 `isr`, 4 `pins` (all 8 inputs at once, source only) and 5 `zero` (source only). Into `osr` it also sets 8 bits to send, like `pull`; into `isr` it leaves the bit count alone. Example: `mov osr, isr` is `0xE330`. Receive on one protocol, send on another. **On this branch, simulator only: the Verilog is in pull request #3 (Y-21)** |
+| 4 | `out b, lsb\|msb` | Shifts the next OSR bit into b; no pin. Operand bit 3 = msb. Counts down the bits to send like `out` |
+| 5 | `mov b, par` | b = the parity bit, then clears it |
 | 7 | `bits n` | Send only n bits from OSR (with `rep`) |
+| 8 | `call label` | Jumps to the operand's address (bits 5-0) and keeps the next address; one level only |
 | 9 | `push b` | Pushes 0 or 1 (a status) to the host |
 | 10 | (from `.side`) | Side-set: on, pin, open drain |
-| 4-6, 8, 11-15 | | Reserved. The Verilog gives them no meaning (they run as a step that does nothing); the simulator stops on them. Do not use |
+| 11 | `ret` | Jumps to the address `call` kept |
+| 12 | `cmp isr, y` | b = 1 if ISR equals y |
+| 6, 13-15 | | Reserved. The Verilog gives them no meaning (they run as a step that does nothing); the simulator stops on them. Do not use |
 
 ### The programs (`firmware/`)
 
@@ -288,6 +295,6 @@ Translators only: one protocol in, another out, no host in between.
 
 **Pins are seen late on the chip.** `pin_sync.v` adds 2 clocks, so at `.div 1` the engine sees a pin 3 ticks after it changes. The v1 tests and pages simulate this (`chipLat` in `tools/engine.js`). A program that reads a pin must allow for it.
 
-Room left after v1: `pull`/`push` 5 bits, `in` 3, `wait` 3, `set` 2 and one mode, `out` 1, ctl sub-operations 4-6, 8 and 11-15, `mov` sources 5-7. None of them has a meaning in the Verilog, and the random-program test leaves them out.
+Room left: `pull`/`push` 5 bits, `in` 2, `wait` 3, `set` 2 and one mode, `out` 1, ctl sub-operations 6 and 13-15, `mov` sources 6-7. Ctl 4, 5, 8, 11, 12, `mov` source 5 and `in ..., inv` were added on 2026-12-08 on branch `sandbox/verification`, from the limits in `verification/isa-constraints.md`. None of them has a meaning in the Verilog, and the random-program test leaves them out.
 
 Tests: `test/programs.test.js` (programs against independent models), `test/verilog.test.js` (the Verilog against the model, every register every tick, including random v1 programs, then 45 broken copies), and the chip test (`test/cocotb_test.py`: UART, and SPI at 15 MHz through the pins). To watch the programs run: `node tools/watch.js all`, or `ref-only-learning/sim.html`.

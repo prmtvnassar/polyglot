@@ -45,7 +45,7 @@ same(E.assemble('.pin tx 0\nset tx, 0 [13]\nout tx, lsb [12]').words, [0x4D00, 0
   }
   same(E.assemble('mov osr, isr').words, [0xE330], 'the encoding example in docs/isa.md');
   for (const bad of ['mov b, isr', 'mov isr, 5', 'mov pins, x']) ok(E.assemble(bad).errors.length === 1, `the assembler rejects "${bad}"`);
-  for (const w of [0xE350, 0xE304, 0xE380]) ok(E.simulate({ words: [w] }, E.uartTxWorld(), [], 5).halted, `mov with a reserved field (${w.toString(16)}) stops the simulator`);
+  for (const w of [0xE360, 0xE304, 0xE380]) ok(E.simulate({ words: [w] }, E.uartTxWorld(), [], 5).halted, `mov with a reserved field (${w.toString(16)}) stops the simulator`);
   // what it does: a host byte goes x -> osr -> isr -> host; the pins read 0xff (pulled up)
   const mv = E.assemble('pull x\nmov osr, x\nmov isr, osr\npush\nmov y, pins\nmov isr, y\npush\nL: jmp L');
   same(mv.words.slice(1, 6), [0xE310, 0xE303, 0xC001, 0xE342, 0xE323], 'mov encoding');

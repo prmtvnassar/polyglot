@@ -50,15 +50,13 @@ Open these in a browser. They are the best explanation of the trial engine.
 - Do not move the files Tiny Tapeout expects: `info.yaml`, `src/project.v`, `src/config.json`, `docs/info.md`, `LICENSE`, `.github/`, and `test/Makefile`, `test/cocotb_test.py`, `test/tb.v`. (`test.py` was renamed `cocotb_test.py` on 2026-11-22; the Makefile names it.)
 - `firmware/` holds translators only (since 2026-12-08). Commit `26792ed` has the single-protocol programs it used to hold.
 - Our own work goes in `firmware/`, `src/` and `tools/`.
-- The instruction set only changes when a test shows a need. Record the finding in `docs/<name>-updates.md` first.
+- The instruction set only changes when a test shows a need. Record the finding in your Dropbox notes first.
 - Run `bash test/run.sh` before every push. It needs `node` and `iverilog`.
-- **Change protocol:** every change Youssef makes (code, docs, branches, tools, settings) gets an entry in `docs/youssef-updates.md` in the same session, newest first: what changed and why. Assistants write it without being asked, before reporting the work done. Rohan's changes go in `docs/rohan-updates.md` the same way.
 - Log AI-assisted work in `docs/ai-use.md`. The competition requires it.
 - Do not commit or push unless asked.
 
 ## Keeping notes
 
-- Live notes and decisions: your own file in the Dropbox folder. Never edit the other person's.
-- Finished work: each person logs their own in `docs/<name>-updates.md`.
+- Updates, decisions and live status: your own file in the Dropbox folder, written without being asked. Never edit the other person's. There are no update logs in the repo.
 - Do not put personal details, secrets or chat logs here. The repo becomes public before submission.
 - Personal preferences stay in your own local memory, not here.

@@ -27,7 +27,7 @@ function makeCase(name, prog, world, tx, maxTicks) {
     if (x.pulled !== undefined) lines.push('pull ' + h(x.pulled, 2));
     if (x.pushed !== undefined) lines.push('push ' + h(x.pushed, 2));
     lines.push(`${x.t} pc=${x.nextPc} dly=${x.dly} x=${x.x} y=${x.y} osr=${h(x.osr, 2)} isr=${h(x.isr, 2)} b=${x.b} oe=${h(x.oe, 2)} out=${h(x.out, 2)}` +
-      ` icnt=${x.icnt} ocnt=${x.ocnt}`);
+      ` icnt=${x.icnt} ocnt=${x.ocnt} par=${x.par} rpc=${x.rpc}`);
   }
   return { name, ticks: r.trace.length, ntx: tx.length, model: lines,
     prog: mem.map(w => h(w, 4)).join('\n') + '\n',
@@ -75,10 +75,10 @@ function fuzzCase(seed) {
     // only defined encodings: ctl sub-operations 0-3 (mov: source 0-4, destination 0-3), 7, 9, 10;
     // set modes 0-2; and none of the bits freed when USB and Ethernet were cut (wait 5, out 6, in 4,
     // pull 3). The rest is reserved.
-    if (op === 7) w = (w & 0xF0FF) | ([0, 1, 2, 3, 3, 7, 9, 10][pick(8)] << 8);
-    if (op === 7 && ((w >> 8) & 15) === 3) w = (w & 0xFF00) | (pick(5) << 4) | pick(4);
+    if (op === 7) w = (w & 0xF0FF) | ([0, 1, 2, 3, 3, 4, 5, 7, 8, 9, 10, 11, 12][pick(13)] << 8);
+    if (op === 7 && ((w >> 8) & 15) === 3) w = (w & 0xFF00) | (pick(6) << 4) | pick(4);
     if (op === 2 && ((w >> 3) & 3) === 3) w &= ~0x08;
-    w &= ~[0, 0x20, 0, 0x40, 0x10, 0, 0x08, 0][op];
+    w &= ~[0, 0x20, 0, 0x40, 0, 0, 0x08, 0][op];
     words.push(w);
   }
   const lv = new Array(8).fill(undefined), change = 0.02 + r() * 0.3;
@@ -115,7 +115,7 @@ const breaks = [
   ['jmp b inverted', "(a[6] ? b :", "(a[6] ? !b :"],
   ['jmp x-- does not count down', "if (a[7:6] == 2'd1) x <= x - 8'd1;", ''],
   ['jmp y-- does not count down', "if (a[7:6] == 2'd2) y <= y - 8'd1;", ''],
-  ['jmp target drops a bit', 'JMP && take ? a[5:0] :', "JMP && take ? {1'b0, a[4:0]} :"],
+  ['jmp target drops a bit', '(CALL || JMP && take) ? a[5:0] :', "(CALL || JMP && take) ? {1'b0, a[4:0]} :"],
   ['wait level inverted', 'wire wok  = inb == a[3];', 'wire wok  = inb != a[3];'],
   ['wait never stalls', 'wire stall = (WAIT && !wend) ||', "wire stall = 1'b0 ||"],
   ['pull does not stall', '(FIFO && !a[0] && !tx_valid);', "1'b0;"],
@@ -124,16 +124,16 @@ const breaks = [
   ['a stall starts the delay', "if (!stall) begin\n          dly <= post; wc <= 5'd0;", "dly <= post;\n        if (!stall) begin\n          wc <= 5'd0;"],
   ['set 1 drives 0', 'wire va   = SET ? a[3] :', "wire va   = SET ? 1'b0 :"],
   ['set z keeps driving', 'wire ea   = SET ? !a[4] :', "wire ea   = SET ? 1'b1 :"],
-  ['out shifts the wrong way', "osr <= a[3] ? {osr[6:0], 1'b0} : {1'b0, osr[7:1]};", "osr <= a[3] ? {1'b0, osr[7:1]} : {osr[6:0], 1'b0};"],
+  ['out shifts the wrong way', "osr_sh = a[3] ? {osr[6:0], 1'b0} : {1'b0, osr[7:1]};", "osr_sh = a[3] ? {1'b0, osr[7:1]} : {osr[6:0], 1'b0};"],
   ['out sends the wrong end', 'wire obit = a[3] ? osr[7] : osr[0];', 'wire obit = a[3] ? osr[0] : osr[7];'],
   ['out od drives high', 'wire od   = a[4];', "wire od   = 1'b0;"],
   ['out od ignores the bit', '!(od && obit)', '!(od && !obit)'],
-  ['in shifts the wrong way', 'a[3] ? {isr[6:0], inb} : {inb, isr[7:1]};', 'a[3] ? {inb, isr[7:1]} : {isr[6:0], inb};'],
-  ['in does not set b', 'begin b <= inb; isr', 'begin isr'],
+  ['in shifts the wrong way', 'a[3] ? {isr[6:0], ibit} : {ibit, isr[7:1]};', 'a[3] ? {ibit, isr[7:1]} : {isr[6:0], ibit};'],
+  ['in does not set b', 'begin b <= ibit; isr', 'begin isr'],
   ['in reads the wrong pin', 'wire        inb  = pin_in[pin];', "wire        inb  = pin_in[pin ^ 3'd1];"],
   ['ld loads the other counter', "if (a[7]) y <= {1'b0, a[6:0]}; else x <= {1'b0, a[6:0]};", "if (a[7]) x <= {1'b0, a[6:0]}; else y <= {1'b0, a[6:0]};"],
   ['ld drops the top bit', "else x <= {1'b0, a[6:0]};", "else x <= {2'b0, a[5:0]};"],
-  ['push does not clear', "begin isr <= 8'd0; icnt <= 3'd0; end", "begin icnt <= 3'd0; end"],
+  ['push does not clear', "begin isr <= 8'd0; icnt", "begin icnt"],
   ['pull and push swapped', 'assign tx_pop  = ex && FIFO && !a[0] && tx_valid;', 'assign tx_pop  = ex && FIFO && a[0] && tx_valid;'],
   ['push fires on delay ticks', 'assign rx_push = ex &&', 'assign rx_push = tick &&'],
   ['pc skips a word', "pc + 6'd1;", "pc + 6'd2;"],
@@ -157,10 +157,21 @@ const breaks = [
   ['mov register copies the operand', "2'd1: x <= msrc;", "2'd1: x <= a;"],
   ['mov register destination from the wrong bits', "4'd3: case (a[1:0])", "4'd3: case (a[5:4])"],
   ['mov register reads y for x', '(a[4] ? x : osr)', '(a[4] ? y : osr)'],
-  ['mov register reads isr for pins', 'a[6] ? pin_in :', 'a[6] ? isr :'],
+  ['mov register reads isr for pins', '(a[4] ? 8\'d0 : pin_in)', '(a[4] ? 8\'d0 : isr)'],
   ['mov into isr ignored', 'default: isr <= msrc;', 'default: ;'],
   ['mov osr, register leaves the bit count', "2'd0: begin osr <= msrc; ocnt <= 4'd8; end", "2'd0: osr <= msrc;"],
   ['bits ignored', "4'd7: ocnt <= a[3:0];", "4'd7: ;"],
+  ['in inv ignored', 'wire       ibit   = inb ^ a[4];', 'wire       ibit   = inb;'],
+  ['mov zero reads the pins', "(a[4] ? 8'd0 : pin_in)", '(pin_in)'],
+  ['out b leaves b', 'b <= obit; par <= par ^ obit;', 'par <= par ^ obit;'],
+  ['out b does not shift', 'par <= par ^ obit; osr <= osr_sh;', 'par <= par ^ obit;'],
+  ['parity ignores in', 'par <= par ^ ibit;', ''],
+  ['parity ignores out', "            par <= par ^ obit;\n", ''],
+  ['mov b, par does not clear', "4'd5: begin b <= par; par <= 1'b0; end", "4'd5: b <= par;"],
+  ['push keeps parity', "icnt <= 3'd0; par <= 1'b0; end", "icnt <= 3'd0; end"],
+  ['call returns to itself', "rpc <= 6'd1 + pc;", 'rpc <= pc;'],
+  ['ret ignored', 'pc <= RET ? rpc :', 'pc <='],
+  ['cmp inverted', 'b <= isr == y;', 'b <= isr != y;'],
   ['push b pushes isr', "assign rx_data = CTL ? {7'd0, b} : isr;", 'assign rx_data = isr;'],
 ];
 const nBroken = +process.argv[3] || 200;

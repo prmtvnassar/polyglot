@@ -33,7 +33,9 @@ test/
   verilog.test.js      src/polyglot_core.v against the simulator, tick by tick; broken copies it must catch
   common.js            what the two share
   testbenches/         the Verilog testbenches the tests use
-docs/                  isa.md (the engine spec: start here), info.md (Tiny Tapeout datasheet), area.md, ai-use.md, rohan-updates.md, youssef-updates.md
+verification/          sandbox branch only: 100 protocol programs on the current instruction set, their checks
+                       (node verification/run.js) and isa-constraints.md, the limits they hit
+docs/                  isa.md (the engine spec: start here), info.md (Tiny Tapeout datasheet), area.md, ai-use.md
 TASKS.md               the task list
 competition-rules.md   competition rules, judging, what to hand in, chip limits
 ```

@@ -13,7 +13,7 @@
 //   instruction 7 (ctl), sub-operation in bits 11-8, operand in bits 7-0, no delay:
 //     mov osr|x|y, n   mov osr|x|y|isr, osr|x|y|isr|pins   bits n   push b
 //     (side configuration, inserted by the assembler)
-//   Sub-operations 4-6, 8 and 11-15 are reserved: the simulator stops on them.
+//   ctl 4 out b, 5 mov b, par, 8 call, 11 ret, 12 cmp isr, y; mov source 5 = zero; in ..., inv. Sub-operations 6 and 13-15 are reserved: the simulator stops on them.
 (function (root) {
   'use strict';
   const CLK_HZ = 60e6;
@@ -21,9 +21,9 @@
   const OP = { jmp: 0, wait: 1, set: 2, out: 3, in: 4, ld: 5, fifo: 6, ctl: 7 };
   const COND = { '': 0, 'x--': 1, 'y--': 2, b: 3 };
   const NAMES = ['jmp', 'wait', 'set', 'out', 'in', 'ld', 'fifo', 'ctl'];
-  const CTL = { movosr: 0, movx: 1, movy: 2, mov: 3, bits: 7, pushb: 9, side: 10 };
+  const CTL = { movosr: 0, movx: 1, movy: 2, mov: 3, outb: 4, movbpar: 5, bits: 7, call: 8, pushb: 9, side: 10, ret: 11, cmp: 12 };
   // mov register numbers (ctl 3: source in operand bits 6-4, destination in bits 1-0)
-  const REG = { osr: 0, x: 1, y: 2, isr: 3, pins: 4 }, REGN = ['osr', 'x', 'y', 'isr', 'pins'];
+  const REG = { osr: 0, x: 1, y: 2, isr: 3, pins: 4, zero: 5 }, REGN = ['osr', 'x', 'y', 'isr', 'pins', 'zero'];
   // On the chip a pin change reaches the engine 2 clocks late (pin_sync.v) on top of the 1-tick
   // registered input the cycle model always has. In ticks that is 1 + ceil(2 / div).
   const chipLat = div => 1 + Math.ceil(2 / Math.max(1, div));
@@ -121,6 +121,7 @@
             op = OP.set; a = ((it.args.length === 3) << 5) | (mode << 3) | pinOf(it.args[0]); break;
           }
           case 'out': {
+            if (it.args[0] === 'b') { want(it, 2); sub = CTL.outb; a = dir(it.args[1]) << 3; break; }
             if (it.args.length < 2) throw 'out takes pin, lsb|msb [, od|pair] [, rep]';
             const f = flags(it, 2, ['od', 'pair', 'rep']);
             if (f.od && f.pair) throw 'out cannot be both od and pair';
@@ -128,9 +129,9 @@
             break;
           }
           case 'in': {
-            if (it.args.length < 2) throw 'in takes pin, lsb|msb [, rep]';
-            const f = flags(it, 2, ['rep']);
-            op = OP.in; a = ((f.rep | 0) << 5) | (dir(it.args[1]) << 3) | pinOf(it.args[0]); break;
+            if (it.args.length < 2) throw 'in takes pin, lsb|msb [, inv] [, rep]';
+            const f = flags(it, 2, ['rep', 'inv']);
+            op = OP.in; a = ((f.rep | 0) << 5) | ((f.inv | 0) << 4) | (dir(it.args[1]) << 3) | pinOf(it.args[0]); break;
           }
           case 'ld': {
             want(it, 2);
@@ -149,6 +150,7 @@
             want(it, 0); op = OP.fifo; a = 1; break;
           case 'mov': {
             want(it, 2);
+            if (it.args[0] === 'b' && it.args[1] === 'par') { sub = CTL.movbpar; a = 0; break; }
             const dst = REG[it.args[0]], src = REG[it.args[1]];
             if (src !== undefined) {
               if (dst === undefined || dst > 3) throw 'mov copies into osr, x, y or isr';
@@ -158,6 +160,9 @@
             sub = dst; a = imm(it.args[1], 255); break;
           }
           case 'bits': want(it, 1); sub = CTL.bits; a = imm(it.args[0], 8); break;
+          case 'call': want(it, 1); if (!(it.args[0] in labels)) throw `unknown label "${it.args[0]}"`; sub = CTL.call; a = labels[it.args[0]]; break;
+          case 'ret': want(it, 0); sub = CTL.ret; a = 0; break;
+          case 'cmp': if (it.args.join(',') !== 'isr,y') throw 'cmp takes isr, y'; sub = CTL.cmp; a = 0; break;
           default: throw `unknown instruction "${it.mnem}"`;
         }
         if (sub !== null) {
@@ -188,11 +193,12 @@
       case 1: return `wait ${(a >> 3) & 1}, ${pn(a & 7)}${timed ? ', ' + (d + 1) : ''}${tail}`;
       case 2: return `set ${pn(a & 7)}, ${['0', '1', 'z', '?'][(a >> 3) & 3]}${fl((a >> 5) & 1 && 'both')}${tail}`;
       case 3: return `out ${pn(a & 7)}, ${(a >> 3) & 1 ? 'msb' : 'lsb'}${fl((a >> 5) & 1 ? 'pair' : (a >> 4) & 1 && 'od', (a >> 7) && 'rep')}${tail}`;
-      case 4: return `in ${pn(a & 7)}, ${(a >> 3) & 1 ? 'msb' : 'lsb'}${fl((a >> 5) & 1 && 'rep')}${tail}`;
+      case 4: return `in ${pn(a & 7)}, ${(a >> 3) & 1 ? 'msb' : 'lsb'}${fl((a >> 4) & 1 && 'inv', (a >> 5) & 1 && 'rep')}${tail}`;
       case 5: return `ld ${a >> 7 ? 'y' : 'x'}, ${a & 127}${tail}`;
       case 6: return (a & 1 ? 'push' : 'pull' + ['', ' x', ' y', ' ?'][(a >> 1) & 3]) + tail;
       default: {
-        const s = { 0: 'mov osr, ' + a, 1: 'mov x, ' + a, 2: 'mov y, ' + a, 3: `mov ${REGN[a & 3]}, ${REGN[(a >> 4) & 7] || '?'}`, 7: 'bits ' + a, 9: 'push b',
+        const s = { 0: 'mov osr, ' + a, 1: 'mov x, ' + a, 2: 'mov y, ' + a, 3: `mov ${REGN[a & 3]}, ${REGN[(a >> 4) & 7] || '?'}`, 4: `out b, ${(a >> 3) & 1 ? 'msb' : 'lsb'}`, 5: 'mov b, par', 7: 'bits ' + a,
+          8: 'call ' + (a & 63), 9: 'push b', 11: 'ret', 12: 'cmp isr, y',
           10: `side-set on pin ${a & 7}${(a >> 3) & 1 ? ' od' : ''}${(a >> 4) & 1 ? '' : ' (off)'}` }[sub];
         return (s || 'halt') + sd;
       }
@@ -213,7 +219,8 @@
     prog.words.forEach((w, i) => { mem[i] = w; });
     const st = { pc: 0, dly: 0, x: 0, y: 0, osr: 0, isr: 0, b: 0, out: 0, oe: 0, last: 0, wc: 0,
       sen: 0, spin: 0, sod: 0,                               // side-set configuration
-      icnt: 0, ocnt: 0 };                                    // bits received, bits left to send
+      icnt: 0, ocnt: 0,                                      // bits received, bits left to send
+      par: 0, rpc: 0 };                                      // parity since the last pull/push/mov b, par; return address
     const txq = hostBytes.slice(), rx = [], hist = [];
     const trace = [];
     let idle = 0, halted = false;
@@ -259,15 +266,16 @@
             const bit = msb ? (st.osr >> 7) & 1 : st.osr & 1;
             st.osr = msb ? (st.osr << 1) & 255 : st.osr >> 1;
             if (st.ocnt) st.ocnt--;
+            st.par ^= bit;
             if (od) { st.out &= ~(1 << pin); if (bit) st.oe &= ~(1 << pin); else st.oe |= 1 << pin; }
             else { drive(pin, bit); if (pair) drive((pin + 1) & 7, bit ^ 1); }
             hold = rep && st.ocnt !== 0;
             break;
           }
           case 4: {
-            const msb = (a >> 3) & 1, rep = (a >> 5) & 1;
-            st.isr = msb ? ((st.isr << 1) | inbit) & 255 : (st.isr >> 1) | (inbit << 7);
-            st.b = inbit;
+            const msb = (a >> 3) & 1, rep = (a >> 5) & 1, ib = inbit ^ ((a >> 4) & 1);
+            st.isr = msb ? ((st.isr << 1) | ib) & 255 : (st.isr >> 1) | (ib << 7);
+            st.b = ib; st.par ^= ib;
             st.icnt = (st.icnt + 1) & 7;
             hold = rep && st.icnt !== 0;
             break;
@@ -275,9 +283,9 @@
           case 5: if (a >> 7) st.y = a & 127; else st.x = a & 127; break;
           case 6: {
             const reg = (a >> 1) & 3;
-            if (a & 1) { rx.push(st.isr); rec.pushed = st.isr; st.isr = 0; st.icnt = 0; }
+            if (a & 1) { rx.push(st.isr); rec.pushed = st.isr; st.isr = 0; st.icnt = 0; st.par = 0; }
             else if (txq.length) {
-              const v = txq.shift(); rec.pulled = v;
+              const v = txq.shift(); rec.pulled = v; st.par = 0;
               if (reg === 1) st.x = v; else if (reg === 2) st.y = v; else { st.osr = v; st.ocnt = 8; }
             } else stall = true;
             break;
@@ -289,16 +297,22 @@
               case 1: st.x = a; break;
               case 2: st.y = a; break;
               case 3: {                                // mov dst, src
-                const s = (a >> 4) & 7, v = s === 4 ? seen & 255 : [st.osr, st.x, st.y, st.isr][s];
-                if (s > 4 || (a & 0x8C)) { stall = true; halted = true; break; }   // reserved fields
+                const s = (a >> 4) & 7, v = s === 5 ? 0 : s === 4 ? seen & 255 : [st.osr, st.x, st.y, st.isr][s];
+                if (s > 5 || (a & 0x8C)) { stall = true; halted = true; break; }   // reserved fields
                 const dd = a & 3;
                 if (dd === 0) { st.osr = v; st.ocnt = 8; } else if (dd === 1) st.x = v; else if (dd === 2) st.y = v; else st.isr = v;
                 break;
               }
+              case 4: { const msb = (a >> 3) & 1, bt = msb ? (st.osr >> 7) & 1 : st.osr & 1;          // out b
+                st.b = bt; st.par ^= bt; st.osr = msb ? (st.osr << 1) & 255 : st.osr >> 1; if (st.ocnt) st.ocnt--; break; }
+              case 5: st.b = st.par; st.par = 0; break;                                                   // mov b, par
               case 7: st.ocnt = a & 15; break;
+              case 8: st.rpc = (pc + 1) % MEM; next = a & 63; break;                                      // call
+              case 11: next = st.rpc; break;                                                              // ret
+              case 12: st.b = st.isr === st.y ? 1 : 0; break;                                             // cmp isr, y
               case 9: rx.push(st.b); rec.pushed = st.b; break;
               case 10: st.sen = (a >> 4) & 1; st.spin = a & 7; st.sod = (a >> 3) & 1; break;
-              default: stall = true; halted = true;     // reserved: 4-6, 8, 11-15
+              default: stall = true; halted = true;     // reserved: 6, 13-15
             }
           }
         }
@@ -338,7 +352,7 @@
       else {
         rec.who = who;
         Object.assign(rec, { bus: v, x: st.x, y: st.y, osr: st.osr, isr: st.isr, b: st.b, out: st.out, oe: st.oe, nextPc: st.pc, dly: st.dly,
-          icnt: st.icnt, ocnt: st.ocnt });
+          icnt: st.icnt, ocnt: st.ocnt, par: st.par, rpc: st.rpc });
         trace.push(rec);
       }
       if (halted) { if (!lite) rec.halt = true; break; }

@@ -12,7 +12,7 @@
 
 **Rules**
 
-- The instruction set only changes when a test shows a need. Write the finding in `docs/<name>-updates.md` first.
+- The instruction set only changes when a test shows a need. Write the finding in your Dropbox notes first.
 - Run `bash test/run.sh` before every push. GitHub CI also runs it, plus the chip build, precheck and gate-level test, on every push.
 - Tick a box only when the test passes.
 

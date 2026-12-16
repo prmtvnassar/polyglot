@@ -125,7 +125,7 @@ git merge origin/youssef/y-09-fpga      # bring the shared branch's changes into
 
 - `context/context.md`, under Decisions: one line, date, what, why.
 - `TASKS.md`: tick a box only when its test passes.
-- `docs/<name>-updates.md`: your own log of what you did.
+- Your own notes file in the shared Dropbox folder: your log of what you did.
 
 Chat disappears; these files are read by both people and both assistants at the start of every session.
 
