@@ -1,27 +1,8 @@
 # The engine, explained from the ground up
 
-A walk through everything built so far, slow enough that you can redo it on paper: run a program by hand, encode instructions by hand, count every flip-flop, and then design and cost your own instruction set.
+**To build the engine yourself**, start with [Part 10](#part-10-build-the-current-engine). It takes you from an empty module through memory, timing, instruction execution, pin drives and the chip loader. [Part 11](#part-11-follow-the-active-spi-to-uart-translator) gives you a program to trace by hand. [Part 12](#part-12-build-and-test-your-implementation) lets you compile your implementation and compare it with the software model. Part 13 covers the FPGA and chip builds.
 
-Every number here was measured in this repo (tests, assembler output, yosys synthesis, the IHP chip build), first on 2026-11-20 and again on 2026-11-27 for instruction set v1. Where something is an estimate, it says so.
-
-**Two versions of the instruction set.** Parts 1 to 7 teach **v0**, the seven-instruction trial engine: small enough to run by hand, and still the base of everything. **v1** (`docs/isa.md` section 11) keeps every v0 word as it is and adds side-set, whole-byte shifts and byte counts from the host. Part 8 explains v1 the same slow way. A v0 program runs unchanged on the v1 engine. v1 first also had a CRC unit, a line coder and a bit clock for USB and Ethernet; those were cut on 2026-11-28 (`docs/results.md`).
-
-**How to read it**
-
-| If you want to...                                  | Read                |
-| -------------------------------------------------- | ------------------- |
-| Understand the idea in 10 minutes                  | Parts 1 and 2       |
-| Encode and run a program by hand                   | Parts 3 and 4       |
-| Know exactly what every wire and flip-flop does    | Part 5              |
-| Design your own instruction set and cost it        | Parts 6 and 7       |
-| See what v1 adds, and what it cost                 | Part 8              |
-| Look up a piece of Verilog or assembly syntax      | Part 9              |
-| Understand every line of the Verilog               | Part 10             |
-| Understand every line of every program             | Part 11             |
-| See how it is tested, and what is left             | Parts 12 and 13     |
-| Look up a word                                     | Glossary at the end |
-
----
+**For the design background**, Parts 1–7 teach the original seven-instruction engine (v0). Part 8 records the November v1 changes and measurements. Part 9 explains the Verilog and assembly notation. Historical paths such as `firmware/v1/spi.asm` refer to the earlier single-protocol programs. Read one with `git show 26792ed:firmware/v1/spi.asm`. The older line-by-line lessons for those programs are available with `git show 9caf773:ref-only-learning/engine-explained.md` (Part 11 there).
 
 ## Part 1. The idea
 
@@ -430,21 +411,19 @@ pull   [   op   |    delay     | -| -| -| -| -| -| -| p]
 
 Count the dashes. That is your free room. In v0: 13 bits in op 7, 7 in `pull`/`push`, 4 in `wait`, 4 in `in`, 3 plus one unused mode in `set`, 3 in `out`.
 
-v1 spent most of it. The same grid after v1 (bit 12 is the side-set value only in programs that use `.side`):
+For a rebuild, fill in the grid from the current decoder. Bit 12 supplies the side-set value when side-set is enabled.
 
 ```
         15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0
-out    [   op   |    delay     | R| C| P| o| m|  pin   ]
-in     [   op   |    delay     | -| -| R| C| m|  pin   ]
-wait   [   op   |  delay/N-1   | -| -| H| N| l|  pin   ]
+out    [   op   |    delay     | R| -| P| o| m|  pin   ]
+in     [   op   |    delay     | -| -| R| I| m|  pin   ]
+wait   [   op   |  delay/N-1   | -| -| -| N| l|  pin   ]
 set    [   op   |    delay     | -| -| B| mode|  pin   ]
-pull   [   op   |    delay     | -| -| -| -| W| x/y | p]
+pull   [   op   |    delay     | -| -| -| -| -| x/y | p]
 ctl    [   op   | S|   subop   |     operand 0-255     ]
 ```
 
-New one-letter fields: `R` rep, `P` pair, `N` time limit, `B` both, `S` side-set value. (The diagram also shows `C` crc, `H` change and `W` nowait, which were cut on 2026-11-28; those bits are free again.) In `pull`, `x/y` picks where the byte goes (osr, x or y).
-
-Left after v1: `pull`/`push` 5 bits, `in` 3, `wait` 3, `set` 2 and one mode, `out` 1, `ctl` sub-operations 3-6, 8 and 11-15. Any further addition starts from these. Our Verilog gives all of them no meaning at all, which costs nothing.
+`R` repeats a shift, `I` inverts the sampled bit, `P` writes a complementary pin pair, `N` selects a timed wait, `B` writes both pins and `S` supplies the side-set value. In `pull`, the two bits marked `x/y` select OSR, X or Y. Part 10.3 lists the defined control sub-operations.
 
 ### 6.3 The cost sheet (rules of thumb, from our measurements)
 
@@ -534,7 +513,7 @@ This really happened: the optimized core (`youssef/y-09-fpga`) cut x and y to 7 
 
 ## Part 8. Instruction set v1: what it adds
 
-The full specification is `docs/isa.md` section 11. v1 was first built so the chip could also send USB and Ethernet with the host doing no protocol work. On 2026-11-28 the parts only those two programs used (the CRC unit, the line coder, the bit clock, `eop`, `wait change`, `pull ..., nowait`) were cut, with the two programs (`docs/results.md`). This part describes what is left; commit `a366702` has the rest.
+The full specification is `docs/isa.md` section 11. v1 was first built so the chip could also send USB and Ethernet with the host doing no protocol work. On 2026-11-28 the parts only those two programs used (the CRC unit, the line coder, the bit clock, `eop`, `wait change`, `pull ..., nowait`) were cut, with the two programs (`docs/results.md`). This part describes the November version after that cut; commit `a366702` has the rest.
 
 ### 8.1 The rule that shaped it
 
@@ -581,7 +560,7 @@ The v0 registers (5.1), plus:
 | `sen`, `sod`, `spin` | 1 + 1 + 3 | side-set: on, open drain, which pin |
 | `icnt`, `ocnt` | 3 + 4 | bits received, bits left to send |
 
-Together, 17 more flip-flops: 93 in the v1 engine against 76 in v0 (yosys also keeps a 6-bit copy of `pc`, 5.6). Before the USB and Ethernet cut there were 156. In the Verilog, wires before one clocked block decide what each tick does. The result equals `tools/engine.js` after every tick, which the tests check register by register.
+At that revision, 17 more flip-flops: 93 in the v1 engine against 76 in v0 (yosys also keeps a 6-bit copy of `pc`, 5.6). Before the USB and Ethernet cut there were 156. In the Verilog, wires before one clocked block decide what each tick does. The result equals `tools/engine.js` after every tick, which the tests check register by register.
 
 ### 8.7 The programs
 
@@ -593,24 +572,24 @@ Together, 17 more flip-flops: 93 in the v1 engine against 76 in v0 (yosys also k
 | `i2c_write.asm` | 19 (28)                | 1 MHz, 400 kHz or 100 kHz by `.div` (100 kHz)                  | byte count, address, data              |
 | `i2c_read.asm`  | 39 (51)                | the same                                                       | address, register, address, byte count |
 
-Each file starts with what the host sends and the speed, and comments the lines whose reason the code cannot show. Part 11 walks through each of them, line by line. Watch them run with `node tools/watch.js all`, or in `sim.html`'s v1 tabs.
+These are historical programs at commit `26792ed`. Part 11 walks through the translator in the current firmware directory.
 
 ### 8.8 What v1 does not do yet
 
 - **The host link is the temporary loader:** one byte each way, about 185 clocks per byte (D-02).
 - **USB and Ethernet** were built, then cut on 2026-11-28 (`docs/results.md`); commit `a366702` has them.
-- **Ideas found but not built** (WS2812 LEDs, SPI daisy chains, 1-Wire): `docs/protocol-tricks.md`.
+- Later verification programs include WS2812 and 1-Wire examples in `verification/protocols/`.
 
 ## Part 9. Syntax reminder
 
-Everything Parts 10 and 11 use, in one place. Every example is a real line from `src/polyglot_core.v` or `firmware/v1/`.
+Read this alongside the RTL and the worked translator. The SPI and I2C side-set examples in 9.3 use the archived programs from Part 8.
 
 ### 9.1 Verilog
 
 **Comments and file settings**
 
 - `// text` is a comment, to the end of the line.
-- `` `default_nettype none `` (line 2) makes a name that was never declared an error. Without it, a typo quietly becomes a new 1-bit wire. `` `default_nettype wire `` (line 195) puts the normal rule back for the files read after this one.
+- `` `default_nettype none `` (line 2) makes a name that was never declared an error. Without it, a typo quietly becomes a new 1-bit wire. `` `default_nettype wire `` puts the normal rule back for the files read after this one.
 
 **A module and its ports**
 
@@ -630,7 +609,7 @@ Everything Parts 10 and 11 use, in one place. Every example is a real line from 
 **Numbers**
 
 - `8'd5` is 8 bits wide, decimal 5. `4'hF` is 4 bits, hexadecimal F (15). `1'b0` is 1 bit, binary 0. `32'hEDB88320` is a 32-bit hex number.
-- A number with no width, like `0`, is 32 bits. Assigned to something wider (line 100), it is filled out with 0s.
+- A number with no width, like `0`, is 32 bits. Assigned to something wider, it is filled out with 0s.
 
 **Picking bits and building values**
 
@@ -654,8 +633,8 @@ Everything Parts 10 and 11 use, in one place. Every example is a real line from 
 **The clocked block**
 
 - `always @(posedge clk) ...` means: do this at every rising edge of `clk`. Everything it assigns is stored in flip-flops.
-- `x <= value;` (a nonblocking assignment) works out every right-hand side in the block from the values as they were **before** the edge, and then all registers change together. So in `lvl <= oval;` the `oval` is computed from the old `lvl`, and the order of two lines that set different registers does not matter.
-- If one register is assigned twice at the same edge, the **last** assignment that runs wins. The engine uses this on purpose: line 104 counts `pt` down, and later lines may set `pt` to something else.
+- `x <= value;` (a nonblocking assignment) works out every right-hand side in the block from the values as they were **before** the edge, and then all registers change together. So in `b <= par;` the bit comes from the old parity, and the order of two lines that set different registers does not matter.
+- If one register is assigned twice at the same edge, the **last** assignment that runs wins. The engine uses this on purpose: the side-set write follows the ordinary pin write and takes priority on a shared pin.
 - A register that no line assigns at an edge keeps its value.
 - `if (c) ... else ...` chooses. `begin ... end` groups several lines into one, like `{ }` in C.
 - `case (op) 3'd0: ...; 3'd1: ...; default: ...; endcase` runs the branch whose value equals `op`. `default` covers every other value, and `default: ;` means "do nothing".
@@ -687,12 +666,13 @@ label:  instruction operands, flags   side 0  [n]   ; comment
 - `wait 0|1, pin`. With a time limit: `wait 1, scl, N` gives up after N ticks (1 to 32, or 1 to 16 with `.side`). A wait with a limit takes no `[n]`: the limit is stored in the delay field.
 - `set pin, 0|1|z`, and `set pin, 0|1|z, both` for the pin and the next one together.
 - `out pin, lsb|msb`, then any of: `od` or `pair` (not both), `rep`.
-- `in pin, lsb|msb`, then `rep` if wanted.
+- `in pin, lsb|msb`, optionally with `inv` and/or `rep`.
 - `ld x|y, 0-127`.
 - `pull`, `pull x`, `pull y`. `push`, and `push b`.
 - `mov osr|x|y, 0-255`.
 - `bits n` (0 to 8).
-- `mov`, `push b` and `bits` are all `ctl` (opcode 7). They take no `[n]`, because their delay bits hold the sub-operation, and they take 1 tick.
+- Register copies use `mov dst, src`. Other control forms include `out b, lsb|msb`, `mov b, par`, `cmp isr, y`, `call label` and `ret`. Part 10 gives the encodings.
+- These control forms, immediate moves, `push b` and `bits` all use `ctl` (opcode 7). They take no `[n]`, because their delay bits hold the sub-operation, and they take 1 tick.
 
 ### 9.3 `side` and `[n]`, step by step
 
@@ -739,891 +719,230 @@ In `900A`: op 4 (`in`), side value 1, delay 0, operand bit 3 = 1 (`msb`), pin 2 
 
 ---
 
-## Part 10. `src/polyglot_core.v`, line by line
+## Part 10. Build the current engine
 
-> **Out of date.** This part walks through `src/polyglot_core.v` as it was at commit `a366702`, before USB and Ethernet were cut. The line numbers, and everything about the CRC, the line coder, the bit clock and `eop`, no longer match the file. The remaining instructions work the same way.
+Start with a blank Verilog file and the port list in [polyglot_core.v](../src/polyglot_core.v). Use the module name `polyglot_core` so the existing testbenches can instantiate it. Work through the following pieces in order. Part 12 shows how to run your own file through the same checks as the repository copy.
 
-The file has two halves. **Lines 1 to 96** declare registers and **wires**: logic that is worked out all the time from the registers and inputs as they are now. **Lines 98 to 193** are **one clocked block**: at each rising edge it stores new register values, using those wires. Every line number below is the file's. The syntax is in 9.1.
+### 10.1 Store a program and execute one word
 
-### 10.1 Lines 1-16: the module and its connections
+The host supplies `prog_addr[5:0]`, `prog_data[15:0]` and `prog_we`. On each rising edge with `prog_we` high, write one word to `mem[prog_addr]`. Put this write in its own clocked block so loading works with the engine stopped. Reset preserves the program. Read `mem[pc]` continuously so its bits can determine the result at the next edge. Registering that read would add a clock between choosing an address and using its word.
 
-```verilog
-// polyglot_core engine, instruction set v1 (docs/isa.md sections 4 and 11). One instruction per tick.
-`default_nettype none
-module polyglot_core (
-    input  wire        clk, rst_n, run,
-    input  wire [15:0] div,               // one tick every div clocks (0 acts as 1)
-    input  wire        prog_we,
-    input  wire [5:0]  prog_addr,
-    input  wire [15:0] prog_data,
-    input  wire [7:0]  pin_in,
-    output reg  [7:0]  pin_out, pin_oe,
-    input  wire        tx_valid,
-    input  wire [7:0]  tx_data,
-    output wire        tx_pop,
-    output wire        rx_push,
-    output wire [7:0]  rx_data
-);
-```
+Make the following registers. Widths are in bits. All register updates below use the values from before the rising edge.
 
-- **1** A comment: what the file is.
-- **2** `` `default_nettype none ``: a misspelled name becomes an error (9.1).
-- **3** The module is called `polyglot_core`. `src/project.v` and the testbenches connect to it by this name and by the port names below.
-- **4** `clk` is the 60 MHz clock; flip-flops change only on its rising edge. `rst_n` is reset, active when 0 (the `_n` says "active low"); it acts only at a clock edge. `run` = 1 lets the engine run; 0 freezes it, so the host can load a program safely.
-- **5** `div`: how many clocks make one tick (2.1). 16 bits, so up to 65,535.
-- **6-8** The program write port: on a clock with `prog_we` = 1, the word `prog_data` goes into slot `prog_addr` (0 to 63).
-- **9** `pin_in`: the 8 pin levels, already cleaned by `src/pin_sync.v` (5.5), so 2 clocks late.
-- **10** `pin_out` and `pin_oe`: for each pin, the level to drive and whether to drive it (1 = drive, 0 = let go). `reg`, because the clocked block stores them.
-- **11-12** The host offers a byte: `tx_valid` = 1 means `tx_data` holds one.
-- **13** `tx_pop` is 1 during the clock whose rising edge takes that byte (a `pull`). The host link then drops it.
-- **14-15** `rx_push` is 1 during the clock in which the engine hands `rx_data` to the host. The engine never waits for the host here.
-- **16** End of the port list.
+| Register | Width | What to remember between edges |
+| --- | ---: | --- |
+| `mem` | 64 × 16 | Loaded instruction words |
+| `divcnt` | 16 | Clocks remaining in the divider |
+| `pc`, `rpc` | 6 each | Current instruction address and the single saved return address |
+| `dly`, `wc` | 5 each | Extra ticks still to spend and unsuccessful timed-wait attempts |
+| `x`, `y` | 8 each | Counters, also usable as byte registers |
+| `osr`, `isr` | 8 each | Outgoing and incoming shift registers |
+| `ocnt`, `icnt` | 4, 3 | Bits left to send (including 8) and bits received modulo 8 |
+| `b`, `par` | 1 each | Branch flag and running XOR of bits shifted |
+| `sen`, `sod`, `spin` | 1, 1, 3 | Enable, open-drain mode and pin for side-set |
+| `pin_out`, `pin_oe` | 8 each | Output value and drive enable for each pin |
 
-### 10.2 Lines 17-27: every register
+Start with `run=0`. On each stopped clock load `divcnt=div`. While running, assert `tick` when `divcnt` is 0 or 1. Reload on a tick and decrement on other clocks. With `div=3` the count just before consecutive running edges is 3, 2, 1, 3. Only the third edge executes a tick. Both 0 and 1 give one tick per clock.
 
-```verilog
-  reg [15:0] mem [0:63];
-  reg [15:0] divcnt;
-  reg [5:0]  pc, pt;                       // pt: ticks to the next bit-clock edge
-  reg [4:0]  dly, wc, bp;                  // wc: ticks a timed wait has waited; bp: bit period
-  reg [7:0]  x, y, osr, isr;
-  reg [3:0]  ocnt;                         // bits left to send
-  reg [2:0]  icnt, ones, crem, spin, mpin; // crem: CRC bytes left to send
-  reg [1:0]  mode, ep, crcm;               // mode: 0 plain, 1 NRZI, 2 Manchester, 3 NRZI hunting SYNC
-  reg [31:0] crc;
-  reg        b, lvl, prev, fed, sen, sod, mpend, mpair;
-  integer    i;
-```
+In the main clocked block, synchronous active-low reset takes priority over a tick. Clear all execution registers and both pin registers except `sod` and `spin`. Their values are unused until side-set is configured because reset clears `sen`. The divider follows its own rule above. When stopped, the engine keeps its address, delays and pin drives. Starting resumes execution. Reset gets you back to slot 0.
 
-- **17** `mem`: the program, 64 words × 16 bits = 1,024 flip-flops. Reset does not clear it, so the host must load all 64 slots.
-- **18** `divcnt`: the divider's count (10.4).
-- **19** `pc`: 6 bits, because 2⁶ = 64 slots. `pt`: the bit clock, ticks until the next bit boundary. 6 bits, because `eop` needs up to 2 × 31 − 1 = 61.
-- **20** `dly`: delay ticks still to wait (0 to 31). `wc`: ticks a timed `wait` has waited so far. `bp`: the bit period in ticks, 0 to 31 (0 = no bit clock).
-- **21** `x`, `y`: the loop counters, 8 bits so `pull x` and `mov x` can load 0 to 255. `osr`: the byte being sent. `isr`: the byte being received.
-- **22** `ocnt`: bits of `osr` still to send, 0 to 8 (8 needs 4 bits).
-- **23** `icnt`: bits received into this byte, 0 to 7. `ones`: 1s in a row, 0 to 6, for USB's inserted 0s. `crem`: CRC bytes still to send, 0 to 4. `spin`: the side-set pin. `mpin`: the pin of the Manchester change still due.
-- **24** `mode`: the line coder: 0 plain, 1 NRZI, 2 Manchester, 3 NRZI still skipping a USB SYNC. `ep`: which step of `eop`, 0 to 2. `crcm`: which CRC, 0 off, 1 CRC-5, 2 CRC-16, 3 CRC-32.
-- **25** `crc`: the CRC register. CRC-5 and CRC-16 use only its low 5 or 16 bits.
-- **26** The 1-bit registers. `b`: the flag `jmp b` tests. `lvl`: the line's level (the last one sent in NRZI, the last one read by `in`, or the one `code` sets). `prev`: what the last `in` saw on its pin, updated even while it waits. `fed`: something went into the CRC since `crc` started it. `sen`, `sod`: side-set on, and open drain. `mpend`: a Manchester middle change is still due. `mpair`: it is on a pin pair.
-- **27** `i`: the loop variable of lines 106 and 183. It makes no hardware.
+**First checkpoint.** Load `4008 4200 0002` into slots 0–2. At divider 1 the first tick drives pin 0 high, the second drives it low and sets `pc=2, dly=2`. The next two ticks decrement `dly`. The fifth tick executes `jmp 2`. Seeing an extra high tick usually means you registered the instruction fetch or used the new delay on the issuing edge.
 
-### 10.3 Line 29: loading the program
+### 10.2 Decide what one tick does
+
+Split the 16-bit word into `op=w[15:13]` and operand `a=w[7:0]`. Normally the delay `d` is `w[12:8]`. When `sen` is set, bit 12 drives the side pin and `d` uses bits 11–8. Control instructions always decode bits 11–8 as the sub-operation. The primary pin number is `a[2:0]`. The adjacent pin is that number plus one in three bits, so 7 wraps to 0.
+
+On a tick with a nonzero `dly`, decrement it and finish the tick. Otherwise attempt the instruction. Work out three decisions from the old state:
+
+| Decision | When true | What happens |
+| --- | --- | --- |
+| `stall` | A wait has yet to finish, or a pull sees no valid byte | Try this word again next tick. A timed wait can increment `wc` and side-set can write its pin. |
+| `hold` | Repeating OUT has at least two bits left, or repeating IN starts with `icnt != 7` | Perform the shift, load its delay and keep `pc`. |
+| `post` | Value to load into `dly` after a successful attempt | Zero for CTL and timed WAIT, otherwise `d`. |
+
+On every successful attempt clear `wc` and load `dly=post`. If `hold` is false, RET takes `rpc`, CALL or a taken JMP takes `a[5:0]` and all other cases increment `pc` modulo 64. Thus a delay can be counting down while `pc` already names the following instruction.
+
+Use this skeleton for the main block. Keep the memory write and divider in their own blocks so they can work while execution is paused.
 
 ```verilog
-  always @(posedge clk) if (prog_we) mem[prog_addr] <= prog_data;
-```
-
-At each rising edge, if `prog_we` is 1, slot `prog_addr` gets `prog_data`. It is its own small clocked block, apart from the engine, so it works whether or not the engine runs; the host stops the engine first (`run` = 0) so that it does not run a half-loaded program.
-
-### 10.4 Lines 31-32: the divider
-
-```verilog
-  wire tick = run && divcnt[15:1] == 15'd0;
-  always @(posedge clk) divcnt <= (!run || tick) ? div : divcnt - 16'd1;
-```
-
-- **31** `tick` is 1 when the engine is running and `divcnt` is 0 or 1. `divcnt[15:1] == 15'd0` checks that every bit except bit 0 is 0, which is the same as "0 or 1". Accepting 0 as well is what makes `div` = 0 act like 1.
-- **32** At every edge: if stopped, or if this clock is a tick, load `div`; otherwise count down by 1.
-
-With `div` = 3, `divcnt` goes 3, 2, 1 (tick), 3, 2, 1 (tick)…: one tick every 3 clocks. With `div` = 1 it stays 1, and every clock is a tick. With `div` = 0 it stays 0: also every clock. While `run` = 0 it keeps loading `div`, so the first tick after a start comes exactly `div` clocks later.
-
-### 10.5 Lines 34-43: fetch and decode
-
-```verilog
-  wire [15:0] w    = mem[pc];
-  wire [2:0]  op   = w[15:13];
-  wire [3:0]  sub  = w[11:8];
-  wire [7:0]  a    = w[7:0];
-  wire        sv   = w[12];                // side-set value
-  wire [4:0]  d    = sen ? {1'b0, w[11:8]} : w[12:8];
-  wire [2:0]  pin  = a[2:0], pin1 = pin + 3'd1;
-  wire        inb  = pin_in[pin];
-  wire JMP = op == 3'd0, WAIT = op == 3'd1, SET = op == 3'd2, OUT = op == 3'd3,
-       IN  = op == 3'd4, FIFO = op == 3'd6, CTL = op == 3'd7, EOP = CTL && sub == 4'd8;
-```
-
-- **34** `w`, the instruction word: the slot `pc` points at. There is no clock in this read, so `w` changes as soon as `pc` does and an instruction is fetched and run in the same clock.
-- **35** `op`: bits 15-13, which of the 8 instructions.
-- **36** `sub`: bits 11-8, the sub-operation of `ctl` (opcode 7).
-- **37** `a`: bits 7-0, the operand. Its meaning depends on `op`; each instruction's bit map is in the comment above its logic.
-- **38** `sv`: bit 12, the side-set value of this instruction (9.3). It only matters when side-set is on.
-- **39** `d`: the delay. With side-set on (`sen`), bit 12 is the side value, so the delay is bits 11-8, padded to 5 bits with a 0 in front. Otherwise it is bits 12-8.
-- **40** `pin`: bits 2-0, the pin number almost every instruction names. `pin1`: the next pin, `pin + 1`. It is 3 bits, so 7 + 1 wraps to 0.
-- **41** `inb`: the level on that pin right now (an 8-way multiplexer).
-- **42-43** One wire per instruction: `JMP` is 1 when `op` is 0, and so on. `ld` (op 5) needs no name: only the `case` on line 115 uses it. `EOP` is the `ctl` sub-operation 8.
-
-### 10.6 Lines 45-49: helpers every instruction uses
-
-```verilog
-  wire       ex    = tick && dly == 5'd0;
-  wire       gate  = (OUT || IN) && bp != 5'd0 && pt != 6'd0;  // out/in wait for the bit clock
-  wire       nrzi  = mode[0];
-  wire [5:0] bpm1  = {1'b0, bp} - 6'd1;
-  wire [5:0] half1 = {2'b0, bp[4:1] - {3'd0, bp[4:1] != 4'd0}};
-```
-
-- **45** `ex`: this tick will try the instruction, because no delay is left.
-- **46** `gate`: an `out` or `in` with the bit clock on (`bp` is not 0) whose bit boundary has not come yet (`pt` is not 0). It must wait.
-- **47** `nrzi`: the line coder decodes NRZI: modes 1 and 3, both with bit 0 set.
-- **48** `bpm1`: `bp - 1`, as 6 bits. An `in` or `out` loads it into `pt`, so the next bit is due `bp` ticks later: `pt` holds `bp - 1` on the next tick, then counts down one per tick, and is 0 on the `bp`-th tick.
-- **49** `half1`: half a bit minus one, but never below 0. `bp[4:1]` is `bp` with its lowest bit dropped, which is `bp / 2` rounded down. `{3'd0, bp[4:1] != 4'd0}` is a 4-bit 1 when that half is not 0, else a 4-bit 0, so 1 is only subtracted when there is something to subtract from. `{2'b0, ...}` pads the result to 6 bits. Loaded into `pt`, it puts the next sample in the middle of the next bit.
-
-### 10.7 Lines 51-52: `jmp`
-
-```verilog
-  // jmp [7:6] 0 always, 1 x--, 2 y--, 3 b  [5:0] address
-  wire take = a[7] ? (a[6] ? b : y != 8'd0) : (!a[6] || x != 8'd0);
-```
-
-`take` is 1 when the jump goes. Bits 7-6 of the operand are the condition, and the expression is a two-level choice:
-
-- `a[7]` = 0, `a[6]` = 0 (always): `!a[6] || ...` is 1.
-- `a[7]` = 0, `a[6]` = 1 (`x--`): `x != 8'd0`.
-- `a[7]` = 1, `a[6]` = 0 (`y--`): `y != 8'd0`.
-- `a[7]` = 1, `a[6]` = 1 (`b`): `b`.
-
-The decrement itself is on lines 116-119.
-
-### 10.8 Lines 53-55: `wait`
-
-```verilog
-  // wait [5] change [4] timed [3] level [2:0] pin
-  wire wok  = inb == (a[5] ? ~lvl : a[3]);
-  wire wend = wok || (a[4] && wc == d);
-```
-
-- **54** `wok`: the pin has the level the `wait` wants. With bit 5 (`change`) the wanted level is the opposite of `lvl`, the last level seen or sent; otherwise it is bit 3, the level written in the program.
-- **55** `wend`: the `wait` is over, either because the level came, or because it is a timed wait (bit 4) and `wc` has reached `d`. For a timed wait the assembler stores N − 1 in the delay field, and `wc` starts at 0, so it tries N times: `wc` = 0, 1, …, N − 1.
-
-### 10.9 Lines 56-61: `out`
-
-```verilog
-  // out [7] rep [6] crc [5] pair [4] open drain [3] msb [2:0] pin
-  wire stuff = nrzi && ones == 3'd6;       // NRZI: a 0 is owed after six 1s
-  wire obit  = a[3] ? osr[7] : osr[0];
-  wire ob    = obit && !stuff;
-  wire od    = a[4] && mode == 2'd0;
-  wire oval  = nrzi ? lvl ~^ ob : mode[1] ? ~obit : obit && !a[4];
-```
-
-- **57** `stuff`: NRZI mode, and six 1s in a row have just been sent, so a 0 is owed first (USB bit stuffing, 8.5).
-- **58** `obit`: the next bit of `osr`: bit 7 for `msb` (bit 3 of the operand), bit 0 for `lsb`.
-- **59** `ob`: the bit really sent: 0 when stuffing, else `obit`.
-- **60** `od`: open drain, which only counts in plain mode (mode 0). NRZI and Manchester ignore it.
-- **61** `oval`: the level the pin gets. In NRZI, `lvl ~^ ob`: the same level for a 1 (no change), the opposite for a 0 (a change). In Manchester (mode 2, so `mode[1]` is 1), `~obit`: the first half of a bit is the opposite of the bit. In plain mode, `obit`, except that open drain always writes 0, because there the bit goes into the drive enable (line 79) instead.
-
-### 10.10 Lines 62-68: `in`, and the first step of `eop`
-
-```verilog
-  // in [5] rep [4] crc [3] msb [2:0] pin
-  wire       se0   = nrzi && !inb && !pin_in[pin1];
-  wire       ibit  = nrzi ? inb == lvl : inb;
-  wire       idata = !nrzi || !(se0 || mode[1] || ones == 3'd6);
-  wire       ifull = idata && icnt == 3'd7;
-  wire [7:0] isr_sh = a[3] ? {isr[6:0], ibit} : {ibit, isr[7:1]};
-  wire       estuf = ep == 2'd0 && stuff;
-```
-
-- **63** `se0`: in NRZI, both USB wires (the pin and the next one) are low. That is how a USB packet ends.
-- **64** `ibit`: the received bit. In NRZI, 1 if the line still has the last level (no change) and 0 if it changed; otherwise just the pin.
-- **65** `idata`: this sample is a data bit. Always true in plain mode. In NRZI it is not during SE0, not while still skipping the SYNC (`mode[1]` is 1 only in mode 3 here), and not when it is the inserted 0 after six 1s.
-- **66** `ifull`: this data bit completes a byte, because 7 bits are already in.
-- **67** `isr_sh`: `isr` with the new bit shifted in. `msb`: shift left, the bit enters at bit 0. `lsb`: shift right, the bit enters at bit 7, so after 8 bits the first one received is in bit 0.
-- **68** `estuf`: `eop` is on its first step and a stuffed 0 is still owed (10.13).
-
-### 10.11 Lines 70-73: stall, hold, and the delay to load
-
-```verilog
-  wire stall = gate || (WAIT && !wend) || (FIFO && !a[0] && !a[3] && !tx_valid)
-            || (EOP && !(pt == 6'd0 && ep[1]));
-  wire hold  = OUT ? stuff || (a[7] && ocnt[3:1] != 3'd0) : IN && a[5] && !(se0 || ifull);
-  wire [4:0] post = (CTL || (WAIT && a[4])) ? 5'd0 : d;
-```
-
-- **70-71** `stall`: the instruction cannot finish this tick and is tried again on the next. That is the case for a gated `in`/`out`; a `wait` that has not ended; a plain `pull` (not `push`, which is bit 0, and not `nowait`, which is bit 3) with no host byte; and an `eop` that is not yet at its last step on a bit boundary.
-- **72** `hold`: the instruction finished but runs again, so `pc` stays. For `out`: a stuffed 0 was sent, so the real bit still has to go; or it is `rep` (bit 7) and at least one bit is left after this one. `ocnt[3:1] != 0` means `ocnt` is 2 or more before this bit. For `in`: `rep` (bit 5), and the byte is not complete and the packet has not ended.
-- **73** `post`: the delay to load when the instruction finishes. 0 for `ctl`, whose delay bits hold the sub-operation, and for a timed `wait`, whose delay bits hold its limit; `d` for everything else.
-
-### 10.12 Lines 75-86: what goes on the pins
-
-```verilog
-  // pin writes: pin, pin+1 (pair, both, eop), then the side-set pin
-  wire epin = EOP && pt == 6'd0;
-  wire wa   = SET || (OUT && !gate) || epin;
-  wire wb   = (SET && a[5]) || (OUT && !gate && a[5] && !od) || epin;
-  wire ea   = SET ? !a[4] : OUT ? !(od && obit) : !ep[1];
-  wire eb   = SET ? !a[4] : OUT || !ep[1];
-  wire va   = SET ? a[3] : OUT ? oval : estuf ? ~lvl : ep[0];
-  wire vb   = SET ? a[3] : OUT ? ~oval : estuf && lvl;
-  wire keep = !OUT && !ea;                 // letting go leaves pin_out alone
-  wire       sset = CTL && sub == 4'd10;
-  wire [2:0] sp   = sset ? a[2:0] : spin;
-  wire       so   = sset ? a[3] : sod;
-```
-
-Each instruction writes at most two pins: pin A (`pin`) and pin B (`pin1`, the next one). These lines work out whether to write each, and with what. Lines 183-187 then do the writing.
-
-- **76** `epin`: an `eop` writes both pins this tick, because it is at a bit boundary.
-- **77** `wa`: write pin A. Every `set`; an `out` that is not waiting for the bit clock; an `eop` at a boundary.
-- **78** `wb`: write pin B. A `set ..., both` (bit 5); an `out ..., pair` (bit 5) that is not open drain; every `eop` step.
-- **79** `ea`: pin A's drive enable. `set`: drive, unless the mode is `z` (bit 4 = 1). `out`: drive, except an open-drain 1, which lets go. `eop`: drive, except on its last step (`ep[1]`), which lets go.
-- **80** `eb`: pin B's enable. `set`: as pin A. `out`: always drive. `eop`: as pin A.
-- **81** `va`: pin A's level. `set`: bit 3 (mode 0 gives 0, mode 1 gives 1). `out`: `oval`. `eop`: a stuffed 0 gives `~lvl`; otherwise `ep[0]`, which is 0 on step 0 (SE0) and 1 on step 1 (J).
-- **82** `vb`: pin B's level. `set`: the same as pin A (`both` sets both the same way). `out`: the opposite, `~oval`. `eop`: `lvl` for the stuffed 0 (the opposite of pin A's `~lvl`), 0 on the SE0 and J steps.
-- **83** `keep`: letting a pin go with `set ..., z` or `eop` leaves `pin_out` as it was and only clears the enable. An open-drain `out` always writes its 0.
-- **84** `sset`: this instruction is the side-set set-up, `ctl` 10.
-- **85-86** `sp` and `so`: the side-set pin and open drain to use this tick. They are the new ones if this instruction sets them, else the stored `spin` and `sod`.
-
-### 10.13 Lines 88-92: the CRC unit
-
-```verilog
-  // CRC: reflected, shifts right. 1 CRC-5/USB, 2 CRC-16/USB, 3 CRC-32
-  wire        cfeed = crcm != 2'd0 && !gate && (OUT ? !stuff && a[6] : IN && idata && a[4]);
-  wire [31:0] poly  = crcm[1] ? (crcm[0] ? 32'hEDB88320 : 32'h0000A001) : 32'h00000014;
-  wire [15:0] res   = crcm[1] ? (crcm[0] ? 16'h20E3 : 16'hB001) : 16'h0006;
-  wire        crcok = !fed || (crc[15:0] == res && (!crcm[1] || !crcm[0] || crc[31:16] == 16'hDEBB));
-```
-
-- **89** `cfeed`: one bit goes into the CRC this tick. The CRC must be on (`crcm` not 0) and the instruction not waiting for the bit clock; then either an `out ..., crc` (bit 6) that is not sending a stuffed 0, or an `in ..., crc` (bit 4) on a data bit.
-- **90** `poly`: the polynomial of the chosen CRC, written bit-reversed because the bits go lowest first (8.4). `crcm` 3 gives CRC-32's, 2 gives CRC-16's, 1 gives CRC-5's. With `crcm` 0 nothing is fed, so its value does not matter.
-- **91** `res`: the low 16 bits of what the register holds after a correct message followed by its own CRC.
-- **92** `crcok`: the check `crcok` copies into `b`. Nothing was fed (a USB handshake has no data), or the register holds that residue. The register never holds more bits than its CRC is wide, so only CRC-32 needs its top half compared. `!crcm[1] || !crcm[0]` is true for every mode except 3.
-
-### 10.14 Lines 94-96: the host signals
-
-```verilog
-  assign tx_pop  = ex && FIFO && !a[0] && tx_valid;
-  assign rx_push = ex && ((FIFO && a[0]) || (CTL && sub == 4'd9) || (IN && !gate && nrzi && ifull));
-  assign rx_data = CTL ? {7'd0, b} : IN ? isr_sh : isr;
-```
-
-These are wires, not registers, so they are 1 during the clock whose rising edge does the work, which is when the host link looks at them.
-
-- **94** `tx_pop`: a `pull` (not a `push`) is tried and a byte is there.
-- **95** `rx_push`: a `push`; or `push b` (`ctl` 9); or an NRZI `in` that completes a byte, which goes to the host without a `push` because a USB packet does not pause between bytes.
-- **96** `rx_data`: the byte pushed. `push b`: 0 or 1, the flag padded with seven 0s. NRZI `in`: the byte with this bit already in (`isr_sh`). `push`: `isr`.
-
-### 10.15 Lines 98-103: the clocked block starts
-
-```verilog
-  always @(posedge clk)
-    if (!rst_n) begin
-      {pc, dly, wc, x, y, osr, isr, b, sen, mode, bp, pt, lvl, ones} <= 0;
-      {icnt, ocnt, ep, mpend, crcm, crc, crem, fed} <= 0;
-      pin_out <= 8'd0; pin_oe <= 8'd0; prev <= 1'b1;
-    end else if (tick) begin
-```
-
-- **98** Everything from here to line 193 happens at each rising edge.
-- **99-102** Reset. The list in braces joins all those registers into one long value, and `<= 0` sets every bit of it to 0 (the 32-bit `0` is filled out to the full width, 9.1). Line 102 lets go of every pin and sets `prev` to 1, so an idle line, which is high, does not look like a change. `mem`, `spin`, `sod`, `mpin` and `mpair` are not reset: the memory is loaded by the host, and the other four are always written in the same tick as the flag that makes them matter (`sen` or `mpend`).
-- **103** Not in reset: do anything only on a tick. Between ticks every register keeps its value.
-
-### 10.16 Lines 104-109: on every tick, whatever the instruction
-
-```verilog
-      if (pt != 6'd0) pt <= pt - 6'd1;
-      if (mpend && pt == {2'b0, bp[4:1]}) begin   // Manchester: change in the middle of the bit
-        for (i = 0; i < 8; i = i + 1)
-          if (mpin == i[2:0] || (mpair && mpin + 3'd1 == i[2:0])) pin_out[i] <= ~pin_out[i];
-        mpend <= 1'b0;
-      end
-```
-
-- **104** The bit clock counts down by one and stops at 0. Later lines may set `pt` instead; the last assignment wins (9.1).
-- **105** A Manchester middle change is due, and `pt` has reached half a bit (`bp[4:1]`, padded to 6 bits).
-- **106-107** For each of the 8 pins: if it is the pin the last `out` used, or the next one when that was a pair, flip its level. This happens before the instruction's own pin writes (lines 183-187), so an instruction that writes the same pin in the same tick wins.
-- **108** The change is done.
-- **109** End of the Manchester part.
-
-### 10.17 Lines 110-115: a delay, or an instruction
-
-```verilog
-      if (dly != 5'd0) dly <= dly - 5'd1;
-      else begin
-        if (IN) prev <= inb;
-        if (gate) begin
-          if (IN && inb != prev) pt <= half1;        // an edge re-centres the sampling
-        end else case (op)
-```
-
-- **110** A delay is still running: count it down, and do nothing else this tick. Pins keep their levels.
-- **111** Otherwise this tick tries the instruction at `pc`.
-- **112** An `in` remembers what it sees on every try, including the ticks it spends waiting. Line 114 needs that.
-- **113-114** Waiting for the bit clock, the only thing that can happen is re-centring: an `in` that sees its pin change moves its next sample to half a bit later, into the middle of the next bit. That keeps a receiver in step with a sender whose clock is slightly off.
-- **115** Not waiting for the bit clock: do the instruction's own work, chosen by `op`. This also runs on a tick where the instruction stalls (line 70), so each branch is written to change only what waiting needs: a timed `wait` counts its ticks, `eop` steps on, a waiting `pull` changes nothing.
-
-### 10.18 Lines 116-119: `jmp`
-
-```verilog
-          3'd0: if (take) begin
-            if (a[7:6] == 2'd1) x <= x - 8'd1;
-            if (a[7:6] == 2'd2) y <= y - 8'd1;
-          end
-```
-
-If the jump goes, the `x--` form (condition 1) takes 1 from `x` and the `y--` form (condition 2) takes 1 from `y`. A counter only goes down when the jump goes, so it stops at 0, which is why `ld x, 7` gives 8 passes. The new `pc` is set on line 190.
-
-### 10.19 Lines 120-123: `wait`
-
-```verilog
-          3'd1: begin
-            if (a[4]) begin if (wend) b <= wok; else wc <= wc + 5'd1; end
-            if (wok && a[5] && bp != 5'd0) pt <= half1;
-          end
-```
-
-- **121** A timed wait (bit 4): if it is over, `b` says how (1 = the level came, 0 = it gave up); if not, count one more tick in `wc`.
-- **122** A `change` wait (bit 5) that succeeds with the bit clock on sets `pt` to half a bit, so the next `in` samples in the middle of the next bit. USB uses this for the start of a packet.
-
-### 10.20 Lines 124-132: `out`
-
-```verilog
-          3'd3: begin
-            if (nrzi) begin lvl <= oval; ones <= ob ? ones + 3'd1 : 3'd0; end
-            if (!stuff) begin
-              osr <= a[3] ? {osr[6:0], 1'b0} : {1'b0, osr[7:1]};
-              if (ocnt != 4'd0) ocnt <= ocnt - 4'd1;
-            end
-            if (mode == 2'd2) begin mpend <= 1'b1; mpin <= pin; mpair <= a[5]; end
-            if (bp != 5'd0) pt <= bpm1;
-          end
-```
-
-- **125** NRZI: remember the level just sent in `lvl`, and count 1s: one more for a 1, back to 0 for a 0 (a stuffed 0 included).
-- **126-129** Unless this was a stuffed 0, use up the bit: shift `osr` (`msb`: left, a 0 enters at the bottom; `lsb`: right, a 0 enters at the top), and take 1 from `ocnt`, stopping at 0.
-- **130** Manchester: note that the middle change is still due, on which pin, and whether on a pair. Line 105 does it later.
-- **131** Bit clock on: the next bit is due `bp` ticks from now (10.6).
-- **132** End of `out`. Its pins are written on lines 183-187.
-
-### 10.21 Lines 133-140: `in`
-
-```verilog
-          3'd4: begin
-            lvl <= inb;
-            b   <= nrzi ? se0 : inb;
-            if (idata) begin isr <= nrzi && ifull ? 8'd0 : isr_sh; icnt <= icnt + 3'd1; end
-            if (nrzi && !se0) ones <= idata && ibit ? ones + 3'd1 : 3'd0;
-            if (mode == 2'd3 && !se0 && ibit) mode <= 2'd1;
-            if (bp != 5'd0) pt <= bpm1;
-          end
-```
-
-- **134** Remember the level read, for NRZI decoding and for `wait change`.
-- **135** `b`: in NRZI it says whether the packet has ended (SE0); otherwise it is the bit itself, so `jmp b` can test it.
-- **136** A data bit: shift it into `isr` and count it in `icnt`, which wraps from 7 to 0. When NRZI completes a byte, `isr` is cleared instead, because the finished byte went to the host in this same tick (lines 95-96).
-- **137** NRZI, not the end of the packet: count 1s. A data 1 adds one; anything else (a data 0, the dropped stuffed 0, a SYNC bit) starts again from 0.
-- **138** Still skipping the SYNC, and this bit is a 1 (no change): that is the SYNC's last bit, so the real data starts next. Mode 3 becomes mode 1.
-- **139** Bit clock on: the next bit is due `bp` ticks from now.
-
-### 10.22 Line 142: `ld`
-
-```verilog
-          // ld [7] x or y [6:0] value
-          3'd5: if (a[7]) y <= {1'b0, a[6:0]}; else x <= {1'b0, a[6:0]};
-```
-
-Bit 7 picks the counter, bits 6-0 are the value (0 to 127), padded to 8 bits with a 0 in front.
-
-### 10.23 Lines 143-152: `pull` and `push`
-
-```verilog
-          // pull/push [3] nowait [2:1] 0 osr, 1 x, 2 y [0] push
-          3'd6: if (a[0]) begin isr <= 8'd0; icnt <= 3'd0; end
-          else begin
-            if (a[3]) b <= tx_valid;
-            if (tx_valid) case (a[2:1])
-              2'd1: x <= tx_data;
-              2'd2: y <= tx_data;
-              default: begin osr <= tx_data; ocnt <= 4'd8; end
-            endcase
-          end
-```
-
-- **144** `push` (bit 0 = 1): the byte went to the host on line 95; clear `isr` and `icnt` so the next byte starts empty.
-- **146** `nowait` (bit 3): `b` says whether a byte came. Without `nowait`, a missing byte makes the instruction stall (line 70); this branch still runs on that tick but changes nothing, because both `if`s are false.
-- **147-150** A byte is there: bits 2-1 say where it goes. 1: `x`. 2: `y`. Anything else: `osr`, with `ocnt` = 8 so an `out ..., rep` knows a whole byte is waiting.
-
-### 10.24 Lines 153-181: `ctl`, and the end of the instruction `case`
-
-```verilog
-          // ctl [11:8] sub-operation [7:0] operand
-          3'd7: case (sub)
-            4'd0: begin osr <= a; ocnt <= 4'd8; end
-            4'd1: x <= a;
-            4'd2: y <= a;
-            4'd3: begin
-              crcm <= a[1:0]; fed <= 1'b0;
-              crc  <= {{16{a[1] & a[0]}}, {11{a[1]}}, {5{a[1] | a[0]}}};
-              crem <= {a[1] & a[0], a[1] & !a[0], !a[1] & a[0]};
-            end
-            4'd4: b <= crcok;
-            4'd5: begin
-              osr <= ~crc[7:0]; crc <= crc >> 8;
-              ocnt <= crem == 3'd0 ? 4'd0 : crcm == 2'd1 ? 4'd5 : 4'd8;
-              if (crem != 3'd0) crem <= crem - 3'd1;
-            end
-            4'd6: begin mode <= a[1:0]; lvl <= a[2]; bp <= a[7:3]; ones <= 3'd0; icnt <= 3'd0; end
-            4'd7: ocnt <= a[3:0];
-            4'd8: if (pt == 6'd0) begin                // eop: owed 0, SE0 for 2 bits, J, let go
-              if (estuf) begin lvl <= ~lvl; ones <= 3'd0; pt <= bpm1; end
-              else if (ep == 2'd0) begin ep <= 2'd1; pt <= {bpm1[4:0], 1'b1}; end   // 2 bits
-              else if (ep == 2'd1) begin ep <= 2'd2; pt <= bpm1; end
-              else begin ep <= 2'd0; lvl <= 1'b1; end
-            end
-            4'd10: begin sen <= a[4]; sod <= a[3]; spin <= a[2:0]; end
-            default: ;
-          endcase
-          default: ;                                   // set: pins only
-        endcase
-```
-
-One branch per sub-operation (bits 11-8):
-
-- **155** 0, `mov osr, n`: a constant byte to send, 8 bits of it.
-- **156-157** 1 and 2, `mov x, n` and `mov y, n`: load a counter with 0 to 255.
-- **158-162** 3, `crc usb5|usb16|eth|off`: which CRC (`crcm`), nothing fed yet (`fed`), the start value, and how many bytes `mov osr, crc` will send (`crem`). The start value is all 1s as wide as the CRC, built from copies: the top 16 bits are 1 only for CRC-32 (`a[1] & a[0]`, mode 3); the next 11 for CRC-16 and CRC-32 (`a[1]`, modes 2 and 3); the bottom 5 for any CRC (`a[1] | a[0]`, modes 1 to 3). `crem` is 3 bits made from three terms: 4 for CRC-32, 2 for CRC-16, 1 for CRC-5, 0 for off.
-- **163** 4, `crcok`: `b` = the check of line 92.
-- **164-168** 5, `mov osr, crc`: `osr` = the low 8 CRC bits, inverted (both standards send the CRC inverted), and the register moves down 8 bits for the next call. `ocnt` = how many bits to send: 0 when nothing is left, 5 for CRC-5, else 8. One byte fewer left.
-- **169** 6, `code`: the line coder's mode (bits 1-0), the line's starting level (bit 2), the bit period (bits 7-3), and no 1s or received bits counted yet.
-- **170** 7, `bits n`: send only n bits of `osr` with the next `out ..., rep` (USB's 7-bit address and 4-bit endpoint).
-- **171-176** 8, `eop pin`: a USB end of packet, in steps, each one waiting for the bit clock (`pt` = 0) and then stalling (line 71) until the last. A stuffed 0 still owed: send it, wait a bit. Step 0: both wires low (SE0) for 2 bits: `{bpm1[4:0], 1'b1}` is (bp − 1) × 2 + 1 = 2 × bp − 1, computed without a second subtractor. Step 1: J (D- high, D+ low) for 1 bit. Step 2: done, the line is at J; the pins are let go by lines 79-80. The pin levels for each step come from lines 81-82.
-- **177** 10, the side-set set-up that `.side` puts in slot 0: on (bit 4), open drain (bit 3), which pin (bits 2-0).
-- **178** Every other sub-operation changes no register here: 9 (`push b`) works only through lines 95-96, and 11-15 are reserved.
-- **179** Closes the `case (sub)` of line 154.
-- **180** `set` (op 2) is the only `op` left: it writes no register here, only pins (lines 183-187).
-- **181** Closes the `case (op)` of line 115.
-
-### 10.25 Line 182: one CRC step
-
-```verilog
-        if (cfeed) begin crc <= (crc >> 1) ^ (crc[0] ^ (OUT ? obit : ibit) ? poly : 32'd0); fed <= 1'b1; end
-```
-
-The register shifts right by one. If the bit that falls out (`crc[0]`) differs from the bit coming in (`obit` for `out`, `ibit` for `in`), the polynomial is XORed in. This is one step of the bit-by-bit CRC of 8.4, done in the same tick as the bit goes on or comes off the wire. `fed` notes that something went in.
-
-### 10.26 Lines 183-187: writing the pins
-
-```verilog
-        for (i = 0; i < 8; i = i + 1) begin
-          if (wa && pin  == i[2:0]) begin pin_oe[i] <= ea; if (!keep) pin_out[i] <= va; end
-          if (wb && pin1 == i[2:0]) begin pin_oe[i] <= eb; if (!keep) pin_out[i] <= vb; end
-          if (sen && sp  == i[2:0]) begin pin_oe[i] <= !(so && sv); pin_out[i] <= sv && !so; end
-        end
-```
-
-For each of the 8 pins, up to three writes, in this order, so the later one wins:
-
-- **184** Pin A: if this pin is the instruction's pin, set its drive enable to `ea` and, unless letting go (`keep`), its level to `va`.
-- **185** Pin B: the same for the next pin, with `eb` and `vb`.
-- **186** The side-set pin: with side-set on, every tick the instruction is tried. Open drain (`so` = 1): level 0, and drive only for `side 0` (`!(so && sv)`). Not open drain: drive, with level `sv`.
-
-This block is outside the `if (!stall)` below, so it also runs while an instruction stalls. That is how side-set holds the clock pin while `pull` or `wait` waits (9.3).
-
-### 10.27 Lines 188-195: finishing the instruction
-
-```verilog
-        if (!stall) begin
-          dly <= post; wc <= 5'd0;
-          if (!hold) pc <= JMP && take ? a[5:0] : pc + 6'd1;
-        end
+always @(posedge clk) begin
+  if (!rst_n) begin
+    // Clear execution state and release the pins (10.1).
+  end else if (tick) begin
+    if (dly != 0) dly <= dly - 5'd1;
+    else begin
+      // Apply this opcode's register updates (10.3), then pin writes (10.4).
+      if (!stall) begin
+        wc  <= 5'd0;
+        dly <= post;
+        if (!hold)
+          pc <= RET ? rpc : (CALL || (JMP && take)) ? a[5:0] : pc + 6'd1;
       end
     end
-endmodule
-`default_nettype wire
+  end
+end
 ```
 
-- **188-189** Only when the instruction did not stall: load its delay and clear the timed-wait count, ready for the next `wait`.
-- **190** Move `pc`, unless `hold` keeps it: to the jump address if a `jmp` was taken, else to the next slot. `pc` is 6 bits, so 63 + 1 wraps to 0.
-- **191-193** These `end`s close the `if (!stall)`, the `else` of line 111 and the `if (tick)` of line 103.
-- **194** End of the module.
-- **195** `` `default_nettype wire ``: the default comes back for the next file (9.1).
+### 10.3 Implement the eight opcode branches
 
----
+| op | Instruction | Work on the execution edge |
+| ---: | --- | --- |
+| 0 | `jmp` | `a[7:6]` selects always, X nonzero, Y nonzero or `b`. A taken counter jump also decrements that counter. At zero it falls through with the counter still zero. |
+| 1 | `wait` | Compare `pin_in[pin]` with `a[3]`. A plain wait completes on a match and preserves `b`. With `a[4]=1`, finish on a match or when `wc==d`. On completion copy the match result to `b`. On a miss before the deadline increment `wc`. Encode a limit of N attempts as N−1. |
+| 2 | `set` | `a[3]` is the output value, `a[4]` requests release, `a[5]` also writes the adjacent pin. See the pin rules below. |
+| 3 | `out` | `a[3]=1` takes OSR bit 7 and shifts left. Otherwise take bit 0 and shift right. Fill the vacated bit with zero, XOR the outgoing bit into `par` and decrement `ocnt` if nonzero. Drive the selected pin. `a[7]` repeats, `a[4]` selects open drain and `a[5]` requests a complementary pair. |
+| 4 | `in` | Sample `pin_in[pin] XOR a[4]`. In MSB-first mode (`a[3]=1`), shift ISR left and insert at bit 0. In LSB-first mode shift right and insert at bit 7. Copy the sample to `b`, XOR it into `par` and increment `icnt` modulo 8. `a[5]` repeats to the next byte boundary. |
+| 5 | `ld` | Zero-extend `a[6:0]` into X or, when `a[7]=1`, Y. |
+| 6 | `pull` / `push` | `a[0]=0` pulls. With `tx_valid` high, pulse `tx_pop`, clear parity and copy `tx_data` to OSR, X or Y (`a[2:1]` = 0, 1 or 2). Loading OSR sets `ocnt=8`. A push (`a[0]=1`) presents the old ISR on `rx_data`, pulses `rx_push` and clears ISR, `icnt` and parity. |
+| 7 | `ctl` | Use the table below. Each defined form takes one tick. |
 
-## Part 11. Every program, line by line
+**Control operations.** The assembler emits these sub-operation numbers. Use defined encodings when testing a rebuild.
 
-Each program below gets its full source, then a table with one row for every instruction: its slot in memory (the value of `pc` when it runs), the 16-bit word the assembler makes, what it does, and how many ticks it takes. After that: how it runs, and which lines of the Verilog (Part 10) make it work. Run any of them in `sim.html`, or watch them with `node tools/watch.js all`.
+| Sub | Assembly or directive | Effect |
+| ---: | --- | --- |
+| 0, 1, 2 | `mov osr, n` / `mov x, n` / `mov y, n` | Load the full 8-bit operand. An OSR write sets `ocnt=8`. |
+| 3 | `mov dst, src` | `a[6:4]` selects OSR, X, Y, ISR, all eight input pins or zero (0–5). `a[1:0]` selects OSR, X, Y or ISR (0–3). An OSR destination sets `ocnt=8`. An ISR destination preserves `icnt`. |
+| 4 | `out b, lsb` or `out b, msb` | Same shift, count and parity update as OUT. Put the selected bit in `b`. Only side-set can write a pin on this instruction. |
+| 5 | `mov b, par` | Copy the old parity to `b` and clear `par`. |
+| 7 | `bits n` | Set `ocnt` from the low nibble (assembler accepts 0–8). OUT always issues one shift when reached, including at count zero. |
+| 8, 11 | `call label` / `ret` | CALL saves `pc+1` in `rpc`. RET jumps to that saved address. A second call overwrites the first return address. |
+| 9 | `push b` | Pulse `rx_push` with `rx_data={7'b0,b}`. Preserve ISR, counts and parity. |
+| 10 | `.side` setup word | Store `a[4]` in `sen`, `a[3]` in `sod` and `a[2:0]` in `spin`. |
+| 12 | `cmp isr, y` | Set `b` to 1 for equality or 0 for inequality. Preserve both bytes. |
 
-### 11.1 Four patterns every program uses
+Generate host pulses combinationally from `tick && dly==0` and the decoded instruction. Gate `tx_pop` with `tx_valid`. The receiving logic samples the pulse and the old data together on the same edge. The chip wrapper holds `run` low during startup.
 
-**1. Counting loops run one more time than the number loaded.** `jmp x--` jumps while `x` is not 0, and subtracts only when it jumps (10.7, 10.18). So `ld x, 7` gives 8 passes. When the host sends a count N, the programs first do one `jmp y--` that goes to the very next line, only to take 1 off:
+### 10.4 Write the pins in priority order
 
-```
-        pull y              ; y = N
-        jmp y--, go         ; y = N - 1 (N = 0 is not allowed)
-go:     ...                 ; the loop body
-        jmp y--, go         ; runs N - 1 more times: N passes in all
-```
+Build one set of write enables per pin. For SET high/low, write the level and enable the driver. For SET Z, clear the enable and retain the stored output. SET with `both` applies the same operation to the adjacent pin. Normal OUT drives the selected bit. Paired OUT drives its inverse on the adjacent pin on the same edge. Open-drain OUT stores zero and enables the driver only for a zero bit. An external pull-up supplies high when released.
 
-The other way round (the cut USB and Ethernet programs used it): test at the top and jump back to the test. That runs exactly N times, N = 0 included, with no extra `jmp` first:
+Apply side-set last so it wins if addresses coincide. Use the old `sen` to enable this write. On a setup word, use the newly selected pin and open-drain mode for any write already enabled by old `sen`. Consequently the first setup after reset enables side-set and the following instruction first drives the side pin. On an ordinary stalled attempt the side pin still updates. On a delay tick all pin registers hold.
 
-```
-next:   jmp y--, body       ; y = N: N passes, then fall through
-        ...                 ; after the loop
-body:   ...                 ; the loop body, where no fall-through reaches it
-        jmp next
-```
+**Check by hand.** With `osr=0x81`, `ocnt=8` and `par=0`, issuing `7384` drives pin 4 high, shifts OSR to `0x40`, sets parity to 1 and leaves seven bits. The address stays put and `dly` becomes 19. Nineteen ticks later `dly` is zero. The next edge drives the second bit low. On the eighth issue the address advances and the final bit still gets its full delay.
 
-**2. A delay starts after a stall ends.** The delay is loaded only on the tick the instruction finally completes (10.27). So `wait 0, rx [29]` means "wait for the edge, **then** 29 more ticks". This one rule gives UART receive its sample point and I2C its clock-high time.
+### 10.5 Connect the core to the outside
 
-**3. `rep` repeats one instruction without a counter.** `hold` keeps `pc` where it is, and the delay is loaded again each time (10.11). So every bit of `out ..., rep [19]` gets the full 20 ticks. `pull` and `mov osr` set `ocnt` to 8, so `rep` knows how many bits there are.
+[pin_sync.v](../src/pin_sync.v) samples each asynchronous input into `meta`, then into `pin_clean` on the next rising edge. [project.v](../src/project.v) instantiates this twice for reset and host signals (widths 1 and 3) and once for the eight engine inputs. A consumer clocked on the same edge sees the previous second-stage value. At divider 1 a changed input can therefore take three sampling edges to affect an instruction.
 
-**4. Host bytes have one door.** `pull`, `pull x` and `pull y` all take the byte the host offers and differ only in where it goes (10.23). With `nowait`, a missing byte does not stall: `b` = 0 says so.
+Wire `pin_out` and `pin_oe` directly to `uio_out` and `uio_oe`. The loader listens on dedicated inputs 0, 1 and 2 (SCK, COPI and active-low CS). It compares synchronized SCK with its previous value to detect edges using the chip clock. It samples COPI on rising SCK, shifts most significant bit first, and presents the next CIPO bit on falling SCK. Keep host SCK at or below one tenth of the chip clock.
 
-### 11.2 The five v0 programs (`firmware/`)
+For a fresh start, reset the chip with CS high long enough for reset and the inputs to pass through the synchronizers. Release reset and leave the engine stopped while loading. Send each row below as a separate transfer with CS low, returning CS high between rows. Bytes are hex.
 
-These are Rohan's original programs, and they run unchanged on the v1 engine. Each uses only the seven v0 instructions.
-
-| Program | Slots | What it shows | The Verilog it depends on |
-| --- | --- | --- | --- |
-| `uart_tx.asm` | 8 | Timing comes from delays alone: 14 ticks per bit at `.div 37` (Parts 3 and 4 run it by hand) | `dly <= post`: every instruction holds for its delay (10.27) |
-| `uart_rx.asm` | 7 | `wait 0, rx`, then `ld x, 7 [19]`: the first sample lands 1.5 bits after the start edge, in the middle of bit 0 | Pattern 2: the delay starts after the `wait` stall ends |
-| `spi_master.asm` | 13 | Five instructions per bit: `out`, `set sck, 1`, `in`, `set sck, 0`, `jmp`. 8 ticks per bit at `.div 2` = 3.75 MHz | Plain `set`, `out`, `in`; the clock costs two of the five instructions, which is what side-set later removes |
-| `i2c_master.asm` | 28 | Open drain everywhere; `wait 1, scl` after letting SCL go, so a target can hold the clock low (clock stretching) | `od`: the pin's value is 0 and its drive is `!(od && obit)`, so a 1 lets go instead of driving high (10.9, 10.12) |
-| `i2c_read.asm` | 51 | Address, register, repeated START, read with acknowledge, no acknowledge on the last byte | `in` copies the bit into `b` (10.21), so `jmp b, stop` can react to a refused byte |
-
-The v0 limits that v1 answers: the byte count is written into the I2C programs (`ld y, 1`), the clock pin costs instructions, a `wait` on a stuck line waits forever, and there is no way to compute a checksum.
-
-### 11.3 `uart_tx.asm`: UART send, 6 slots, 3,000,000 baud
-
-**For:** sending bytes from the host on one wire with no clock. **Host sends:** bytes. **Gets back:** nothing.
-
-A UART line idles high. Each byte is a **start bit** (low), 8 **data bits**, lowest first, and a **stop bit** (high). The receiver times everything from the start bit's falling edge, so every bit must last exactly the same time: here 20 ticks.
-
-```
-; UART send, 8N1, lowest bit first. Host sends: bytes.
-; One bit = 20 ticks: baud = 60 MHz / div / 20 (.div 1: 3,000,000; .div 26: 115,385).
-.div 1
-.pin tx 0
-
-        set tx, 1               ; idle high
-start:  pull
-        set tx, 0       [19]    ; start bit
-        out tx, lsb, rep [19]   ; 8 data bits
-        set tx, 1       [17]    ; stop bit: 18 + jmp + pull = 20 ticks
-        jmp start
-```
-
-| Slot | Word | Instruction | What it does | Ticks |
-| --- | --- | --- | --- | --- |
-| 0 | `4008` | `set tx, 1` | Drive tx high: an idle UART line. Runs once at start; the loop never comes back here | 1 |
-| 1 | `C000` | `start: pull` | Take the host's next byte into OSR (and `ocnt` = 8). With no byte it stalls, and the line stays high | 1, plus the wait |
-| 2 | `5300` | `set tx, 0 [19]` | Start bit: drive tx low, hold 19 more ticks | 20 |
-| 3 | `7380` | `out tx, lsb, rep [19]` | Put OSR bit 0 on tx and shift OSR right; `rep` runs it again until all 8 bits are out, 20 ticks each | 8 × 20 = 160 |
-| 4 | `5108` | `set tx, 1 [17]` | Stop bit: drive tx high | 18 |
-| 5 | `0001` | `jmp start` | Back to `pull`. tx stays high | 1 |
-
-**How it runs.** At `.div 1` a tick is one clock, so 20 ticks per bit is 60 MHz / 20 = 3,000,000 baud, exactly. The stop bit is 18 + 1 (`jmp`) + 1 (`pull`) = 20 ticks when the next byte is already waiting, so back to back a byte is exactly 10 bits = 200 ticks. If the host is late, `pull` stalls with the line high: a longer stop bit, which UART allows. `.div 26` gives 115,385 baud (0.16% off 115,200).
-
-**The Verilog it leans on:** `rep` (`hold`, 10.11) and the bit count `ocnt` that `pull` sets to 8 (10.23); the delay loaded on every repeat (10.27). No bit clock is needed: nothing else happens between bits, so plain delays are exact.
-
-### 11.4 `uart_rx.asm`: UART receive, 5 slots
-
-**For:** receiving bytes sent by another device's UART. **Host gets:** each byte.
-
-```
-; UART receive, 8N1, lowest bit first. Host gets: bytes.
-; One bit = 20 ticks: baud = 60 MHz / div / 20. Sender clock may be about 5% off.
-.div 1
-.pin rx 0
-
-start:  wait 0, rx      [29]    ; start bit, then 1.5 bits to the middle of bit 0
-        in rx, lsb, rep [19]    ; 8 samples, one bit apart
-        push
-        wait 1, rx              ; line high again (stop bit), so a low line is not taken for a start
-        jmp start
-```
-
-| Slot | Word | Instruction | What it does | Ticks |
-| --- | --- | --- | --- | --- |
-| 0 | `3D00` | `start: wait 0, rx [29]` | Stall while the line is high. On the first tick that sees it low (the start bit's falling edge), finish, then hold 29 ticks | 1 + 29 after the edge |
-| 1 | `9320` | `in rx, lsb, rep [19]` | Sample rx into the top of ISR (ISR shifts right); `rep` repeats until 8 bits are in, 20 ticks apart | 8 × 20 = 160 |
-| 2 | `C001` | `push` | Give ISR to the host, then clear it | 1 |
-| 3 | `2008` | `wait 1, rx` | Wait until the line is high. Normally it already is, because this is the middle of the stop bit | 1, or until high |
-| 4 | `0000` | `jmp start` | Look for the next start bit | 1 |
-
-**How it runs.** The first sample comes 30 ticks after the tick that saw the edge: 1.5 bits, the middle of data bit 0. The others follow every 20 ticks, at 2.5, 3.5 … 8.5 bits, each in the middle of its bit. Shifting right means the first bit received ends up in bit 0, which is what lowest-first needs. `push` comes 9.5 bits after the edge, inside the stop bit. The `wait 1, rx` matters when the line is still low there (the far side sent no proper stop bit, or holds the line low): without it, `wait 0` would take that low for a new start bit.
-
-The far side's clock is never exactly ours, and the error adds up: the last sample is 8.5 bits after the edge, and must stay inside its bit. The tests measured the limits: the sender may be 4.75% slow or 5.25% fast. The pin reaches the engine a few clocks late (5.5), but the `wait` and the samples are late by the same amount, so it cancels.
-
-**The Verilog it leans on:** pattern 2, for the 1.5-bit wait (10.27); `in ..., rep` stopping when `icnt` completes a byte (`ifull`, 10.10); `push` clearing `isr` and `icnt` (10.23).
-
-### 11.5 `spi.asm`: SPI, 15 slots, 15 MHz
-
-**For:** SPI mode 0, sending and receiving at once, with select held low for a whole multi-byte transfer. **Host sends:** the byte count (1-255), then the bytes. **Gets back:** one byte for each byte sent.
-
-SPI has four wires: SCK (the clock, from us), MOSI (our data out), MISO (the peripheral's data out) and CS (select, active low). In mode 0 the clock idles low, both sides read the data on the rising edge, and change it after the falling edge.
-
-```
-; SPI controller, mode 0, highest bit first. Host sends: byte count (1-255), then the bytes.
-; Host gets: one byte per byte sent. One bit = 4 ticks: SCK = 60 MHz / div / 4.
-; MISO reaches the engine 3 clocks late, so each in reads the bit before and the in after the
-; loop reads bit 0. More settling time: add a tick there and to the clock's high half.
-.div 1
-.side sck 0
-.pin mosi 1
-.pin miso 2
-.pin cs 3
-
-start:  set cs, 1       side 0          ; deselect
-        pull y          side 0
-        jmp y--, go     side 0          ; count - 1
-go:     set cs, 0       side 0
-        ld x, 7         side 0
-byte:   pull            side 0
-bit:    out mosi, msb   side 0 [1]
-        in miso, msb    side 1
-        jmp x--, bit    side 1
-        ld x, 7         side 0 [1]
-        in miso, msb    side 0          ; bit 0
-        push            side 0
-        jmp y--, byte   side 0
-        jmp start       side 0
-```
-
-| Slot | Word | Instruction | What it does | Ticks |
-| --- | --- | --- | --- | --- |
-| 0 | `EA10` | (from `.side sck 0`) | `ctl 10`: side-set on, pin 0, driven. Runs once | 1 |
-| 1 | `400B` | `start: set cs, 1 side 0` | Deselect (CS high), SCK low. The idle state, and also the end of every transfer | 1 |
-| 2 | `C004` | `pull y side 0` | Byte count from the host into y. Stalls with SCK low | 1, plus the wait |
-| 3 | `0084` | `jmp y--, go side 0` | Pattern 1: y = N − 1. It jumps to the next line anyway | 1 |
-| 4 | `4003` | `go: set cs, 0 side 0` | Select. A mode-0 peripheral puts its first bit on MISO now | 1 |
-| 5 | `A007` | `ld x, 7 side 0` | 8 bits per byte | 1 |
-| 6 | `C000` | `byte: pull side 0` | Next byte to send into OSR. Stalls with SCK low (SPI allows pauses) | 1, plus the wait |
-| 7 | `6109` | `bit: out mosi, msb side 0 [1]` | SCK low; OSR bit 7 onto MOSI; OSR shifts left | 2 |
-| 8 | `900A` | `in miso, msb side 1` | SCK rises: the peripheral reads MOSI. We read MISO into ISR bit 0 (ISR shifts left) | 1 |
-| 9 | `1047` | `jmp x--, bit side 1` | SCK stays high; 8 passes | 1 |
-| 10 | `A107` | `ld x, 7 side 0 [1]` | SCK falls after the 8th bit. x = 7 for the next byte; 2 ticks while MISO's last bit arrives | 2 |
-| 11 | `800A` | `in miso, msb side 0` | Read bit 0 (see below) | 1 |
-| 12 | `C001` | `push side 0` | The received byte to the host | 1 |
-| 13 | `0086` | `jmp y--, byte side 0` | More bytes in this transfer: back to `byte` (x is already 7) | 1 |
-| 14 | `0001` | `jmp start side 0` | Transfer done: back to `start`, which deselects | 1 |
-
-**How it runs.** One bit is slots 7, 8, 9: SCK low 2 ticks, high 2 ticks (the tick table in 9.3), so 15 MHz at `.div 1`. The odd part is reading. On the chip a pin change reaches the engine 3 ticks late at `.div 1` (5.5), so each `in` at slot 8 reads what MISO showed one bit earlier. The first pass reads a spare copy of bit 7, which falls off the top of the 8-bit ISR after 8 more shifts; the `in` at slot 11 collects bit 0. That extra `in` is the knob for a real board: if MISO needs longer to settle, add a tick before it and to the clock's high half.
-
-**The Verilog it leans on:** side-set written last and also while stalled (10.26, 9.3); the 4-bit delay with side-set on (10.5, line 39); `pull y` (10.23).
-
-### 11.6 `i2c_write.asm`: I2C write, 19 slots, 1 MHz to 100 kHz
-
-**For:** an I2C write of any length. **Host sends:** the byte count (the address byte counts), (address << 1), the data bytes. **Gets back:** one status byte, 0 if every byte was acknowledged.
-
-I2C has two wires, SCL (clock) and SDA (data), both open drain: a device pulls a line low or lets go, and a pull-up resistor makes it high. SDA may change only while SCL is low, except for two markers: **START** (SDA falls while SCL is high) and **STOP** (SDA rises while SCL is high). After every 8 bits the receiver pulls SDA low on a 9th clock: the **acknowledge**. A busy target may hold SCL low (clock stretching), so after letting SCL go the controller waits until it really is high.
-
-```
-; I2C controller write: START, the bytes, STOP. Host sends: byte count (1-255, the address byte
-; counts), (address << 1), the data. Host gets: one status byte, 0 = every byte acknowledged.
-; SCL low 6 + high 4 ticks: .div 6 = 1 MHz, .div 15 = 400 kHz, .div 60 = 100 kHz.
-.div 6
-.side scl 0 od
-.pin sda 1
-
-start:  pull y           side 1
-        jmp y--, go      side 1         ; count - 1
-go:     set sda, 0       side 1 [3]     ; START
-byte:   pull             side 0
-        ld x, 7          side 0
-bit:    out sda, msb, od side 0 [4]
-        wait 1, scl      side 1 [1]     ; the target may hold SCL low
-        jmp x--, bit     side 0
-        set sda, z       side 0 [4]     ; 9th clock: the target answers
-        wait 1, scl      side 1
-        in sda, msb      side 1         ; b = 1: refused
-        jmp b, stop      side 0
-        jmp y--, byte    side 0
-stop:   set sda, 0       side 0 [4]
-        wait 1, scl      side 1 [2]
-        set sda, z       side 1 [5]     ; STOP
-        push             side 1         ; status
-        jmp start        side 1
-```
-
-| Slot | Word | Instruction | What it does | Ticks |
-| --- | --- | --- | --- | --- |
-| 0 | `EA18` | (from `.side scl 0 od`) | `ctl 10`: side-set on, pin 0, open drain | 1 |
-| 1 | `D004` | `start: pull y side 1` | Byte count into y. SCL let go: the idle bus | 1, plus the wait |
-| 2 | `1083` | `jmp y--, go side 1` | y = N − 1 (pattern 1) | 1 |
-| 3 | `5301` | `go: set sda, 0 side 1 [3]` | START: SDA low while SCL is high | 4 |
-| 4 | `C000` | `byte: pull side 0` | SCL low. The next byte into OSR | 1, plus the wait |
-| 5 | `A007` | `ld x, 7 side 0` | 8 bits | 1 |
-| 6 | `6419` | `bit: out sda, msb, od side 0 [4]` | SCL low. OSR bit 7 onto SDA, open drain (a 0 pulls low, a 1 lets go). SCL low lasts 1 (the line before) + 5 = 6 ticks | 5 |
-| 7 | `3108` | `wait 1, scl side 1 [1]` | Let SCL go; stall until the engine sees it high; then 1 more tick | 2 after SCL is seen high |
-| 8 | `0046` | `jmp x--, bit side 0` | SCL low: the next bit, 8 passes | 1 |
-| 9 | `4411` | `set sda, z side 0 [4]` | 9th clock: let SDA go so the target can answer. SCL low 6 ticks | 5 |
-| 10 | `3008` | `wait 1, scl side 1` | Let SCL go; wait until it is high | 1 after SCL is seen high |
-| 11 | `9009` | `in sda, msb side 1` | Read SDA while SCL is high: 0 = acknowledged. Into ISR and b | 1 |
-| 12 | `00CE` | `jmp b, stop side 0` | SCL low. Refused (b = 1): stop | 1 |
-| 13 | `0084` | `jmp y--, byte side 0` | More bytes: back to `byte` | 1 |
-| 14 | `4401` | `stop: set sda, 0 side 0 [4]` | SDA low while SCL is low, so the STOP can be a rise | 5 |
-| 15 | `3208` | `wait 1, scl side 1 [2]` | Let SCL go, wait until high, 2 more ticks | 3 after SCL is seen high |
-| 16 | `5511` | `set sda, z side 1 [5]` | STOP: SDA rises while SCL is high. The bus stays free 6 ticks | 6 |
-| 17 | `D001` | `push side 1` | Status to the host: ISR holds one acknowledge bit per byte, so 0 means all acknowledged | 1 |
-| 18 | `1001` | `jmp start side 1` | The next transfer | 1 |
-
-**How it runs.** Each bit is SCL low 6 ticks and high 4. The high time counts from when the engine **sees** SCL high: at `.div 6` the pin reaches the engine 2 ticks late, and then `wait` plus `[1]` add 2 more ticks. A target that stretches the clock just makes the `wait` longer. 10 ticks per bit, so `.div` alone picks the speed: `.div 6` (0.1 µs ticks) gives 1 MHz, `.div 15` 400 kHz, `.div 60` 100 kHz, each meeting the I2C specification's minimum low and high times.
-
-**The Verilog it leans on:** open-drain side-set (10.26: level 0, drive only for `side 0`); side-set during a stall, so `wait 1, scl side 1` lets go and waits in one instruction (9.3); pattern 2 for the high time; `out ..., od` (10.9, 10.12); `in` copying the bit into `b` (10.21).
-
-### 11.7 `i2c_read.asm`: I2C read, 39 slots
-
-**For:** reading N bytes from a register of an I2C device. **Host sends:** (address << 1), the register, (address << 1) | 1, N. **Gets back:** the N bytes, then a status byte (0 = all acknowledged). If the target refuses, only the status, which is not 0.
-
-The transfer is: START, address + write, register number, then a **repeated START** (a START without a STOP before it, so no other controller can take the bus), address + read, and then the target sends N bytes. The controller acknowledges each byte it wants more after, and leaves the last one unacknowledged, which tells the target to stop.
-
-```
-; I2C controller read from a register: START, address + write, register, repeated START,
-; address + read, N bytes, STOP. Host sends: (address << 1), register, (address << 1) | 1, N (1-255).
-; Host gets: the N bytes, then a status byte (0 = all acknowledged). If the target refuses, only the
-; status (not 0), and the host drops the rest of that transfer. Speeds as i2c_write.asm.
-.div 6
-.side scl 0 od
-.pin sda 1
-
-start:  pull             side 1         ; address + write
-        ld y, 3          side 1         ; 3 bytes to send; y counts down twice per byte (next)
-        set sda, 0       side 1 [3]     ; START
-        jmp wbits        side 0
-
-wbyte:  pull             side 0
-wbits:  ld x, 7          side 0
-wbit:   out sda, msb, od side 0 [4]
-        wait 1, scl      side 1 [1]
-        jmp x--, wbit    side 0
-        set sda, z       side 0 [4]     ; 9th clock
-        wait 1, scl      side 1
-        in sda, msb      side 1         ; b = 1: refused
-        jmp b, stop      side 0
-        jmp y--, next    side 0         ; after byte 3, y is 0: read
-
-read:   pull y           side 0         ; N
-        jmp y--, rbyte   side 0         ; N - 1
-rbyte:  set sda, z       side 0
-        ld x, 7          side 0 [3]
-rbit:   wait 1, scl      side 1
-        in sda, msb      side 1
-        jmp x--, rbit    side 0 [5]
-        push             side 0
-        jmp y--, ack     side 0
-        wait 1, scl      side 1 [3]     ; last byte: SDA let go = no more
-        ld x, 0          side 0         ; SCL falls before SDA moves
-
-stop:   set sda, 0       side 0 [4]
-        wait 1, scl      side 1 [2]
-        set sda, z       side 1 [5]     ; STOP
-        push             side 1         ; status
-        jmp start        side 1
-
-ack:    set sda, 0       side 0 [3]
-        wait 1, scl      side 1 [1]
-        jmp rbyte        side 0
-
-next:   jmp y--, wbyte   side 0         ; after the address: send the register
-        set sda, z       side 0 [4]     ; after the register: repeated START
-        wait 1, scl      side 1 [3]
-        set sda, 0       side 1 [3]
-        jmp wbyte        side 0
-```
-
-| Slot | Word | Instruction | What it does | Ticks |
-| --- | --- | --- | --- | --- |
-| 0 | `EA18` | (from `.side scl 0 od`) | `ctl 10`: side-set on, pin 0, open drain | 1 |
-| 1 | `D000` | `start: pull side 1` | Address + write into OSR, before touching the bus, so no transfer starts without a byte | 1, plus the wait |
-| 2 | `B083` | `ld y, 3 side 1` | 3 bytes to send; y is counted down twice per byte (see `next`) | 1 |
-| 3 | `5301` | `set sda, 0 side 1 [3]` | START | 4 |
-| 4 | `0006` | `jmp wbits side 0` | SCL low; skip the `pull`, the first byte is already in OSR | 1 |
-| 5 | `C000` | `wbyte: pull side 0` | The next byte to send | 1, plus the wait |
-| 6 | `A007` | `wbits: ld x, 7 side 0` | 8 bits | 1 |
-| 7 | `6419` | `wbit: out sda, msb, od side 0 [4]` | A bit onto SDA, SCL low (as `i2c_write`) | 5 |
-| 8 | `3108` | `wait 1, scl side 1 [1]` | SCL high (as `i2c_write`) | 2 after seen high |
-| 9 | `0047` | `jmp x--, wbit side 0` | 8 passes | 1 |
-| 10 | `4411` | `set sda, z side 0 [4]` | 9th clock: let SDA go | 5 |
-| 11 | `3008` | `wait 1, scl side 1` | SCL high | 1 after seen high |
-| 12 | `9009` | `in sda, msb side 1` | The acknowledge, into ISR and b | 1 |
-| 13 | `00DA` | `jmp b, stop side 0` | Refused: stop | 1 |
-| 14 | `00A2` | `jmp y--, next side 0` | After bytes 1 and 2: to `next`. After byte 3 y is 0: fall through to `read` | 1 |
-| 15 | `C004` | `read: pull y side 0` | N from the host. SCL stays low meanwhile, which I2C allows | 1, plus the wait |
-| 16 | `0091` | `jmp y--, rbyte side 0` | y = N − 1 (pattern 1) | 1 |
-| 17 | `4011` | `rbyte: set sda, z side 0` | Let SDA go: the target drives it now | 1 |
-| 18 | `A307` | `ld x, 7 side 0 [3]` | 8 bits; SCL low 6 ticks in all before the first bit | 4 |
-| 19 | `3008` | `rbit: wait 1, scl side 1` | Let SCL go; wait until high | 1 after seen high |
-| 20 | `9009` | `in sda, msb side 1` | Read SDA while SCL is high, into ISR | 1 |
-| 21 | `0553` | `jmp x--, rbit side 0 [5]` | SCL low 6 ticks; the target puts out its next bit. 8 passes | 6 |
-| 22 | `C001` | `push side 0` | The byte to the host | 1 |
-| 23 | `009F` | `jmp y--, ack side 0` | More wanted: acknowledge it | 1 |
-| 24 | `3308` | `wait 1, scl side 1 [3]` | The last byte: 9th clock with SDA let go = "no more" | 4 after seen high |
-| 25 | `A000` | `ld x, 0 side 0` | A step that changes nothing that matters: SCL falls before SDA moves at `stop` | 1 |
-| 26 | `4401` | `stop: set sda, 0 side 0 [4]` | SDA low while SCL is low | 5 |
-| 27 | `3208` | `wait 1, scl side 1 [2]` | SCL high | 3 after seen high |
-| 28 | `5511` | `set sda, z side 1 [5]` | STOP | 6 |
-| 29 | `D001` | `push side 1` | Status: after a read ISR is 0 (the last `push` cleared it); after a refusal it holds the 1 | 1 |
-| 30 | `1001` | `jmp start side 1` | The next transfer | 1 |
-| 31 | `4301` | `ack: set sda, 0 side 0 [3]` | Acknowledge: pull SDA low = "send another" | 4 |
-| 32 | `3108` | `wait 1, scl side 1 [1]` | The 9th clock | 2 after seen high |
-| 33 | `0011` | `jmp rbyte side 0` | SCL low: the next byte | 1 |
-| 34 | `0085` | `next: jmp y--, wbyte side 0` | After the address: send the register. After the register (y now 0): fall through | 1 |
-| 35 | `4411` | `set sda, z side 0 [4]` | Repeated START: SDA high while SCL is low… | 5 |
-| 36 | `3308` | `wait 1, scl side 1 [3]` | …SCL high for 6 ticks (setup time at least 4.7 µs at 100 kHz)… | 4 after seen high |
-| 37 | `5301` | `set sda, 0 side 1 [3]` | …SDA falls while SCL is high: START again | 4 |
-| 38 | `0005` | `jmp wbyte side 0` | Send address + read | 1 |
-
-**How the one counter tells three bytes apart.** y starts at 3 and is counted down twice per sent byte, once at slot 14 and once at slot 34:
-
-| After byte | Slot 14 (`jmp y--, next`) | Slot 34 (`jmp y--, wbyte`) | So |
-| --- | --- | --- | --- |
-| 1: address + write | y 3 → 2, to `next` | y 2 → 1, to `wbyte` | send the register |
-| 2: register | y 1 → 0, to `next` | y is 0: falls through | repeated START, then address + read |
-| 3: address + read | y is 0: falls through | (not reached) | read |
-
-**The Verilog it leans on:** everything `i2c_write` does, plus `pull y` in the middle of a transfer, stalling with `side 0` so SCL is held low while the host thinks (10.23, 9.3); `ld` loading 7 bits (10.22); and `ld x, 0` as a one-tick step: with no `nop` instruction, any instruction that changes nothing useful serves. 51 slots in v0, 39 here.
-
-### 11.8 Which program uses which v1 choice
-
-| v1 choice | Its Verilog | UART tx | UART rx | SPI | I2C write | I2C read |
-| --- | --- | --- | --- | --- | --- | --- |
-| `rep` | `hold` keeps `pc` | yes | yes | | | |
-| side-set | the last pin write, every tick | | | yes | yes (open drain) | yes (open drain) |
-| `pull x/y` | `case (a[2:1])` in op 6 | | | yes | yes | yes |
-| timed wait | `wc`, `wend` | | | | | |
-| `pair` / `both` | pin B, `wb` | | | | | |
-| `push b`, `bits` | `ctl` 9, 7 | | | | | |
-
-Timed wait, `pair`/`both`, `push b` and `bits` are not used by these five programs. They stay because they are small and planned uses need them (a 1-Wire presence pulse, a stuck bus, RS-485, status bytes); the random programs in `test/verilog.test.js` still check them against the simulator on every tick.
-
----
-
-## Part 12. How we know it works
-
-| Test | What it proves |
+| Transfer | Result |
 | --- | --- |
-| Programs (`test/programs.test.js`) | Every byte value goes through every program, judged by separate models of the other device: the five v0 programs (42,662 checks) and `firmware/v1/` with the chip's pin delay (4,873 checks). Needs only `node` |
-| Verilog against the model (`test/verilog.test.js`) | The Verilog and the software model run the same program with the same pin inputs, and every register is compared after every tick: every program, and 400 random programs by default using all eight instructions with defined encodings only |
-| Broken copies (`test/verilog.test.js`) | 45 copies of `src/polyglot_core.v`, each with one bug (31 in the original instructions, 14 in v1). All caught, so the tests can fail |
-| Control (`test/testbenches/tb_control.v`) | Reset, stop and start, loading, the divider from 0 to 65,535 |
-| Pin cleaning (`test/testbenches/tb_pinsync.v`) | Every pin arrives exactly 2 clocks late |
-| Lint (`verilator -Wall`) | No warnings |
-| Chip test (`test/cocotb_test.py`) | The whole chip through its pins and loader: UART send, UART receive, and SPI at 15 MHz. Also run on the chip build's gate netlist (gate-level test) |
+| `01 hi lo hi lo ...` | Write consecutive 16-bit words starting at slot 0. Send the whole image in one transfer because deselection resets the write address. A full image is 64 words. |
+| `02 00 01` | Set one clock per tick. Use `02 00 1A` for divider 26. |
+| `03 01` | Start. `03 00` pauses execution and preserves the program counter. |
+| `04 xx` | Offer byte `xx` for a pull. Wait until `uo[1]` (TX full) is low before sending it. |
+| `05 00` | When `uo[2]` (RX full) is high, read the pushed byte on `uo[0]` during the dummy byte. The dummy byte clears RX full. A push while full drops the new byte. |
 
-One command runs the engine tests: `bash test/run.sh`. The chip test is `make` in `test/`.
+`uo[3]` reports run. Host SPI uses dedicated inputs even when the loaded program itself speaks SPI on the bidirectional pins.
 
-## Part 13. What is done and what is not
+## Part 11. Follow the active SPI-to-UART translator
 
-| Done | Not yet |
-| --- | --- |
-| Instruction set v0 written down (`docs/isa.md`) | The protocol compiler (D-01) |
-| Our engine (`src/polyglot_core.v`), tick-for-tick equal to the simulator | Host link: how the host loads programs and moves bytes fast enough (D-02, Y-08) |
-| Engine connected to the chip pins with a temporary loader (Y-04) | Byte queues between host and engine (Y-07) |
-| Pin cleaning, tested | `mov` between registers |
-| Chip builds on IHP at 8x4 and 60 MHz: v0 and v1 both pass every check | Anything on real hardware |
-| Instruction set v1 in the model, the Verilog and the chip build; USB and Ethernet cut (2026-11-28) | |
-| v1 engine and programs cut to the minimum (branch `rtl-redone`) | |
+[spi_to_uart.asm](../firmware/spi_to_uart.asm) reads one byte per SPI chip-select and sends it as an 8N1 UART frame. Its pin numbers are SCK 0, MOSI 1, MISO 2, CS 3 and UART TX 4. Once loaded and started, it needs no host bytes. These are its words and execution times, including delay ticks.
 
----
+| Slot | Word | Assembly | Ticks | What to observe |
+| ---: | --- | --- | ---: | --- |
+| 0 | `4000` | `set sck, 0` | 1 | SPI clock idles low. |
+| 1 | `4001` | `set mosi, 0` | 1 | Send zeros to the SPI device. |
+| 2 | `400B` | `set cs, 1` | 1 | Deselect device. |
+| 3 | `400C` | `set tx, 1` | 1 | UART idles high. |
+| 4 | `4003` | `next: set cs, 0` | 1 | Select device for one byte. |
+| 5 | `A007` | `ld x, 7` | 1 | Eight passes through the bit loop. |
+| 6 | `4101` | `bit: set mosi, 0 [1]` | 2 | Keep MOSI low. |
+| 7 | `4108` | `set sck, 1 [1]` | 2 | Raise SCK. |
+| 8 | `810A` | `in miso, msb [1]` | 2 | Sample MISO into ISR. |
+| 9 | `4000` | `set sck, 0` | 1 | Falling edge lets the device prepare its next bit. |
+| 10 | `0046` | `jmp x--, bit` | 1 | Jump to slot 6 seven times, then fall through. |
+| 11 | `400B` | `set cs, 1` | 1 | End the transfer. |
+| 12 | `E330` | `mov osr, isr` | 1 | Copy the assembled byte and set `ocnt=8`. |
+| 13 | `5304` | `set tx, 0 [19]` | 20 | UART start bit. |
+| 14 | `7384` | `out tx, lsb, rep [19]` | 160 | Eight data bits, 20 ticks each. |
+| 15 | `530C` | `set tx, 1 [19]` | 20 | UART stop bit. |
+| 16 | `0004` | `jmp next` | 1 | Begin the next SPI transfer. |
+
+Try `0x96`. The SPI device presents `1 0 0 1 0 1 1 0`, most significant bit first. After eight visits to slot 8, ISR holds `0x96`. The UART data bits are `0 1 1 0 1 0 0 1` because slot 14 shifts from the other end. The receiver reconstructs the same byte.
+
+One SPI bit costs `2+2+2+1+1 = 8` ticks. One UART bit costs 20 ticks. At 60 MHz and divider 1 this gives 7.5 MHz SPI and 3 Mbaud UART. At divider 26 divide both rates by 26. The whole loop costs `2 + 8×8 + 2 + 20 + 160 + 20 + 1 = 269` ticks from one start bit to the next.
+
+To check your hand encoding, run this from the repository root:
+
+```bash
+node -e "const fs = require('fs'), e = require('./tools/engine.js'); const p = e.assemble(fs.readFileSync('firmware/spi_to_uart.asm', 'utf8')); if (p.errors.length) throw Error(p.errors.join(', ')); console.log(p.words.map(w => w.toString(16).padStart(4, '0')).join(' '))"
+```
+
+## Part 12. Build and test your implementation
+
+Run the commands below in Bash from the repository root. On this Windows checkout, open WSL Ubuntu and `cd /mnt/d/protocol-emulator-asic`. You need Node.js and Icarus Verilog (`iverilog` and `vvp`). Install Verilator for lint, Yosys for synthesis, and Make and Python with venv support for the full chip test. The checked run used Node 24, Icarus 12 and Yosys 0.52.
+
+On a fresh Ubuntu environment, install the tools and check that Bash can find them:
+
+```bash
+sudo apt update
+sudo apt install nodejs iverilog verilator yosys make python3-venv
+command -v node iverilog vvp verilator yosys make python3
+```
+
+**1. Run a small simulation first.** This bench loads words directly into the engine. It tests reset, pause/resume, pin drives and clock division. `CONTROL PASS` is its success message.
+
+```bash
+iverilog -g2012 -s tb_control -o /tmp/polyglot-control.vvp test/testbenches/tb_control.v src/polyglot_core.v
+vvp -n /tmp/polyglot-control.vvp
+```
+
+For a rebuild, substitute your own file for `src/polyglot_core.v`. Follow the register names in Part 10 for signals the benches inspect directly, including `mem`. To try just the first checkpoint, copy the clock, reset and `write` task from `tb_control.v` to a scratch bench, write the three words from section 10.1 while stopped, set `run=1` and inspect the state at falling edges after each rising edge.
+
+**2. Compare the completed engine tick by tick.**
+
+```bash
+bash test/run.sh
+# For your own file, give its path relative to the repository root:
+ENGINE_V=sandbox/my_core.v bash test/run.sh
+```
+
+The first stage runs the assembler and model on all 256 translator byte values at dividers 1 and 26. The second stage replays pin inputs on the RTL, checks the active translator at five divider settings, then runs random programs. Its trace includes the next PC, delay, registers, pin values, enables and host transfers. On a mismatch, find the named program, divider and first differing trace line. A wrong PC suggests checking stall, hold and jump priority. Correct PC with a wrong output bit suggests checking shift direction, `pin_oe` and side-set priority.
+
+For the repository core the runner also expects to detect every deliberately broken copy. It skips that mutation check for a replacement file because the mutations edit exact source text. Look for `CONTROL PASS`, `PINSYNC PASS` and finally `ALL ENGINE TESTS PASS`. Additional protocol checks live in `verification/`:
+
+```bash
+node verification/run.js --quick
+node verification/verilog.js
+```
+
+The first checks modeled devices and decoded waveforms. The second compares the repository RTL with the simulator for the first simulation of each protocol case, capped at 20,000 ticks per case.
+
+**3. Test the full chip through its loader.** Use a Python environment in your home directory. The chip test compiles all three RTL files and drives the external pins. Its three cases exercise UART send, UART receive and 15 MHz SPI. The translator itself is checked in step 2.
+
+```bash
+python3 -m venv ~/.venvs/polyglot
+source ~/.venvs/polyglot/bin/activate
+python -m pip install -r test/requirements.txt
+(cd test && make -B && python -m cocotb_tools.check_results results.xml)
+```
+
+Look for `TESTS=3 PASS=3 FAIL=0`. To inspect the waveform with GTKWave, run `gtkwave test/tb.fst` from the repository root.
+
+**4. Synthesize the core.**
+
+```bash
+yosys -p 'read_verilog src/polyglot_core.v; synth -flatten -top polyglot_core; stat'
+```
+
+With Yosys 0.52 this build reports 3,241 generic cells. The flip-flop rows sum to 1,130, including the program memory. Tool versions and optimization passes can change the breakdown. Physical timing and area come from the chip flow in Part 13.
+
+## Part 13. From the engine to a board or chip
+
+The [Tang build script](../fpga/build.tcl) selects the GW5AST-138C for the Tang Mega 138K core with NEO dock. With Gowin's `gw_sh` on your path, run `(cd fpga && gw_sh build.tcl)`. Its bitstream is `fpga/impl/pnr/polyglot_core.fs`. The [board wrapper](../fpga/board_top.v) boots a UART counting demo at 50 MHz and routes engine pin 0 to the serial port. Part 11 needs pins 0–4 including an external MISO input on pin 2. Running that translator on this board requires different wrapper wiring and pin constraints.
+
+For silicon, [info.yaml](../info.yaml) lists the top module and RTL sources, and [src/config.json](../src/config.json) sets a 16.666 ns clock period. On GitHub, select the `gds` Actions workflow, choose the desired branch and use **Run workflow** to build that revision. The [workflow](../.github/workflows/gds.yaml) runs the IHP SG13CMOS5L layout build, precheck and gate-level simulation. For project ownership and outstanding work see [TASKS.md](../TASKS.md).
 
 ## Glossary
 
 | Word | Meaning |
 | --- | --- |
 | Assembler | Program that turns lines like `set tx, 0 [13]` into 16-bit numbers. Ours is `tools/engine.js` |
-| Bit clock | v1: a counter that makes `in` and `out` happen exactly every P ticks (`code ..., P`) |
+| Bit clock | Removed in November 2026. Early v1 had a counter that makes `in` and `out` happen exactly every P ticks (`code ..., P`) |
 | Bit stuffing | USB: after six 1s the sender adds a 0 so the line keeps changing; the receiver drops it |
 | Cell | One basic gate or flip-flop after synthesis |
 | CMOS | The kind of transistor circuit chips are made of. A NAND gate is 4 transistors |

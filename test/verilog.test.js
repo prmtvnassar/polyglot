@@ -49,11 +49,7 @@ function runCase(vvp, c, div) {
 
 // ---- the cases ----
 const cases = [];
-// Programs that use an instruction the Verilog does not have yet. mov dest, src (ctl 3) is in the
-// simulator only until Youssef adds it to src/polyglot_core.v (Y-21); then delete it from here (Y-23).
-const NOT_IN_VERILOG_YET = ['spi_to_uart'];
 for (const k of Object.keys(E.V1)) {
-  if (NOT_IN_VERILOG_YET.includes(k)) { console.log(`skipped     ${k}: uses mov, which the Verilog does not have yet (Y-21, Y-23)`); continue; }
   const p = assemble(source(k), k);
   const S = E.V1[k], cfg = S.build(Object.fromEntries(S.controls.map(c => [c.id, c.value])), p);
   cases.push(makeCase(k, p, cfg.world, cfg.host, Math.min(cfg.ticks, 6000)));
