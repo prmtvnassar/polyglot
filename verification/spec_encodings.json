@@ -1,0 +1,157 @@
+[
+  {
+    "src": ".div 37\n.pin tx 0\nset tx, 0 [13]",
+    "words": ["4D00"],
+    "from": "section 2 (worked example) and section 4: set, delay [n], .div, .pin"
+  },
+  {
+    "src": ".div 37\n.pin sda 2\nset sda, 0\nset sda, 1\nset sda, z",
+    "words": ["4002", "400A", "4012"],
+    "from": "section 4: set pin, 0 / set pin, 1 / set pin, z"
+  },
+  {
+    "src": ".div 37\n.pin sda 2\nset sda, 1 [31]\nset sda, z [1]",
+    "words": ["5F0A", "4112"],
+    "from": "section 3 and section 4: the largest delay, 31, and the smallest, 1"
+  },
+  {
+    "src": ".div 37\n.pin sda 2\nset sda, 0, both\nset sda, 1, both\nset sda, z, both",
+    "words": ["4022", "402A", "4032"],
+    "from": "section 11: set pin, v, both (set bit 5)"
+  },
+  {
+    "src": ".div 37\n.pin rx 1\nwait 0, rx\nwait 1, rx",
+    "words": ["2001", "2009"],
+    "from": "section 4: wait 0, pin / wait 1, pin"
+  },
+  {
+    "src": ".div 37\n.pin scl 5\nwait 1, scl [3]\nwait 0, scl [31]",
+    "words": ["230D", "3F05"],
+    "from": "section 5: wait 1, scl [3]; section 4: wait with a delay"
+  },
+  {
+    "src": ".div 37\n.pin rx 1\nwait 1, rx, 1\nwait 1, rx, 8\nwait 0, rx, 16\nwait 0, rx, 32",
+    "words": ["2019", "2719", "2F11", "3F11"],
+    "from": "section 11: wait lvl, pin, N (wait bit 4, the delay field holds N - 1)"
+  },
+  {
+    "src": ".div 37\n.pin mosi 3\nout mosi, lsb\nout mosi, msb\nout mosi, msb [1]",
+    "words": ["6003", "600B", "610B"],
+    "from": "section 4: out pin, lsb / out pin, msb"
+  },
+  {
+    "src": ".div 37\n.pin sda 2\nout sda, msb, od",
+    "words": ["601A"],
+    "from": "section 4: out pin, msb, od (out bit 4)"
+  },
+  {
+    "src": ".div 37\n.pin mosi 3\nout mosi, lsb, pair\nout mosi, msb, pair",
+    "words": ["6023", "602B"],
+    "from": "section 11: out pin, dir, pair (out bit 5)"
+  },
+  {
+    "src": ".div 37\n.pin tx 0\n.pin mosi 3\nout tx, lsb, rep [13]\nout mosi, msb, rep",
+    "words": ["6D80", "608B"],
+    "from": "section 11: out ..., rep (out bit 7); two .pin lines"
+  },
+  {
+    "src": ".div 37\n.pin sda 2\nout sda, msb, od, rep",
+    "words": ["609A"],
+    "from": "section 11: out ..., rep after od (the order of the flags is taken from 'out ..., rep')"
+  },
+  {
+    "src": ".div 37\n.pin miso 4\nin miso, lsb\nin miso, msb\nin miso, msb [2]",
+    "words": ["8004", "800C", "820C"],
+    "from": "section 4: in pin, lsb / in pin, msb"
+  },
+  {
+    "src": ".div 37\n.pin miso 4\nin miso, msb, rep\nin miso, lsb, rep [13]",
+    "words": ["802C", "8D24"],
+    "from": "section 11: in ..., rep (in bit 5)"
+  },
+  {
+    "src": ".div 37\n.pin miso 4\nin miso, lsb, inv\nin miso, msb, inv",
+    "words": ["8014", "801C"],
+    "from": "section 11: in pin, dir, inv (in bit 4)"
+  },
+  {
+    "src": ".div 37\n.pin tx 0\nld x, 7\nld x, 0\nld y, 0\nld y, 7\nld y, 127\nld x, 127 [5]",
+    "words": ["A007", "A000", "A080", "A087", "A0FF", "A57F"],
+    "from": "section 4: ld x, n / ld y, n (bit 7: 0 = x, 1 = y)"
+  },
+  {
+    "src": ".div 37\n.pin tx 0\npull\npush\npull [2]\npush [1]",
+    "words": ["C000", "C001", "C200", "C101"],
+    "from": "section 4: pull / push (bit 0: 0 = pull, 1 = push)"
+  },
+  {
+    "src": ".div 37\n.pin tx 0\nstart:\nld x, 7\nbit:\nset tx, 1\njmp x--, bit\njmp start",
+    "words": ["A007", "4008", "0041", "0000"],
+    "from": "section 4 and section 5: jmp label, jmp x--, label. The way a label is defined ('name:' on its own line) is assumed, gap G-28"
+  },
+  {
+    "src": ".div 37\n.pin rx 1\ntop:\nin rx, lsb\njmp b, one\njmp y--, top\none:\njmp top [4]",
+    "words": ["8001", "00C3", "0080", "0400"],
+    "from": "section 4: jmp b, label, jmp y--, label, a jump forward, a delay on jmp. Label definition assumed, gap G-28"
+  },
+  {
+    "src": ".div 37\n.pin tx 0\nloop:\nld x, 3\nld y, 2\nagain:\njmp x--, again [3]\njmp y--, again [31]\njmp loop",
+    "words": ["A003", "A082", "0342", "1F82", "0000"],
+    "from": "section 4: jmp conditions 01 and 10 with delays. Label definition assumed, gap G-28"
+  },
+  {
+    "src": ".div 37\n.pin tx 0\nloop:\npull\nset tx, 0 [13]\nout tx, lsb, rep [13]\nset tx, 1 [13]\njmp loop",
+    "words": ["C000", "4D00", "6D80", "4D08", "0000"],
+    "from": "sections 2, 4 and 11: a UART send loop built from forms the document shows. Label definition assumed, gap G-28"
+  },
+  {
+    "src": ".div 37\n.pin tx 0\nmov osr, 165\nmov osr, 0\nmov x, 200\nmov x, 0\nmov y, 255",
+    "words": ["E0A5", "E000", "E1C8", "E100", "E2FF"],
+    "from": "section 11: ctl 0, 1, 2 (mov osr, n / mov x, n / mov y, n)"
+  },
+  {
+    "src": ".div 37\n.pin tx 0\nmov osr, isr\nmov osr, x\nmov osr, y\nmov osr, pins\nmov osr, zero\nmov x, osr\nmov x, y\nmov x, isr\nmov x, pins\nmov x, zero",
+    "words": ["E330", "E310", "E320", "E340", "E350", "E301", "E321", "E331", "E341", "E351"],
+    "from": "section 11: ctl 3, mov dst, src into osr and x (the document gives mov osr, isr = 0xE330)"
+  },
+  {
+    "src": ".div 37\n.pin tx 0\nmov y, osr\nmov y, x\nmov y, isr\nmov y, pins\nmov y, zero\nmov isr, osr\nmov isr, x\nmov isr, y\nmov isr, pins\nmov isr, zero",
+    "words": ["E302", "E312", "E332", "E342", "E352", "E303", "E313", "E323", "E343", "E353"],
+    "from": "section 11: ctl 3, mov dst, src into y and isr"
+  },
+  {
+    "src": ".div 37\n.pin tx 0\nout b, lsb\nout b, msb",
+    "words": ["E400", "E408"],
+    "from": "section 11: ctl 4, out b, lsb|msb (operand bit 3 = msb)"
+  },
+  {
+    "src": ".div 37\n.pin tx 0\nmov b, par",
+    "words": ["E500"],
+    "from": "section 11: ctl 5, mov b, par"
+  },
+  {
+    "src": ".div 37\n.pin tx 0\nbits 5\nbits 1\nbits 8",
+    "words": ["E705", "E701", "E708"],
+    "from": "section 11: ctl 7, bits n"
+  },
+  {
+    "src": ".div 37\n.pin tx 0\npush b",
+    "words": ["E900"],
+    "from": "section 11: ctl 9, push b"
+  },
+  {
+    "src": ".div 37\n.pin tx 0\ncmp isr, y",
+    "words": ["EC00"],
+    "from": "section 11: ctl 12, cmp isr, y"
+  },
+  {
+    "src": ".div 37\n.pin tx 0\nmain:\ncall send\njmp main\nsend:\nset tx, 1\nret",
+    "words": ["E802", "0000", "4008", "EB00"],
+    "from": "section 11: ctl 8 call label, ctl 11 ret. Label definition assumed, gap G-28"
+  },
+  {
+    "src": ".div 37\n.pin rx 1\n.pin tx 0\nnext:\nwait 0, rx, 16\njmp b, got\njmp next\ngot:\nin rx, lsb, rep [13]\nmov osr, isr\nbits 7\nout tx, lsb, rep [13]\nmov b, par\npush b\npush\njmp next",
+    "words": ["2F11", "00C3", "0000", "8D21", "E330", "E707", "6D80", "E500", "E900", "C001", "0000"],
+    "from": "sections 4 and 11: a mixed program (timed wait, rep, mov, bits, parity, push b). Label definition assumed, gap G-28"
+  }
+]

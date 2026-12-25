@@ -1,6 +1,9 @@
 # local only
 sandbox/
-.claude/
+# Claude Code: settings stay local; the verification agents and the /verify command are shared
+.claude/*
+!.claude/agents/
+!.claude/skills/
 
 # build / sim artifacts (never commit generated output)
 *.vvp
@@ -48,6 +51,11 @@ Questions.md
 
 # FPGA build output
 fpga/**/impl/
+fpga/cmod_a7/*.bit
+fpga/cmod_a7/*.fasm
+fpga/cmod_a7/*.json
+fpga/cmod_a7/build.log
+fpga/cmod_a7/program.vh
 
 # misc
 docs/socratic-state.txt

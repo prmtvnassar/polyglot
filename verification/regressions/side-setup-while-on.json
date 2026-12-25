@@ -1,0 +1,8 @@
+{
+ "why": "A second side-set set-up word while side-set is already on: on that tick the side pin is written with the NEW pin and open-drain setting. Slot 1 switches pin 0 to open drain with side 1, so pin 0 must be let go on that very tick; slot 3 switches back to driven. Found by mutant L79:29:bit-down, which no check caught (2026-12-23). docs/isa.md is silent on this (spec_gaps.md G-34).",
+ "words": ["EA10", "FA18", "F000", "FA10", "E000", "0004"],
+ "div": 1,
+ "ticks": 12,
+ "tx": [],
+ "pins": []
+}

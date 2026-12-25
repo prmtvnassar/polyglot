@@ -1,6 +1,76 @@
-# Verification sandbox: 100 protocols on the current instruction set
+# Verification
 
-Branch `sandbox/verification`. Nothing here changes the engine, the simulator or `firmware/`.
+Two things live here: the **verification loop**, which checks every change to the engine with every method we have, and the **100 protocol programs** it uses as part of its stimulus (second half of this page).
+
+The current result is always in [docs/verification.md](../docs/verification.md).
+
+## The loop
+
+```bash
+bash verification/verify.sh quick    # about 1 minute: after every edit
+bash verification/verify.sh full     # about 10 minutes: before every push; rewrites docs/verification.md
+bash verification/verify.sh deep     # an hour or more: overnight
+```
+
+In Claude Code: `/verify quick`, `/verify full`, `/verify deep`. The command starts the verifier agent, which runs the script, explains every failure, and closes holes.
+
+It has a script side and an agent side.
+
+**The script side** runs one stage per method and records a number for each. Anyone can rerun it; GitHub runs `full` on every push.
+
+| Stage | Method | What it shows |
+| --- | --- | --- |
+| lint | Lint (Verilator) | No width mismatches, latches, or unused or undriven signals |
+| suite | Lockstep (`bash test/run.sh`) | The Verilog and the simulator agree on every register after every tick, on the firmware and on random programs; 62 hand-written broken copies are all caught |
+| simcheck | Second lockstep, live rules, functional coverage (`simcheck.js`) | The same comparison on different random programs, with every rule below checked on every clock, and a count of which instruction forms were really exercised (121 bins) |
+| verilator | A second simulator, line coverage | The result does not depend on one Verilog simulator; every line of the engine was reached |
+| formal | Formal proof (SymbiYosys, `formal/`) | The rules hold for **every** program, state and input, not a sample (see below) |
+| encodings | Assembler against the document | Examples worked out by hand from `docs/isa.md` assemble to the same words |
+| protocols | 100 protocol programs | Each speaks its protocol to an independent device model, and matches the Verilog tick by tick |
+| equiv | Equivalence proof (Yosys, `formal/equiv.ys`) | The gates synthesized from the Verilog do exactly what the Verilog says |
+| mutants | Mutation testing (`mutate.js`) | Small automatic edits to the Verilog are caught by the lockstep or by the proofs. A survivor is a hole in the checks, or needs a written reason |
+| chip | Whole chip through its pins (cocotb) | The engine, pin cleaning and loader together |
+
+Timing, layout rules and the gate-level test of the real chip netlist run in the `gds` workflow on GitHub.
+
+**The rules** (`formal/engine_props.vh`) are written once and used three ways: proven by SymbiYosys, and checked on every clock of every simulation on Icarus and on Verilator.
+
+| Rules | Say |
+| --- | --- |
+| `t_` exact timing | A tick comes exactly every `div` clocks. An instruction with delay n is followed by exactly n idle ticks. Nothing changes between ticks, on a delay tick, or during a stall |
+| `s_` pin safety | Reset lets go of every pin. An open-drain pin is never driven high. Side-set wins on its pin. An instruction moves only the pins it names |
+| `c_` instruction correctness | After every clock, every register equals what `docs/isa.md` says, as modelled in `formal/isa_spec.v` |
+| `m_` program memory | A slot keeps the last word written to it |
+| `r_` reach points | The proof tool must find a real run from reset to each one, so no rule is true only because it can never apply |
+
+**The agent side** is three agents in `.claude/agents/`:
+
+| Agent | Job | May change |
+| --- | --- | --- |
+| `verifier` | Runs the script. For every failure: shrinks it (`shrink.js`), reads `docs/isa.md` to say which side is wrong, saves it in `regressions/` so it is replayed forever, and writes a finding. Closes coverage holes and mutant survivors | Tests, rules, cases and waivers only. Never the design |
+| `verify-spec-reader` | Reads **only** `docs/isa.md`, never the Verilog or the simulator, and writes `formal/isa_spec.v`, the list of gaps in the document (`formal/spec_gaps.md`) and assembler examples (`spec_encodings.json`) | Its own three files |
+| `verify-attacker` | Deep runs: hunts for a program that makes the two sides disagree, breaks a rule, or does what the document forbids | Nothing; it reports cases |
+
+Why three: a check written by whoever wrote the design repeats the design's mistakes. The spec reader has never seen the Verilog, so when the proof says the two agree, they agree for independent reasons.
+
+**`docs/isa.md` decides.** When the Verilog and the simulator disagree, neither is trusted: the document says who is right. When it does not say, that is a finding for both of us (`spec-gap`).
+
+**VERIFIED** (the verdict in the report) needs: every stage passed, every instruction form exercised, every line reached, every mutant caught, no open bug. A hole may stay open only with a row in `waivers.md` giving a reason a reader can check.
+
+| File | What |
+| --- | --- |
+| `verify.sh` | The stages |
+| `simcheck.js`, `mutate.js`, `shrink.js`, `report.js` | Second lockstep and coverage; mutants; shrinking a failing case; the verdict and the report |
+| `formal/engine_props.vh`, `formal/engine.sby`, `formal/equiv.ys` | The rules; the proof job; the equivalence proof |
+| `formal/isa_spec.v`, `formal/spec_gaps.md`, `spec_encodings.json` | The spec reader's files. Nobody else edits them |
+| `regressions/` | Saved cases, replayed in every run |
+| `findings.md`, `waivers.md` | What was found; which holes are accepted, and why |
+
+Tools: `node`, `iverilog`, `verilator`, and for the proof stages the [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) (on the PATH or in `~/oss-cad-suite`).
+
+# The 100 protocol programs
+
+Written on the instruction set as it was on December 8, to find its limits (`isa-constraints.md`).
 
 - `protocols/` holds 100 programs written for the instruction set as it is today (`docs/isa.md`, v1 with `mov`).
 - `models.js` holds the devices and decoders that check them, written from each protocol's rules, not from the programs.

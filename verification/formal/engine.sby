@@ -1,0 +1,29 @@
+# Formal proofs of the engine rules in engine_props.vh, for every program, state and input.
+# Run through verification/verify.sh, which builds checked_core.v (the engine with the rules included).
+#   prove  every rule holds forever (induction): a complete proof, not a sample
+#   bmc    every rule holds for the first clocks after any start, including a mid-run reset
+#   cover  every r_ point can really be reached from reset
+[tasks]
+prove
+bmc
+cover
+
+[options]
+prove: mode prove
+prove: depth 6
+bmc: mode bmc
+bmc: depth 24
+cover: mode cover
+cover: depth 40
+
+[engines]
+smtbmc yices
+
+[script]
+read_verilog -formal -sv -DFORMAL DEFINES checked_core.v SPECFILE
+prep -top polyglot_core
+
+[files]
+checked_core.v
+engine_props.vh
+SPECFILES

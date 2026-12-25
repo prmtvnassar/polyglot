@@ -23,7 +23,7 @@ ref-only-learning/     reference pages, for learning only: open in a browser, no
   sim.html             edit and run programs, see the waveforms
   core.html            the original engine one clock at a time (not maintained)
   choices.html         every design choice as of 15 November (not maintained)
-  engine-explained.md  the engine from first principles; designing an instruction set on paper
+  engine-explained.md  the current engine: how it works, how to rebuild and test it
   github-teamwork.md   team rules for branches, commits, pull requests
 test/
   Makefile, cocotb_test.py, tb.v, requirements.txt
@@ -33,9 +33,17 @@ test/
   verilog.test.js      src/polyglot_core.v against the simulator, tick by tick; broken copies it must catch
   common.js            what the two share
   testbenches/         the Verilog testbenches the tests use
-verification/          sandbox branch only: 100 protocol programs on the current instruction set, their checks
-                       (node verification/run.js) and isa-constraints.md, the limits they hit
-docs/                  isa.md (the engine spec: start here), info.md (Tiny Tapeout datasheet), area.md, ai-use.md
+verification/          the verification loop (start with verification/README.md): bash verification/verify.sh quick|full|deep
+  verify.sh            every method as a stage: lint, lockstep on two simulators, coverage, live rules, formal proofs,
+                       equivalence, mutants, protocol programs, chip test
+  formal/              the rules (engine_props.vh), the proof jobs, and isa_spec.v: docs/isa.md as a model
+  regressions/         saved failing cases, replayed in every run
+  findings.md, waivers.md   what the loop found; which holes are accepted, and why
+  protocols/, run.js   100 protocol programs and their device models (node verification/run.js)
+.claude/agents/        the loop's three agents: verifier, verify-spec-reader, verify-attacker
+.claude/skills/verify/ the /verify command for Claude Code
+docs/                  isa.md (the engine spec: start here), verification.md (the current verification report, written by
+                       verify.sh), info.md (Tiny Tapeout datasheet), area.md, ai-use.md
 TASKS.md               the task list
 competition-rules.md   competition rules, judging, what to hand in, chip limits
 ```
@@ -53,4 +61,4 @@ competition-rules.md   competition rules, judging, what to hand in, chip limits
 
 ## Local-only files
 
-`sandbox/`, `.claude/`, `.obsidian/` and personal note files are git-ignored. Do not force-add them.
+`sandbox/`, `.claude/` (except `agents/` and `skills/`), `.obsidian/` and personal note files are git-ignored. Do not force-add them.

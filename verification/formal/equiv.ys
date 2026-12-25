@@ -1,0 +1,24 @@
+# Equivalence: the gates Yosys synthesizes from the engine do exactly what the Verilog says.
+# Every flip-flop and every output is compared by proof (induction over 2 clocks).
+# Run through verification/verify.sh in a scratch folder holding core.v (a copy of the engine).
+# -nordff: synthesis is told not to add its own copy of the program counter at the memory read, so
+# every flip-flop in the gates has a partner in the Verilog. The chip build's own netlist is checked
+# separately, by the gate-level test in GitHub CI.
+read_verilog core.v
+synth -flatten -nordff -top polyglot_core
+rename polyglot_core gate
+design -stash gate
+read_verilog core.v
+prep -top polyglot_core
+memory_map
+opt_clean
+rename polyglot_core gold
+design -stash gold
+design -copy-from gold -as gold gold
+design -copy-from gate -as gate gate
+equiv_make gold gate equiv
+hierarchy -top equiv
+equiv_struct
+equiv_simple -seq 2
+equiv_induct -seq 2
+equiv_status -assert

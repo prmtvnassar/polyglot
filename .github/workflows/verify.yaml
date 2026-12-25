@@ -1,0 +1,30 @@
+name: verify
+# The script side of the verification loop (verification/README.md): every stage of
+# `bash verification/verify.sh full`, on every push. No AI runs here; the numbers are reproducible.
+on: [push, workflow_dispatch]
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install simulators
+        run: sudo apt-get update && sudo apt-get install -y iverilog verilator
+      - name: Install the OSS CAD Suite (SymbiYosys, Yosys, solvers)
+        uses: YosysHQ/setup-oss-cad-suite@v3
+      - name: Python environment for the chip test
+        run: |
+          python3 -m venv ~/.venvs/polyglot
+          ~/.venvs/polyglot/bin/pip install -r test/requirements.txt
+      - name: Verify
+        run: bash verification/verify.sh full
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification
+          path: |
+            run/verify/
+            docs/verification.md
