@@ -58,7 +58,7 @@ Some instructions wait for the outside world. While waiting, they are tried agai
 
 ### 2.4 Pins are seen late
 
-Every input pin goes through two flip-flops (5.6), so the engine sees a change 2 clocks later. Counting the tick that samples it, that is **3 ticks late at `div = 1`** and 2 ticks at `div = 2` or more. `chipLat` in `tools/engine.js` models this and the tests use it.
+Every input pin goes through two flip-flops (5.6), so the engine sees a change 2 clocks later. Counting the tick that samples it, that is **3 ticks late at `div = 1`** and 2 at `div = 2`. At `div = 3` or more it is 1 tick for a change right after a tick (always so for pins the engine drives itself), or 2 if the change comes late in a tick. `chipLat` in `tools/engine.js` gives only the late case; `verification/verify.sh` runs the protocol programs at both.
 
 ### 2.5 Side-set
 

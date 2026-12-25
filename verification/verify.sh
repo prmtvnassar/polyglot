@@ -65,8 +65,10 @@ s_simcheck() {   # $1 = icarus or verilator
 }
 s_protocols() {
   node verification/run.js $([ "$size" = full ] && echo --quick) > "$tmp/p.log" 2>&1 || { tail -20 "$tmp/p.log"; return 1; }
-  tail -3 "$tmp/p.log"; node verification/verilog.js || return 1
-  echo "RESULT $(grep -o '[0-9]* of [0-9]* programs pass' "$tmp/p.log") against device models; all match the Verilog tick by tick"
+  tail -3 "$tmp/p.log"
+  PIN_LAT=early node verification/run.js --quick > "$tmp/pe.log" 2>&1 || { echo "with pins seen as early as the chip can:"; grep -i fail "$tmp/pe.log" | head; return 1; }
+  node verification/verilog.js || return 1
+  echo "RESULT $(grep -o '[0-9]* of [0-9]* programs pass' "$tmp/p.log") against device models, at the latest and the earliest pin delay of the chip; all match the Verilog tick by tick"
 }
 s_encodings() {
   [ -f verification/spec_encodings.json ] || return 77

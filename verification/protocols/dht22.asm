@@ -23,4 +23,5 @@ bit:    wait 1, d       [7]
         jmp x--, bit
         push
         jmp y--, byte
+        wait 1, d               ; the sensor lets go, or the next start pulse runs into its last low
         jmp next

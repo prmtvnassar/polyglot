@@ -6,7 +6,11 @@ const E = require('../tools/engine.js');
 const bit = (v, p) => (v >> p) & 1;
 
 // ---------- running ----------
-const run = (p, world, host, ticks) => E.simulate(p, world, host || [], ticks, { lat: E.chipLat(p.div) });
+// How late the program sees a pin. Two flip-flops clean each pin, so a change shows up 3 clocks later at the earliest
+// tick: ceil(3 / div) ticks if it came right after a tick, up to E.chipLat(div) if it came later in the tick.
+// PIN_LAT=early runs the first case; verify.sh runs both. A program must work at both (findings.md F-14).
+const pinLat = div => process.env.PIN_LAT === 'early' ? Math.ceil(3 / Math.max(1, div)) : E.chipLat(div);
+const run = (p, world, host, ticks) => E.simulate(p, world, host || [], ticks, { lat: pinLat(p.div) });
 const levels = (r, pin) => r.trace.map(x => bit(x.bus, pin));
 const conflict = r => r.trace.some(x => x.who.includes('conflict'));
 const usPerTick = p => p.div / 60;
