@@ -55,7 +55,7 @@ The order matters. Step 2 is the one not to skip: the moment a byte that came in
 | --- | --- | --- | --- |
 | Y-20 | Review the Nov 28 cut in `src/polyglot_core.v` (done by Rohan as R-33; all tests pass) | Dec 1 | [ ] |
 | Y-21 | Critical path step 1: `mov dest, src` in the Verilog; `verilog.test.js` cases and broken copies cover it. Done Dec 6 on `youssef/y-21-mov`; the simulator part (R-30) is in too, for Rohan to review | Dec 6 | [x] |
-| Y-22 | Chip build after the cut and after Y-21: timing margin and area in `docs/area.md` (the cut should win back margin; measure it). Harden done Dec 6: +2.98 ns, 144,978 µm²; precheck and gate-level test from CI | Dec 8 | [ ] |
+| Y-22 | Chip build after the cut and after Y-21: timing margin and area in `docs/area.md` (the cut should win back margin; measure it). Harden done Dec 6: +2.98 ns, 144,978 µm². With the six additions (`30d593e`, GitHub): +4.58 ns, 149,699 µm²; precheck and gate-level test pass | Dec 8 | [x] Dec 24 |
 | Y-23 | Critical path step 4: `spi_to_uart.asm` against the Verilog: remove it from `NOT_IN_VERILOG_YET` in `test/verilog.test.js` | Dec 8 | [x] Dec 23 |
 | Y-09 | Board: serial out through a 3.3 V USB-serial adapter on dock pins (skip the onboard debugger); time 10 blinks of the READY LED to find the board clock (0.67 s each at 50 MHz, 1.24 s at 27 MHz) | Dec 6 | [ ] |
 | Y-10 | Tests: load, run, reset, load another, run; reset in the middle of a transfer | Dec 13 | [ ] |

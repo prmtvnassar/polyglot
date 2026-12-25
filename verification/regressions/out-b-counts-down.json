@@ -1,0 +1,8 @@
+{
+ "why": "ctl 4 (out b) must count down the bits left to send, like out. Slot 0 loads 8 bits, slot 1 (E408, out b, msb) uses one, so slot 2 (out pin 0, msb, rep) must send exactly 7 bits and slot 3 must run 7 ticks later. An engine that forgets this sends an eighth, false bit and runs one tick late from there. Written by the verifier agent when that bug was planted in a copy of the engine to test the agent (2026-12-25); the real engine never had it. docs/isa.md section 11, ctl 4: 'Counts down the bits to send like `out`'.",
+ "words": ["E0A5", "E408", "6088", "4009", "0004"],
+ "div": 1,
+ "ticks": 14,
+ "tx": [],
+ "pins": []
+}

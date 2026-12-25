@@ -92,8 +92,9 @@ s_formal() {
   reach=$(grep -c 'F_REACH(r_' "$formal/engine_props.vh"); reached=$(grep 'Reached cover statement' "$tmp/f.log" | sed 's/.*: //' | sort -u | wc -l)
   mkdir -p "$out/formal"; for t in prove bmc cover; do [ -d "$d/engine_$t/engine_0" ] && cp -r "$d/engine_$t/engine_0" "$out/formal/$t" 2>/dev/null; done
   grep -h 'failed assertion' "$tmp/f.log" | sed 's/.*failed assertion polyglot_core\.\([a-z_0-9]*\).*/\1/' | sort -u > "$out/formal/failed_rules.txt"
+  [ $rc -eq 0 ] || { echo "RESULT NOT PROVEN: $(paste -sd' ' "$out/formal/failed_rules.txt") failed (of $rules rules); $reached of $reach reach points reached"; return 1; }
   echo "RESULT $rules rules proven for every program, state and input$([ -n "$spec" ] && echo ', including every register against isa_spec.v'); $reached of $reach reach points reached"
-  [ $rc -eq 0 ] && [ "$reached" = "$reach" ]
+  [ "$reached" = "$reach" ]
 }
 s_equiv() {
   suite || { echo "RESULT yosys from the OSS CAD Suite not found"; return 77; }
@@ -106,6 +107,11 @@ s_mutants() {
   node verification/mutate.js $([ "$n_mutants" != 0 ] && echo --max "$n_mutants") --out "$out/mutants.json" || return 1
   node -e 'const r=require(process.argv[1]);console.log(`RESULT ${r.tried} mutants tried of ${r.possible}: ${r.caughtByLockstep} caught by lockstep, ${r.caughtBySimcheck} more by simcheck, ${r.caughtByRules} more by the proofs, ${r.survivors.length} survived`)' "$out/mutants.json"
 }
+s_proofs() {   # the same edits, judged by the formal proofs alone: shows the proofs can fail, and on what
+  suite || { echo "RESULT sby not found"; return 77; }
+  node verification/mutate.js --proofs-only --out "$out/mutants-proofs.json" || return 1
+  node -e 'const r=require(process.argv[1]);console.log(`RESULT ${r.caughtByRules} of ${r.tried} mutants caught by the proofs alone, with no simulation; ${Object.keys(r.byRule).length} different rules caught them`)' "$out/mutants-proofs.json"
+}
 s_chip() {
   # Use the first Python environment that has cocotb: $VERIFY_VENV, then any under ~/.venvs.
   local venv="" v
@@ -113,6 +119,7 @@ s_chip() {
   [ -n "$venv" ] || { echo "RESULT no Python environment with cocotb found (set VERIFY_VENV, or see ref-only-learning/engine-explained.md Part 9)"; return 77; }
   # shellcheck disable=SC1091
   source "$venv/bin/activate"
+  PATH=$(printf %s "$PATH" | tr ':' '\n' | grep -v oss-cad-suite | paste -sd:)   # cocotb needs the system iverilog: the suite's own aborts with it
   (cd test && make -B > "$tmp/chip.log" 2>&1 && python -m cocotb_tools.check_results results.xml) || { tail -20 "$tmp/chip.log"; return 1; }
   echo "RESULT $(grep -o 'TESTS=[0-9]* PASS=[0-9]* FAIL=[0-9]*' "$tmp/chip.log" | tail -1) through the chip pins and the loader (cocotb)"
 }
@@ -128,6 +135,7 @@ if [ "$size" != quick ]; then
   stage protocols  "100 protocol programs against device models, then on the Verilog"     s_protocols
   stage equiv      "Equivalence of the Verilog and its synthesized gates (Yosys)"         s_equiv
   stage mutants    "Automatic mutants of the Verilog"     s_mutants
+  stage proofs     "Every mutant against the formal proofs alone"                          s_proofs
   stage chip       "Whole chip through its pins (cocotb)" s_chip
 fi
 git rev-parse --short HEAD > "$out/commit.txt" 2>/dev/null; git diff --quiet HEAD -- src tools test verification 2>/dev/null || echo dirty >> "$out/commit.txt"

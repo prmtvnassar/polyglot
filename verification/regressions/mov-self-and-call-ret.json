@@ -1,0 +1,8 @@
+{
+ "why": "Four instruction forms the 150 random programs of a quick run never exercised (2026-12-25): mov osr, osr; mov y, y; mov isr, isr (each leaves the value alone, and only osr sets 8 bits to send), and a ret that returns from a real call. Slot 0 bits 3, 1 ld y, 2 in, 3-5 the movs, 6 call 8, 7 jmp 7, 8 ret.",
+ "words": ["E703", "A0D5", "8008", "E300", "E322", "E333", "E808", "0007", "EB00"],
+ "div": 1,
+ "ticks": 16,
+ "tx": [],
+ "pins": [[0, 0, 1]]
+}

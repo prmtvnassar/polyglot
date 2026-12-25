@@ -264,8 +264,8 @@ An input can change right at a clock edge and leave a flip-flop undecided for a 
 | --- | --- | --- |
 | Generic cells (Yosys 0.52) | 3,241 | Current RTL, with the six additions |
 | Flip-flops | 1,130: 1,024 memory, 100 engine, a 6-bit copy of `pc` Yosys adds at the memory | Current RTL |
-| Time to spare per clock, slowest corner | 3.21 ns at 60 MHz | Chip build of `7d20bc3`, **before** the six additions. Not remeasured |
-| Area | 12.2% of the 8x4 tiles | Same build |
+| Time to spare per clock, slowest corner | 4.58 ns at 60 MHz | GitHub chip build of `30d593e`, with the six additions |
+| Area | 12.4% of the 8x4 tiles | Same build |
 
 The slowest path is the memory read: `pc` → 64-way read → decode → next register values. If an addition breaks timing, the fix is a fetch stage (read memory a clock early). Programs do not change, because they count ticks, not clocks.
 

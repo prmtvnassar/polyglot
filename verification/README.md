@@ -29,6 +29,7 @@ It has a script side and an agent side.
 | protocols | 100 protocol programs | Each speaks its protocol to an independent device model, and matches the Verilog tick by tick |
 | equiv | Equivalence proof (Yosys, `formal/equiv.ys`) | The gates synthesized from the Verilog do exactly what the Verilog says |
 | mutants | Mutation testing (`mutate.js`) | Small automatic edits to the Verilog are caught by the lockstep or by the proofs. A survivor is a hole in the checks, or needs a written reason |
+| proofs | The same edits, judged by the formal proofs alone (`mutate.js --proofs-only`) | The proofs can fail, and catch bugs without any simulation. The unmodified engine goes through first as a control and must pass |
 | chip | Whole chip through its pins (cocotb) | The engine, pin cleaning and loader together |
 
 Timing, layout rules and the gate-level test of the real chip netlist run in the `gds` workflow on GitHub.

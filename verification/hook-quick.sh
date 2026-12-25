@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.." || exit 0
 if command -v wsl.exe >/dev/null 2>&1; then          # Windows: the tools live in WSL
   p=$(pwd -W 2>/dev/null || pwd)
   wp="/mnt/$(printf '%s' "${p:0:1}" | tr 'A-Z' 'a-z')${p:2}"
-  out=$(wsl.exe -e bash -lc "cd '$wp' && bash verification/verify.sh quick" 2>&1 | tr -d '\0\r'); rc=${PIPESTATUS[0]}
+  out=$(set -o pipefail; wsl.exe -e bash -lc "cd '$wp' && bash verification/verify.sh quick" 2>&1 | tr -d '\0\r'); rc=$?   # pipefail: the exit code of verify.sh, not of tr
 else
   out=$(bash verification/verify.sh quick 2>&1); rc=$?
 fi

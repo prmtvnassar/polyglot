@@ -152,6 +152,12 @@
       // Open-drain out never drives high: a 0 pulls low, a 1 lets go (unless side-set owns that pin).
       if (f_p_op == 3'd3 && f_p_a[4] && !(f_p_sen && f_p_spin == f_p_pin))
         `F_RULE(s_out_od_never_high, pin_oe[f_p_pin] == !f_p_obit && !pin_out[f_p_pin]);
+      // The side-set set-up word. docs/isa.md does not give its bits (finding F-02), so isa_spec.v skips it;
+      // these two rules use the layout the assembler emits: bit 4 on, bit 3 open drain, bits 2-0 pin.
+      if (f_p_setup) `F_RULE(s_setup_loads, {sen, sod, spin} == f_p_a[4:0]);
+      // With side-set already on, the new pin and mode apply on the set-up word's own tick.
+      if (f_p_setup && f_p_sen)
+        `F_RULE(s_setup_writes_new_pin, pin_oe[f_p_pin] == !(f_p_a[3] && f_p_w[12]) && pin_out[f_p_pin] == (f_p_w[12] && !f_p_a[3]));
       // Side-set wins on its pin, on every try, stalled or not. Open drain: side 1 lets go, never high.
       if (f_p_sen && !f_p_setup) begin
         if (f_p_sod)  `F_RULE(s_side_od_never_high, pin_oe[f_p_spin] == !f_p_w[12] && !pin_out[f_p_spin]);
