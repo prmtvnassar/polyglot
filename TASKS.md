@@ -28,7 +28,7 @@ The order matters. Step 2 is the one not to skip: the moment a byte that came in
 | 1 | Youssef | `mov dest, src` in the Verilog, matching the simulator: `ctl` sub-operation 3, operand bits 6-4 source, 1-0 destination (0 `osr`, 1 `x`, 2 `y`, 3 `isr`, 4 `pins` as a source only); copies, source unchanged; into `osr` also sets `ocnt` to 8. `verilog.test.js` cases and broken copies cover it (Y-21) | Dec 6 | [x] |
 | 2 | Rohan | Hand-write `firmware/spi_to_uart.asm`: read a byte as SPI controller, `mov osr, isr`, send it as UART. 17 of 64 slots (R-31) | Dec 5 | [x] Dec 5 |
 | 3 | Rohan | Run it in `sim.html` and in `test/programs.test.js` against the SPI and UART models: does the byte go in on SPI and out on UART? Yes: all 256 byte values, no host; the tab has a Play button (R-32) | Dec 6 | [x] Dec 5 |
-| 4 | Youssef | The same program against the Verilog: add it to `test/verilog.test.js` (Y-23) | Dec 8 | [ ] |
+| 4 | Youssef | The same program against the Verilog: add it to `test/verilog.test.js` (Y-23) | Dec 8 | [x] Dec 23 |
 | 5 | Rohan | **Only then:** the compiler automates step 2 (R-21 onward) | from Dec 8 | [ ] |
 
 ## Rohan: `mov`, the translation program, the compiler
@@ -56,7 +56,7 @@ The order matters. Step 2 is the one not to skip: the moment a byte that came in
 | Y-20 | Review the Nov 28 cut in `src/polyglot_core.v` (done by Rohan as R-33; all tests pass) | Dec 1 | [ ] |
 | Y-21 | Critical path step 1: `mov dest, src` in the Verilog; `verilog.test.js` cases and broken copies cover it. Done Dec 6 on `youssef/y-21-mov`; the simulator part (R-30) is in too, for Rohan to review | Dec 6 | [x] |
 | Y-22 | Chip build after the cut and after Y-21: timing margin and area in `docs/area.md` (the cut should win back margin; measure it). Harden done Dec 6: +2.98 ns, 144,978 µm²; precheck and gate-level test from CI | Dec 8 | [ ] |
-| Y-23 | Critical path step 4: `spi_to_uart.asm` against the Verilog: remove it from `NOT_IN_VERILOG_YET` in `test/verilog.test.js` | Dec 8 | [ ] |
+| Y-23 | Critical path step 4: `spi_to_uart.asm` against the Verilog: remove it from `NOT_IN_VERILOG_YET` in `test/verilog.test.js` | Dec 8 | [x] Dec 23 |
 | Y-09 | Board: serial out through a 3.3 V USB-serial adapter on dock pins (skip the onboard debugger); time 10 blinks of the READY LED to find the board clock (0.67 s each at 50 MHz, 1.24 s at 27 MHz) | Dec 6 | [ ] |
 | Y-10 | Tests: load, run, reset, load another, run; reset in the middle of a transfer | Dec 13 | [ ] |
 | Y-15 | Second engine (UART send and receive at once), only if D-03 allows | after Dec 13 | [ ] |
@@ -81,7 +81,6 @@ The order matters. Step 2 is the one not to skip: the moment a byte that came in
 - R-06, R-07, R-08: UART, SPI and I2C stress tests.
 - B-06: prove a safety rule (an I2C pin never drives high).
 - UART receive reports a bad stop bit with `push b`.
-- `ref-only-learning/engine-explained.md` Part 10: walk through the cut `src/polyglot_core.v` line by line (it still describes the file before the cut).
 
 ## Small fixes (10 minutes each)
 
